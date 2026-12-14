@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   darkDomainTone,
   darkMacroColor,
+  darkMesa,
   darkPalette,
   darkRoles,
   darkSemantic,
@@ -14,6 +15,8 @@ import {
   fontSize,
   gradients,
   macroColor,
+  mesa,
+  mesaFontSize,
   motion,
   palette,
   radius,
@@ -41,10 +44,11 @@ interface ThemeSource {
   macroColor: Record<keyof typeof macroColor, string>;
   shadows: Shadows;
   roles: Record<keyof typeof roles, string>;
+  mesa: Record<keyof typeof mesa, string>;
 }
 
 function themeSource(theme: TokenTheme): ThemeSource {
-  if (theme === "light") return { palette, semantic, domainTone, macroColor, shadows, roles };
+  if (theme === "light") return { palette, semantic, domainTone, macroColor, shadows, roles, mesa };
   return {
     palette: { ...palette, ...darkPalette },
     semantic: darkSemantic,
@@ -52,6 +56,7 @@ function themeSource(theme: TokenTheme): ThemeSource {
     macroColor: darkMacroColor,
     shadows: darkShadows,
     roles: { ...roles, ...darkRoles },
+    mesa: { ...mesa, ...darkMesa },
   };
 }
 
@@ -128,6 +133,7 @@ export function tokenMap(theme: TokenTheme): Map<string, string> {
   }
   for (const [macro, color] of Object.entries(source.macroColor)) add(`macro-${kebab(macro)}`, color);
   for (const [step, px] of Object.entries(fontSize)) add(`fs-${step}`, rem(px));
+  for (const [step, px] of Object.entries(mesaFontSize)) add(`mesa-fs-${step}`, rem(px));
   for (const [step, px] of Object.entries(space)) add(`space-${step}`, `${px}px`);
   for (const [name, config] of Object.entries(motion.spring)) {
     const curve = springCurve(config);
@@ -135,6 +141,7 @@ export function tokenMap(theme: TokenTheme): Map<string, string> {
     add(`spring-${name}-duration`, `${curve.durationMs}ms`);
   }
   for (const [name, value] of Object.entries(source.roles)) add(kebab(name), value);
+  for (const [name, value] of Object.entries(source.mesa)) add(`mesa-${kebab(name)}`, value);
   return tokens;
 }
 

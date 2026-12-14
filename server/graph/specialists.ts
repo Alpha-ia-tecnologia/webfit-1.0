@@ -25,7 +25,7 @@ import {
   renderFlags,
   specialistInstructions,
 } from "./prompts";
-import { wrapData } from "./prepare";
+import { portionTargets, wrapData } from "./prepare";
 import { specFor } from "./structured-specs";
 
 export interface GraphDeps {
@@ -244,7 +244,7 @@ export function createSpecialistNode(role: Specialist, deps: GraphDeps) {
       parts: specialistParts(state, role),
       maxOutputTokens: MAX_TOKENS.specialist,
     };
-    const nodeMax = state.file ? SPECIALIST_FILE_MS : SPECIALIST_TEXT_MS;
+    const nodeMax = state.file || state.mode === "diet" ? SPECIALIST_FILE_MS : SPECIALIST_TEXT_MS;
     const trace = [feedback.length ? `${role}:revisao` : role];
     const spec = specFor(state.mode, state.flags!, state.context);
     if (!spec) {
@@ -255,7 +255,7 @@ export function createSpecialistNode(role: Specialist, deps: GraphDeps) {
       (r, max) => callModel(deps, state, config, r, max),
       request,
       spec,
-      { role, flags: state.flags!, mode: state.mode },
+      { role, flags: state.flags!, mode: state.mode, targets: portionTargets(state.context) },
       {
         nodeMax,
         // A reserva em texto só usa o tempo que sobra depois de guardar o do revisor.

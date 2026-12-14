@@ -2,40 +2,50 @@
 
 ## Estado atual
 
-O projeto pode gerar e executar um build local, mas ainda não está preparado para oferecer acesso público com contas de usuários. Esta organização de pastas prepara o versionamento no GitHub; não implementa hospedagem ou login.
+O WebFit roda de dois jeitos:
 
-Evidências no código atual:
+- **Local** (padrão): `npm start` escuta em `127.0.0.1:3000`; `npm run start:lan` também aceita o IP do computador
+  na rede Wi-Fi (para o app no celular). Um token de sessão por processo protege a API; não há contas.
+- **Online** (várias contas): com `WEBFIT_PUBLIC_URL` (https) e `DATABASE_URL`, o servidor exige conta (cadastro por
+  convite, `npm run admin`), limita os pedidos de IA por conta e por dia e guarda a cópia de cada pessoa no
+  PostgreSQL. Publicação na VPS com Docker e Caddy (HTTPS automático): [guia de publicação](publicacao-vps.md).
 
-- `server/index.ts` aceita apenas hosts locais e, opcionalmente, IPs da rede local. O token de sessão do processo não representa autenticação individual.
-- O web salva os registros em IndexedDB; o mobile usa armazenamento local. Não existe sincronização de dados entre aparelhos.
-- `server/db/migrations/` e os comandos de banco preparam PostgreSQL; não conectam automaticamente as telas a uma API autenticada de dados.
-- O build Android descrito no guia mobile usa assinatura de depuração. Publicação em loja exige configuração de assinatura própria.
+Os dados continuam sendo gravados primeiro no aparelho (IndexedDB no web, SQLite no app). A cópia no servidor
+(Meu espaço › Ajustes) é opcional no modo local e da conta no modo online; o envio só grava a partir da revisão
+de que o aparelho partiu, então dois aparelhos da mesma conta não se apagam em silêncio (detalhes no
+[guia do sistema](sistema.md#cópia-no-servidor-opcional)).
 
-## Executar o build local
-
-Na raiz:
+## Antes de cada publicação
 
 ```sh
 npm ci
 npm run lint
 npm test
-npm run build
-npm start
+npm run test:e2e
+npm run db:status        # com DATABASE_URL do banco de produção (pelo túnel SSH)
 ```
 
-Configure `.env.local` a partir de `.env.example`, ou injete as mesmas variáveis no ambiente do processo. A aplicação escuta em `127.0.0.1:3000` por padrão; `PORT` altera a porta. Para uso na rede interna, o comando existente é `npm run start:lan`.
+- Com migração pendente, rode `npm run db:migrate` antes de subir a versão nova: no modo online o servidor não
+  inicia com migração pendente e diz qual falta. As mais recentes são a `0018_snack_times.sql` (horário dos lanches) e a
+  `0019_chat_turn.sql` (anotações da conversa): sem elas, a cópia no servidor recusa os dados. Depois, rode `npm run db:seed` para incluir os alimentos da TBCA no catálogo.
+- O banco não pode aceitar conexões da internet: porta publicada só em `127.0.0.1` e acesso pelo túnel SSH
+  ([guia de publicação, seção 10](publicacao-vps.md#10-segurança-do-banco)). `npm run test:db` usa só
+  `TEST_DATABASE_URL`, um banco de testes.
+- O app Android para o servidor online é gerado com `EXPO_PUBLIC_API_URL=https://…`: esse build não aceita HTTP sem
+  criptografia (`mobile/app.config.js`).
 
-O processo depende de `server/`, `src/`, `dist/`, `package.json`, `package-lock.json` e das dependências instaladas. Hoje o servidor executa TypeScript com `tsx` e importa Vite; por isso, `npm ci --omit=dev` não é compatível com o comando de inicialização atual.
+## Ainda pendente para um lançamento público
 
-GitHub armazena o código. GitHub Pages serve arquivos estáticos e não executa esta API Node.js. Subir apenas a pasta `dist/` não disponibiliza as funções de IA do sistema.
-
-## Trabalho necessário antes de acesso público
-
-1. Definir hospedagem Node.js, domínio e HTTPS; adaptar a validação de hosts/origens e a interface de escuta do servidor para esse ambiente.
-2. Implementar autenticação, autorização por usuário e limites de consumo da API. O token local atual não substitui essas funções.
-3. Implementar a camada autenticada de persistência/sincronização, se os dados precisarem estar disponíveis em vários aparelhos, e definir backups e restauração.
-4. Configurar credenciais no ambiente da hospedagem; nunca colocar chaves em `src/` ou em variáveis `EXPO_PUBLIC_*`, que são públicas no aplicativo.
-5. Configurar a URL HTTPS da API no mobile e a assinatura de distribuição para a plataforma de destino.
-6. Validar jornadas completas, separação de dados entre usuários, restauração, falhas dos provedores e atualização dos aplicativos no ambiente escolhido.
-
-As migrações e o seed são ações explícitas: `npm run db:migrate` e `npm run db:seed`. Execute somente com `DATABASE_URL` apontando para o banco pretendido. Esta organização não executa migrações nem modifica bancos existentes.
+1. **Distribuição do app:** chave de upload própria, AAB com `versionCode` crescente, formulário de segurança de
+   dados do Google Play (inclui o backup automático do Android), declaração de app de saúde, política de privacidade
+   e acesso para a revisão da loja (o cadastro é por convite). O APK de release ainda não foi testado em aparelho.
+2. **Cópia no servidor com anexos grandes:** fotos e exames vão no corpo do envio (limite de 64 MB). Enviar os
+   anexos à parte, só os novos, é o próximo passo; até lá, quem guarda muitas fotos pode chegar ao limite.
+3. **Mesclagem entre aparelhos:** hoje um conflito pede para escolher um lado; mesclar por registro (diário,
+   medidas) evitaria a escolha.
+4. **Operação:** monitoramento de erros e de disponibilidade, rotação de logs do Docker, imagem do Caddy com versão
+   fixa e um teste de restauração real do backup (o `restore-check.sh` só lista o conteúdo).
+5. **Conformidade:** dados de saúde são sensíveis (LGPD); finalidade, base legal, retenção (backups guardam contas
+   excluídas por até 60 dias), fornecedores de IA e atendimento de direitos precisam estar na política. Conteúdo de
+   saúde e a calculadora de dose ainda não passaram por revisão de profissional habilitado nem pela avaliação de
+   enquadramento na Anvisa.

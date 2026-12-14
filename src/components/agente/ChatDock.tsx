@@ -1,62 +1,29 @@
-import { useEffect, useId, useRef, useState } from "react";
-import {
-  ArrowUp,
-  Camera,
-  ClipboardList,
-  Droplets,
-  FileText,
-  History,
-  Mic,
-  Plus,
-  Refrigerator,
-  ScanSearch,
-  Square,
-  Utensils,
-} from "lucide-react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { Camera, FileText, Phosphor, Plus, Refrigerator, ScanSearch } from "../icons";
 import type { ChatSuggestion } from "../../lib/agent-presentation";
 import { OverflowMenu } from "../OverflowMenu";
+import { useVoice } from "./useVoice";
 
-interface Recognition {
-  lang: string;
-  interimResults: boolean;
-  onresult:
-    | ((e: {
-        results: { [key: number]: { [key: number]: { transcript: string } } };
-      }) => void)
-    | null;
-  onerror: (() => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-  abort: () => void;
-}
-type VoiceWindow = Window & {
-  SpeechRecognition?: new () => Recognition;
-  webkitSpeechRecognition?: new () => Recognition;
-};
 export const MAX_INPUT = 6000;
 const COUNTER_FROM = MAX_INPUT * 0.8;
-
-function suggestionIcon(suggestion: ChatSuggestion) {
-  if (suggestion.kind === "diet") return Utensils;
-  if (/água/i.test(suggestion.label)) return Droplets;
-  if (/anamnese/i.test(suggestion.label)) return ClipboardList;
-  if (/registros/i.test(suggestion.label)) return History;
-  return Utensils;
-}
+/** O botão de enviar vira microfone no mesmo lugar: um toque duplo no envio não pode abrir o ditado. */
+const MIC_REST_MS = 700;
 
 /**
- * Barra fixa do chat (conceito 05): "+" redondo (foto do prato, exame, despensa, análise do perfil), o campo em
- * pílula com o ditado dentro, à direita, e o envio redondo. Os atalhos do app só aparecem quando a
- * última resposta não trouxe sugestões; o aviso de revisão fica em "O que o agente considera".
+ * Barra fixa do chat: "+" redondo (foto do prato, exame, despensa, análise do perfil), o campo em pílula e um botão
+ * só à direita. Com o campo vazio ele é o microfone, e a fala é enviada sozinha quando a pessoa para; com texto, envia.
+ * Os atalhos do app só aparecem quando a última resposta não trouxe sugestões nem espera resposta.
  */
 export function ChatDock({
   value,
   onChange,
   onSubmit,
   canSend,
+  canAskAi,
+  notice,
   suggestions,
   onSuggestion,
+  onListen,
   onVoiceError,
   onAttachPhoto,
   onOpenExams,
@@ -65,59 +32,49 @@ export function ChatDock({
 }: {
   value: string;
   onChange: (value: string) => void;
-  onSubmit: (text: string) => void;
+  onSubmit: (text: string, isVoice: boolean) => void;
   canSend: boolean;
+  /** Há IA para o que a conversa não resolve sozinha ("Analisar meu perfil"). */
+  canAskAi: boolean;
+  /** Por que a mensagem do campo não foi: fica junto dele, com o texto preservado. */
+  notice?: ReactNode;
   suggestions: ChatSuggestion[];
   onSuggestion: (suggestion: ChatSuggestion) => void;
+  /** A pessoa começou a falar: a leitura em voz alta se cala. */
+  onListen: () => void;
   onVoiceError: (message: string) => void;
   /** Foto do prato escolhida pelo "+": vai para Registrar refeição (nunca para a conversa). */
   onAttachPhoto: (file: File) => void;
   onOpenExams: () => void;
   onOpenPantry: () => void;
-  /** "+" → Analisar meu perfil: envia o pedido pronto; só habilitado quando dá para enviar (canSend). */
+  /** "+" → Analisar meu perfil: envia o pedido pronto; só habilitado com a IA disponível. */
   onAnalyzeProfile: () => void;
 }) {
-  const [isRecording, setRecording] = useState(false);
-  const voice = useRef<Recognition | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const photoInput = useRef<HTMLInputElement>(null);
   const hintId = useId();
-  const Voice =
-    (window as VoiceWindow).SpeechRecognition ??
-    (window as VoiceWindow).webkitSpeechRecognition;
-  useEffect(() => () => voice.current?.abort(), []);
+  const lastSent = useRef(0);
+  const submit = (text: string, isVoice: boolean) => {
+    if (!text.trim() || !canSend) return;
+    lastSent.current = Date.now();
+    onSubmit(text, isVoice);
+  };
+  const voice = useVoice({
+    // Sem poder enviar agora, a fala fica escrita no campo.
+    onSaid: (text) => (canSend ? submit(text, true) : onChange(text)),
+    onPart: onChange,
+    onError: onVoiceError,
+  });
+  const listen = () => {
+    if (Date.now() - lastSent.current < MIC_REST_MS) return;
+    onListen();
+    voice.start();
+  };
+  const isMic = voice.isSupported && !value.trim();
   // O campo volta à altura inicial quando a mensagem é enviada (valor limpo).
   useEffect(() => {
     if (!value && box.current) box.current.style.height = "";
   }, [value]);
-  const toggleVoice = () => {
-    if (!Voice) return;
-    if (isRecording) {
-      voice.current?.stop();
-      return;
-    }
-    const recognition = new Voice();
-    recognition.lang = "pt-BR";
-    recognition.interimResults = false;
-    recognition.onresult = (e) =>
-      onChange(
-        `${box.current?.value ?? ""} ${e.results[0][0].transcript}`.trim(),
-      );
-    recognition.onerror = () => {
-      setRecording(false);
-      onVoiceError(
-        "O ditado não está disponível ou a permissão foi recusada. Digite sua mensagem.",
-      );
-    };
-    recognition.onend = () => setRecording(false);
-    voice.current = recognition;
-    try {
-      recognition.start();
-      setRecording(true);
-    } catch {
-      onVoiceError("Não foi possível iniciar o ditado.");
-    }
-  };
   const resize = (element: HTMLTextAreaElement) => {
     element.style.height = "auto";
     element.style.height = `${Math.min(element.scrollHeight, 140)}px`;
@@ -126,22 +83,20 @@ export function ChatDock({
     <div className="chat-dock">
       {suggestions.length > 0 && (
         <div className="prompt-pills chat-shortcuts" role="group" aria-label="Sugestões">
-          {suggestions.map((suggestion) => {
-            const Icon = suggestionIcon(suggestion);
-            return (
-              <button
-                key={suggestion.label}
-                type="button"
-                className={`prompt-pill reply${suggestion.kind === "diet" ? " diet" : ""}`}
-                onClick={() => onSuggestion(suggestion)}
-              >
-                <Icon size={16} aria-hidden="true" />
-                {suggestion.label}
-              </button>
-            );
-          })}
+          {suggestions.map((suggestion) => (
+            <button
+              key={suggestion.label}
+              type="button"
+              className="prompt-pill"
+              onClick={() => onSuggestion(suggestion)}
+            >
+              <Phosphor name={suggestion.icon} size={22} />
+              {suggestion.label}
+            </button>
+          ))}
         </div>
       )}
+      {notice}
       {value.length >= COUNTER_FROM && (
         <p className="chat-counter">
           {value.length}/{MAX_INPUT}
@@ -151,7 +106,7 @@ export function ChatDock({
         className="chat-dock-form"
         onSubmit={(e) => {
           e.preventDefault();
-          onSubmit(value);
+          submit(value, false);
         }}
       >
         <OverflowMenu
@@ -170,7 +125,7 @@ export function ChatDock({
             {
               label: "Analisar meu perfil",
               icon: ScanSearch,
-              disabled: !canSend,
+              disabled: !canAskAi,
               onSelect: onAnalyzeProfile,
             },
           ]}
@@ -188,48 +143,62 @@ export function ChatDock({
             if (file) onAttachPhoto(file);
           }}
         />
-        <div className="chat-field">
-          <textarea
-            ref={box}
-            aria-label="Mensagem para o agente"
-            aria-describedby={hintId}
-            placeholder="Pergunte ao seu agente…"
-            rows={1}
-            maxLength={MAX_INPUT}
-            value={value}
-            onChange={(e) => {
-              onChange(e.target.value);
-              resize(e.target);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey && canSend) {
-                e.preventDefault();
-                onSubmit(value);
-              }
-            }}
-          />
-          {Voice && (
-            <button
-              type="button"
-              className={`icon-btn chat-mic${isRecording ? " recording" : ""}`}
-              aria-label={isRecording ? "Parar ditado" : "Ditar mensagem"}
-              onClick={toggleVoice}
-            >
-              {isRecording ? <Square size={18} /> : <Mic size={20} />}
+        {voice.isListening ? (
+          <div className="chat-field is-listening">
+            <span className="listen-bars" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <i />
+            </span>
+            <p>{voice.heard || "Ouvindo"}</p>
+            <button type="button" className="icon-btn chat-mic" aria-label="Cancelar ditado" onClick={voice.cancel}>
+              <Phosphor name="x" size={22} />
             </button>
-          )}
-        </div>
-        <button
-          className="chat-send"
-          aria-label="Enviar mensagem"
-          disabled={!value.trim() || !canSend}
-        >
-          <ArrowUp size={20} />
-        </button>
+          </div>
+        ) : (
+          <div className="chat-field">
+            <textarea
+              ref={box}
+              aria-label="Mensagem para o agente"
+              aria-describedby={hintId}
+              placeholder="Mensagem"
+              rows={1}
+              maxLength={MAX_INPUT}
+              value={value}
+              onChange={(e) => {
+                onChange(e.target.value);
+                resize(e.target);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey && canSend) {
+                  e.preventDefault();
+                  submit(value, false);
+                }
+              }}
+            />
+          </div>
+        )}
+        {voice.isListening ? (
+          <button key="finish" type="button" className="chat-send" aria-label="Enviar o que falei" onClick={voice.finish}>
+            <Phosphor name="arrowUp" size={24} />
+          </button>
+        ) : isMic ? (
+          <button key="mic" type="button" className="chat-send" aria-label="Ditar mensagem" disabled={!canSend} onClick={listen}>
+            <Phosphor name="microphone" size={24} />
+          </button>
+        ) : (
+          <button key="send" className="chat-send" aria-label="Enviar mensagem" disabled={!value.trim() || !canSend}>
+            <Phosphor name="arrowUp" size={24} />
+          </button>
+        )}
       </form>
       <p id={hintId} className="sr-only">
         Enter envia; Shift+Enter quebra linha.
-        {Voice ? " O ditado usa o reconhecimento de voz do navegador." : ""}
+        {voice.isSupported ? " O ditado usa o reconhecimento de voz do navegador." : ""}
+      </p>
+      <p role="status" className="sr-only">
+        {voice.isListening ? "Ouvindo. Quando você parar de falar, a mensagem é enviada." : ""}
       </p>
     </div>
   );

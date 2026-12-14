@@ -1,5 +1,5 @@
-import { useId, useState } from "react";
-import { ClipboardList, FileText, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
+import { useId, useMemo, useState } from "react";
+import { ClipboardList, FileText, RefreshCw, ShieldCheck, Sparkles } from "./icons";
 import { useApp } from "../lib/context";
 import { SETTINGS_TAB } from "../lib/copy";
 import { isSensitive } from "../lib/day";
@@ -15,6 +15,7 @@ import {
   type PlanMealState,
 } from "../lib/diet-week";
 import { dailyTargets, localDate, totalsFor } from "../lib/domain";
+import { planEnergy } from "../lib/plan-energy";
 import { fmtNumber, fmtRelDate } from "../lib/format";
 import { isCalmProfile } from "../lib/space";
 import { visiblePlainText } from "../lib/text";
@@ -193,6 +194,12 @@ export function ScreenDieta() {
   const goal: DayGoal | null = sensitive
     ? null
     : { calories: targets.calories, protein: targets.protein, carbs: targets.carbs, fat: targets.fat };
+  // As contas são da meta de hoje; num dia de prévia, das refeições daquele dia.
+  const energy = useMemo(
+    () => (goal === null || profile.hideCalories || !shownDay ? null : planEnergy(shownDay.plan, targets, profile.allergyDetails)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [goal === null, profile.hideCalories, profile.allergyDetails, shownDay, targets.calories, targets.expenditure],
+  );
   const progress =
     isToday && todayDay && status ? (
       <PlanProgress
@@ -239,6 +246,7 @@ export function ScreenDieta() {
         updatedAt={updatedAt}
         goal={goal}
         hideCalories={profile.hideCalories}
+        energy={energy}
         chips={dietChips(profile)}
         progress={progress}
         about={

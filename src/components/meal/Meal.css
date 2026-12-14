@@ -20,7 +20,7 @@
   height: 6px;
 }
 .macro-bar.is-lg > span {
-  height: 8px;
+  height: 6px;
 }
 .macro-bar .is-protein {
   background: var(--wf-macro-protein);
@@ -34,78 +34,23 @@
 
 /* Bloco do emoji (ou ícone) do alimento; o lado vem em --glyph-size. */
 .food-glyph {
-  --glyph-bg: var(--wf-surface-3);
-  --glyph-fg: var(--wf-text-2);
+  --glyph-bg: transparent;
+  --glyph-fg: var(--wf-text);
   --glyph-border: var(--wf-border-soft);
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
   width: var(--glyph-size);
   height: var(--glyph-size);
-  border-radius: calc(var(--glyph-size) * 0.32);
+  border-radius: 0;
   background: var(--glyph-bg);
   color: var(--glyph-fg);
   line-height: 1;
 }
-.food-glyph.tone-amber {
-  --glyph-bg: var(--wf-amber-50);
-  --glyph-fg: var(--wf-amber-700);
-  --glyph-border: var(--wf-amber-200);
-}
-.food-glyph.tone-mint {
-  --glyph-bg: var(--wf-mint-50);
-  --glyph-fg: var(--wf-green-700);
-  --glyph-border: var(--wf-mint-200);
-}
-.food-glyph.tone-sky {
-  --glyph-bg: var(--wf-sky-50);
-  --glyph-fg: var(--wf-sky-700);
-  --glyph-border: var(--wf-sky-100);
-}
-.food-glyph.tone-indigo {
-  --glyph-bg: var(--wf-indigo-50);
-  --glyph-fg: var(--wf-indigo-700);
-  --glyph-border: var(--wf-tone-body-border);
-}
-.food-glyph.tone-mind {
-  --glyph-bg: var(--wf-tone-mind-bg);
-  --glyph-fg: var(--wf-tone-mind-fg);
-  --glyph-border: var(--wf-tone-mind-border);
-}
-.food-glyph.is-bordered {
-  box-shadow: inset 0 0 0 1px var(--glyph-border);
-}
-.food-glyph.is-circle {
-  border-radius: 50%;
-}
-.food-glyph.has-ring {
-  box-shadow: 0 0 0 2px var(--wf-surface);
-}
-.food-glyph.is-28 {
-  font-size: var(--wf-fs-md);
-}
-.food-glyph.is-34 {
-  font-size: var(--wf-fs-lg);
-}
-.food-glyph.is-40 {
-  font-size: var(--wf-fs-xl);
-}
-.food-glyph.is-44,
-.food-glyph.is-48 {
-  font-size: var(--wf-fs-2xl);
-}
-.food-glyph.is-56 {
-  font-size: var(--wf-fs-3xl);
-}
 .glyph-stack {
   display: inline-flex;
   flex-shrink: 0;
-}
-.glyph-stack > .food-glyph + .food-glyph {
-  margin-left: -10px;
-}
-.glyph-stack > .food-glyph.is-28 + .food-glyph {
-  margin-left: -12px;
+  gap: 2px;
 }
 
 /* kcal: número forte e a unidade menor. */
@@ -116,12 +61,12 @@
 }
 .kcal-stat strong {
   font-family: var(--wf-font-heading);
-  font-weight: 800;
+  font-weight: 400;
   letter-spacing: -0.02em;
   color: var(--wf-text);
 }
 .kcal-stat small {
-  font-weight: 600;
+  font-weight: 400;
   color: var(--wf-text-muted);
 }
 .kcal-stat.is-stack {
@@ -162,20 +107,18 @@
 }
 .section-header.is-title .section-header-title {
   font-size: var(--wf-fs-xl);
-  font-weight: 800;
+  font-weight: 400;
   letter-spacing: -0.01em;
 }
 .section-header.is-eyebrow .section-header-title {
   font-family: var(--wf-font);
   font-size: var(--wf-fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-weight: 400;
   color: var(--wf-text-muted);
 }
 .section-header-count {
   font-size: var(--wf-fs-sm);
-  font-weight: 700;
+  font-weight: 400;
   color: var(--wf-text-muted);
   white-space: nowrap;
 }
@@ -188,38 +131,13 @@
   border: 0;
   background: none;
   font-size: var(--wf-fs-md);
-  font-weight: 800;
+  font-weight: 400;
   color: var(--wf-green-700);
   white-space: nowrap;
 }
 .section-header-action:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-/* 7 pontos da semana de um combinado. */
-.week-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.week-dots i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-.week-dots .is-done {
-  background: var(--wf-green-500);
-}
-.week-dots .is-missed {
-  background: var(--wf-slate-300);
-}
-.week-dots .is-today {
-  box-shadow: inset 0 0 0 1.5px var(--wf-slate-400);
-}
-.week-dots .is-future,
-.week-dots .is-before {
-  box-shadow: inset 0 0 0 1.5px var(--wf-border);
 }
 
 /* Cartão de refeição. */
@@ -231,7 +149,6 @@
   padding: 14px 16px;
   border-radius: 24px;
   background: var(--wf-surface);
-  box-shadow: var(--wf-shadow-card);
   transition:
     box-shadow 0.2s,
     transform 0.15s;
@@ -251,7 +168,7 @@
 }
 .meal-card-title {
   font-size: var(--wf-fs-lg);
-  font-weight: 800;
+  font-weight: 400;
   line-height: 1.25;
   color: var(--wf-text);
   white-space: nowrap;
@@ -317,7 +234,7 @@
 }
 .meal-card-hit:focus-visible,
 .meal-card-toggle:focus-visible::after {
-  outline: 3px solid color-mix(in srgb, var(--wf-emerald) 45%, transparent);
+  outline: 3px solid var(--wf-focus-ring);
   outline-offset: 2px;
 }
 .meal-card-toggle:focus-visible::after {
@@ -325,9 +242,6 @@
 }
 .meal-card-toggle:focus-visible {
   outline: none;
-}
-.meal-card.is-pressable:hover {
-  box-shadow: var(--wf-shadow-float);
 }
 .meal-card.is-pressable:active {
   transform: scale(0.99);
@@ -339,12 +253,12 @@
 .meal-card.is-slot {
   min-height: 64px;
   padding: 12px 14px;
-  background: transparent;
+  background: var(--wf-surface-2);
   box-shadow: none;
-  border: 1.5px dashed var(--wf-slate-300);
+  border: 0;
 }
 .meal-card.is-slot .meal-card-title {
-  font-weight: 800;
+  font-weight: 400;
 }
 .meal-card.is-slot.is-compact {
   min-height: 66px;
@@ -352,7 +266,7 @@
   padding: 12px;
 }
 .meal-card.is-slot.is-compact .meal-card-title {
-  font-weight: 700;
+  font-weight: 400;
 }
 .meal-card.is-group .meal-card-body {
   padding-top: 12px;
@@ -361,17 +275,17 @@
 /* Plano (Dieta): recolhida, feita, próxima e aberta. */
 .meal-card.is-collapsed {
   min-height: 56px;
-  padding: 10px 12px;
-  border-radius: 22px;
+  padding: 10px 0;
+  border-radius: 0;
 }
 .meal-card.is-done {
-  background: linear-gradient(90deg, var(--wf-mint-50), var(--wf-surface));
+  background: none;
 }
 .meal-card.is-next {
-  border: 2px solid var(--wf-mint-300);
-  box-shadow:
-    0 0 0 6px var(--wf-mint-50),
-    var(--wf-shadow-card);
+  border: 0;
+  box-shadow: none;
+  background: var(--wf-mesa-wash);
+  border-radius: 18px;
 }
 .meal-card.is-open .meal-card-title {
   font-size: var(--wf-fs-md);
@@ -429,12 +343,12 @@
   align-items: center;
   gap: 6px;
   font-size: var(--wf-fs-md);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--wf-text-2);
 }
 .macro-col-label i {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   flex-shrink: 0;
   border-radius: 50%;
 }
@@ -453,14 +367,14 @@
 .macro-col-value strong {
   font-family: var(--wf-font-heading);
   font-size: var(--wf-fs-2xl);
-  font-weight: 800;
+  font-weight: 400;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   color: var(--wf-text);
 }
 .macro-col-value small {
   font-size: var(--wf-fs-md);
-  font-weight: 500;
+  font-weight: 400;
   color: var(--wf-text-muted);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -470,4 +384,10 @@
   .meal-card.is-pressable:active {
     transform: none;
   }
+}
+.meal-card.is-pressable:hover {
+  background: var(--wf-mesa-wash);
+}
+.meal-card.plan-meal.is-open:not(.is-next) {
+  padding-inline: 0;
 }

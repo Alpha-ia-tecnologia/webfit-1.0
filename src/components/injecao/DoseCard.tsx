@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
-import { ChevronDown, Minus, Plus } from "lucide-react";
+import { ChevronDown, Minus, Plus } from "../icons";
 import {
   CONCENTRATION_MAX,
   CONCENTRATION_MIN,

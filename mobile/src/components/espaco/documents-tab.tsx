@@ -1,4 +1,4 @@
-import { FileText, Plus } from "lucide-react-native";
+import { FileText, Plus } from "@/components/ui/icons";
 import { useState } from "react";
 import { View } from "react-native";
 import {
@@ -104,7 +104,7 @@ export function DocumentsTab() {
     setBusy(false);
   };
   const errorText = error ? (
-    <AppText size={fontSize.xs} color={colors.errorText} accessibilityRole="alert">
+    <AppText size={fontSize.sm} color={colors.errorText} accessibilityRole="alert">
       {error}
     </AppText>
   ) : null;
@@ -113,7 +113,7 @@ export function DocumentsTab() {
     <>
       <Card>
         <View style={styles.headRow}>
-          <AppText heading size={fontSize.lg} weight={700} style={styles.grow} accessibilityRole="header">
+          <AppText heading size={fontSize["2xl"]} style={styles.grow} accessibilityRole="header">
             Meus exames
           </AppText>
           <Button
@@ -128,7 +128,7 @@ export function DocumentsTab() {
             }}
           />
         </View>
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={19}>
+        <AppText size={fontSize.sm} color={colors.muted}>
           {examHint(state.exams.length)}
         </AppText>
         {!exams.length ? (
@@ -182,7 +182,7 @@ export function DocumentsTab() {
                 }
               }}
             />
-            <AppText size={fontSize.xs} color={colors.muted} numberOfLines={1} style={styles.grow}>
+            <AppText size={fontSize.sm} color={colors.muted} numberOfLines={1} style={styles.grow}>
               {file ? file.name : "Nenhum arquivo selecionado"}
             </AppText>
           </View>

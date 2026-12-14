@@ -1,23 +1,13 @@
-import { LinearGradient } from "expo-linear-gradient";
-import type { LucideIcon } from "lucide-react-native";
+import type { AppIcon } from "@/components/ui/icons";
 import { useId, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import type { Tone } from "@shared/lib/today";
 import { webAttrs } from "@/components/refeicao/web-a11y";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, horizontal, radius, shadows } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { FoodGlyph, GlyphStack } from "./food-glyph";
 import { KcalStat } from "./kcal-stat";
 import { MacroBar, type MacroShare } from "./macro-bar";
 import { AppText } from "./text";
-
-/** Tom da refeição no cartão: café âmbar, almoço menta, lanche azul-claro, jantar/ceia índigo. */
-export type MealCardTone = "amber" | "mint" | "sky" | "indigo";
-
-/** mealTone(entry) (@shared/lib/today) → tom do cartão. Lanche fica azul (rosa é só para erro). */
-export function mealCardTone(tone: Tone): MealCardTone {
-  return tone === "amber" ? "amber" : tone === "emerald" ? "mint" : tone === "sky" ? "sky" : "indigo";
-}
 
 type Props = {
   /**
@@ -35,8 +25,7 @@ type Props = {
   /** collapsed: até 3 emojis sobrepostos. */
   glyphs?: readonly string[];
   /** Ícone da refeição (reserva do emoji e ícone do slot/grupo). */
-  icon?: LucideIcon;
-  tone: MealCardTone;
+  icon?: AppIcon;
   /** Barra P/C/G (card: sob o subtítulo; open: antes do rodapé). */
   share?: MacroShare | null;
   /** Nome acessível da barra (sem ele, decorativa). */
@@ -54,7 +43,7 @@ type Props = {
   /** collapsed/open: o cabeçalho abre e fecha o corpo (aria-expanded). */
   isExpanded?: boolean;
   onToggle?: () => void;
-  /** next: borda menta e halo (próxima refeição); done: fundo menta suave (feita). */
+  /** next: fundo claro (próxima refeição); done: só o selo muda. */
   emphasis?: "next" | "done" | null;
   children?: ReactNode;
   footer?: ReactNode;
@@ -95,7 +84,6 @@ export function MealCard({
   glyph,
   glyphs,
   icon,
-  tone,
   share,
   shareLabel,
   kcal,
@@ -117,7 +105,6 @@ export function MealCard({
   badgeInTitle = false,
 }: Props) {
   const styles = useStyles();
-  const colors = useThemeColors();
   const bodyId = `meal-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const isPlan = variant === "collapsed" || variant === "open";
   const isToggleable = isPlan && !!onToggle;
@@ -132,15 +119,12 @@ export function MealCard({
         glyph={variant === "slot" || variant === "group" ? null : glyph}
         icon={icon}
         size={tileSize}
-        tone={variant === "collapsed" ? "surface" : tone}
-        bordered={variant === "group" || variant === "slot"}
       />
     );
   const titleText = (
     <AppText
       heading
       size={isPlan ? fontSize.md : fontSize.lg}
-      weight={variant === "slot" && compact ? 700 : 800}
       numberOfLines={titleLines}
       lineHeight={isPlan ? 20 : 22}
       accessibilityRole="header"
@@ -169,23 +153,13 @@ export function MealCard({
       testID={testID}
       style={[
         styles.card,
-        variant !== "slot" && styles.raisedCard,
         variant === "card" && styles.isCard,
         variant === "slot" && (compact ? [styles.slot, styles.slotCompact] : styles.slot),
         dense && styles.dense,
         variant === "collapsed" && styles.collapsed,
-        variant === "open" && styles.open,
         emphasis === "next" && styles.next,
       ]}
     >
-      {emphasis === "done" ? (
-        <LinearGradient
-          colors={[colors.mint50, colors.surface]}
-          start={horizontal.start}
-          end={horizontal.end}
-          style={[StyleSheet.absoluteFill, styles.doneFill, variant === "collapsed" && styles.collapsedRadius]}
-        />
-      ) : null}
       <View style={[styles.head, isToggleable && styles.headToggle, (dense || variant === "collapsed") && styles.headDense]} pointerEvents="box-none">
         {isToggleable ? (
           // O toque no cabeçalho inteiro (o ::after do web): só para o dedo; o leitor de tela usa o botão do título.
@@ -239,7 +213,7 @@ export function MealCard({
           accessibilityRole="button"
           accessibilityLabel={pressLabel ?? title}
           onPress={onPress}
-          style={({ pressed }) => [StyleSheet.absoluteFill, styles.hit, variant === "collapsed" && styles.collapsedRadius, pressed && styles.hitPressed]}
+          style={({ pressed }) => [StyleSheet.absoluteFill, styles.hit, pressed && styles.hitPressed]}
         />
       ) : null}
     </View>
@@ -247,9 +221,7 @@ export function MealCard({
 }
 
 const useStyles = makeStyles((colors) => ({
-  card: { minWidth: 0, paddingVertical: 14, paddingHorizontal: 16, borderRadius: radius.lg },
-  /** Superfície com a sombra de cartão (todas as variantes menos a vaga tracejada). */
-  raisedCard: { backgroundColor: colors.surface, boxShadow: shadows.card },
+  card: { minWidth: 0 },
   isCard: { minHeight: 74, justifyContent: "center" },
   /** Vaga: tracejada, sem fundo nem sombra; a ação vem em `trailing` (ou o cartão todo, no compacto). */
   slot: {
@@ -257,21 +229,17 @@ const useStyles = makeStyles((colors) => ({
     justifyContent: "center",
     paddingVertical: 12,
     paddingHorizontal: 14,
-    borderWidth: 1.5,
-    borderStyle: "dashed",
-    borderColor: colors.slate300,
+    borderRadius: 16,
+    backgroundColor: colors.surface2,
   },
-  slotCompact: { minHeight: 66, borderRadius: 20, padding: 12 },
+  slotCompact: { minHeight: 66, borderRadius: 16, padding: 12 },
   /** 10 px nas laterais (12 no web): com a fonte do app, "sugerido às 19:30" cabe numa linha ao lado do "+ Adicionar". */
   dense: { paddingVertical: 12, paddingHorizontal: 10 },
   headDense: { gap: 10 },
-  collapsed: { minHeight: 56, justifyContent: "center", paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.card, overflow: "hidden" },
-  /** Aberta (Dieta): 14 px de respiro, como o web. */
-  open: { padding: 14 },
-  collapsedRadius: { borderRadius: radius.card },
-  doneFill: { borderRadius: radius.lg },
+  collapsed: { minHeight: 56, justifyContent: "center", paddingVertical: 10 },
+
   /** Próxima refeição: borda menta de 2 px, halo de 6 px e a sombra do cartão. */
-  next: { borderWidth: 2, borderColor: colors.mint300, boxShadow: `0px 0px 0px 6px ${colors.mint50}, ${shadows.card}` },
+  next: { padding: 14, borderRadius: 18, backgroundColor: colors.wash },
   head: { flexDirection: "row", alignItems: "center", gap: 12, minWidth: 0, zIndex: 2 },
   headToggle: { minHeight: 44 },
   text: { flex: 1, minWidth: 0, gap: 4 },
@@ -285,6 +253,6 @@ const useStyles = makeStyles((colors) => ({
   groupBody: { paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.borderSoft },
   footer: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   /** O botão que cobre o cartão inteiro, abaixo de `trailing`/`badge` e do corpo. */
-  hit: { borderRadius: radius.lg, zIndex: 1 },
-  hitPressed: { backgroundColor: colors.pressedInk },
+  hit: { borderRadius: 16, zIndex: 1 },
+  hitPressed: { backgroundColor: colors.wash },
 }));

@@ -21,7 +21,6 @@ import { createDietPlan, dietProfileSignature } from "../../src/lib/diet.ts";
 import { planAnchor, planWeek, PLAN_DAY_COPY } from "../../src/lib/diet-week.ts";
 import { localDate, shiftDate } from "../../src/lib/domain.ts";
 import { pantrySignature } from "../../src/lib/pantry.ts";
-import { pantryCardText } from "../../src/lib/pantry-view.ts";
 import { renderRecipeSetText } from "../../src/lib/recipe-set.ts";
 import { SHOPPING_COPY } from "../../src/lib/shopping-list.ts";
 import { CALORIE_PATTERN } from "../../src/lib/text.ts";
@@ -29,6 +28,7 @@ import { firstUseModel, USE_FIRST_COPY } from "../../src/lib/use-first.ts";
 import { stateSchema } from "../../src/types.ts";
 import { stateFixture } from "../../tests/fixtures.ts";
 import { DIET_PLAN_V2, DIET_REPLY } from "../../tests/structured-fixtures.ts";
+import { openRest } from "./home-nav.mjs";
 
 const target = path.resolve(process.argv[2] ?? "dist/o4l1");
 const shots = path.resolve(process.argv[3] ?? path.join(target, "..", "o4l1-shots"));
@@ -205,7 +205,7 @@ async function open(state, { width = 390, route = "/dieta", ready, clock, instal
 }
 const dietReady = (page) => page.getByTestId("diet-timeline");
 const pantryReady = (page) => page.getByText("Meus alimentos", { exact: true });
-const hojeReady = (page) => page.getByRole("group", { name: "Esta semana" });
+const hojeReady = (page) => page.getByTestId("one-stage");
 
 /** Lê o estado gravado no SQLite do navegador (sai da tela: use no fim de um bloco). */
 async function readState(page, name) {
@@ -621,26 +621,16 @@ const USE_PANTRY = [
 const USE_MODEL = firstUseModel(USE_PANTRY, today, false);
 {
   const { page, context, errors } = await open(kitchenState({ pantry: USE_PANTRY }), { route: "/", ready: hojeReady });
-  await check('(g) Hoje: "Use primeiro" dentro do cartão da despensa, com 2 chips e a data completa para o leitor', async () => {
-    const strip = page.getByTestId("use-first-hoje");
-    await expect(strip).toBeVisible();
-    await expect(heading(strip, "Use primeiro")).toBeVisible();
-    await expect(strip.getByTestId("use-first-chip")).toHaveCount(2);
-    await expect(strip.getByText(USE_MODEL.chips[0].aria, { exact: true })).toBeAttached();
-    await expect(page.getByText(pantryCardText(USE_PANTRY, today), { exact: true })).toBeVisible();
-    await targets(strip.getByRole("button"), "botões do Use primeiro");
+  await check('(g) Hoje: o atalho da despensa diz quantos vencem logo', async () => {
+    await openRest(page);
+    const tool = page.getByTestId("tool-pantry");
+    await expect(tool).toHaveText("2 vencem");
+    await expect(tool).toHaveAttribute("aria-label", "Despensa: 2 alimentos vencem logo. Usar primeiro");
+    await targets(tool, "atalho da despensa");
     await textAtLeast12(page, "Hoje");
   });
-  await shoot(page, "390-hoje-use-primeiro.png");
-  await check('(g) "Agora não" oculta até amanhã com Desfazer', async () => {
-    await button(page, USE_FIRST_COPY.dismissLabel).click();
-    await expect(toast(page, USE_FIRST_COPY.dismissed)).toBeVisible();
-    await expect(page.getByTestId("use-first-hoje")).toHaveCount(0);
-    await button(page, "Desfazer").click();
-    await expect(page.getByTestId("use-first-hoje")).toBeVisible();
-  });
-  await check('(g) "Receitas com eles" abre a Despensa com o foco em "Use primeiro"; validade das linhas intacta', async () => {
-    await button(page, USE_FIRST_COPY.recipes).click();
+  await check('(g) o atalho abre a Despensa com o foco em "Use primeiro"; validade das linhas intacta', async () => {
+    await page.getByTestId("tool-pantry").click();
     await expect(page).toHaveURL(/\/despensa/);
     await expect(heading(page, "Use primeiro")).toBeFocused({ timeout: 20000 });
     const card = page.getByTestId("use-first-card");
@@ -655,18 +645,6 @@ const USE_MODEL = firstUseModel(USE_PANTRY, today, false);
   await shoot(page, "390-despensa-use-primeiro.png");
   await context.close();
 }
-{
-  const { page, context, errors } = await open(kitchenState({ pantry: USE_PANTRY }), { route: "/", ready: hojeReady });
-  await check('(g) SQLite: "Agora não" grava o aviso do dia como lido', async () => {
-    await button(page, USE_FIRST_COPY.dismissLabel).click();
-    await expect(page.getByTestId("use-first-hoje")).toHaveCount(0);
-    noErrors(errors);
-    const saved = await readState(page, "g-agora-nao");
-    expect(saved.readNotifications).toContain(`${today}:despensa`);
-  });
-  await context.close();
-}
-
 // ---------- (h) Modo preparo: tela cheia, timer, tela acesa e descontar da despensa ----------
 const wakeStub = () => {
   window.__wake = 0;
@@ -699,13 +677,13 @@ const INSTALL_AT = new Date(`${today}T12:00:00`);
     install: INSTALL_AT,
     initScript: wakeStub,
   });
-  await check("(h) modo preparo em tela cheia azul-marinho, passo com foco, texto ≥ 24 px e tela acesa", async () => {
+  await check("(h) modo preparo em tela cheia branca, passo com foco, texto ≥ 24 px e tela acesa", async () => {
     await button(page, "Modo preparo: Arroz com tomate").click();
     await button(page, "Começar modo preparo").click();
     const sheet = page.getByTestId("sheet-immersive");
     await expect(sheet).toBeVisible();
     const bg = await sheet.evaluate((el) => getComputedStyle(el).backgroundColor);
-    if (bg !== "rgb(10, 25, 47)") throw Error(`fundo ${bg}`);
+    if (bg !== "rgb(255, 255, 255)") throw Error(`fundo ${bg}`);
     await expect(heading(page, "Passo 1 de 2")).toBeFocused();
     const size = await page.getByTestId("recipe-step-text").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     if (size < 24) throw Error(`texto do passo com ${size} px`);
@@ -830,13 +808,13 @@ const INSTALL_AT = new Date(`${today}T12:00:00`);
     ready: pantryReady,
     initScript: noWake,
   });
-  await check('(h) 360 sem Wake Lock: aviso de 12 px, sem rolagem lateral; um só "Fechar" fecha o painel', async () => {
+  await check('(h) 360 sem Wake Lock: aviso à vista, sem rolagem lateral; um só "Fechar" fecha o painel', async () => {
     await button(page, "Modo preparo: Arroz com tomate").click();
     await button(page, "Começar modo preparo").click();
     const hint = page.getByTestId("cook-awake-hint");
     await expect(hint).toHaveText(COOK_COPY.awakeHint);
     const size = await hint.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    if (size !== 12) throw Error(`aviso com ${size} px`);
+    if (size < 12) throw Error(`aviso com ${size} px`);
     await noSideScroll(page);
     await textAtLeast12(page, "modo preparo");
     await expect(button(page, "Fechar")).toHaveCount(1);

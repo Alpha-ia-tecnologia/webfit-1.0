@@ -68,7 +68,6 @@ export const CONDITION_CHOICES: ChoiceConfig = {
     ...(tag === NO_CONDITION_TAG ? { none: true } : {}),
   })),
   hideOther: true,
-  divider: "ou marque o que se aplica",
   sections: CONDITION_GROUPS.filter((group) => group.key !== "nenhuma").map(
     (group) => ({ title: group.title, values: group.tags.map(labelOf) }),
   ),

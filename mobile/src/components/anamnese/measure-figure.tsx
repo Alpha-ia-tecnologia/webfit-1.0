@@ -6,8 +6,8 @@ import { MEASURE_LINES, MEASURE_VIEWBOX } from "@shared/lib/body-metrics";
 import { fmtNumber } from "@shared/lib/format";
 import type { Draft } from "@shared/types";
 import { AppText } from "@/components/ui";
-import { makeStyles, useTheme } from "@/theme/theme";
-import { fontSize, themeDomainTone } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize } from "@/theme/tokens";
 
 /** Só o contorno do corpo e a cabeça, como no mapa corporal em miniatura. */
 const OUTLINE = SILHOUETTE.slice(0, 2);
@@ -28,22 +28,21 @@ const MEASURES = [
  */
 export function MeasureFigure({ answers }: { answers: Draft }) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const domainTone = themeDomainTone(scheme);
+  const colors = useThemeColors();
   return (
     <View testID="measure-figure" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.figure}>
       <Svg viewBox={MEASURE_VIEWBOX} width={WIDTH} height={HEIGHT}>
         {OUTLINE.map((shape, i) =>
-          shape.type === "path" ? <Path key={i} d={shape.d} fill={colors.slate100} stroke={colors.slate300} strokeWidth={2} strokeLinejoin="round" /> : null,
+          shape.type === "path" ? <Path key={i} d={shape.d} fill={colors.surface2} stroke={colors.border} strokeWidth={2} strokeLinejoin="round" /> : null,
         )}
         {MEASURES.map(({ key }) => {
           const line = MEASURE_LINES[key];
           const opacity = toNumber(answers[key]) === null ? EMPTY_OPACITY : 1;
           return (
             <G key={key} opacity={opacity}>
-              <Line x1={line.x1} y1={line.y} x2={line.x2} y2={line.y} stroke={domainTone.body.fg} strokeWidth={LINE_WIDTH} strokeDasharray="4 3" />
-              <Circle cx={line.x1} cy={line.y} r={DOT_RADIUS} fill={domainTone.body.fg} />
-              <Circle cx={line.x2} cy={line.y} r={DOT_RADIUS} fill={domainTone.body.fg} />
+              <Line x1={line.x1} y1={line.y} x2={line.x2} y2={line.y} stroke={colors.text} strokeWidth={LINE_WIDTH} strokeDasharray="4 3" />
+              <Circle cx={line.x1} cy={line.y} r={DOT_RADIUS} fill={colors.text} />
+              <Circle cx={line.x2} cy={line.y} r={DOT_RADIUS} fill={colors.text} />
             </G>
           );
         })}
@@ -52,7 +51,7 @@ export function MeasureFigure({ answers }: { answers: Draft }) {
         {MEASURES.map(({ key, label }) => {
           const value = toNumber(answers[key]);
           return (
-            <AppText key={key} size={fontSize.xs} weight={600} lineHeight={16} color={value === null ? colors.muted : colors.text2}>
+            <AppText key={key} size={fontSize.sm} color={value === null ? colors.muted : colors.text}>
               {`${label} · ${value === null ? "—" : `${fmtNumber(value, 1)} cm`}`}
             </AppText>
           );

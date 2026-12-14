@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { GlassWater, Minus, Plus } from "lucide-react";
+import { GlassWater, Minus, Plus } from "../icons";
 import { GLASS_ML, stepWater, waterModel } from "../../lib/goal-editor";
 import type { Draft } from "../../types";
 import { toNumber } from "./inputs";

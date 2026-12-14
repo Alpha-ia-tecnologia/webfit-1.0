@@ -9,7 +9,6 @@ import {
   doseStepKey,
   doseSteps,
   doseTimeline,
-  doseTimelineAria,
   injectionCardModel,
   isMinorOn,
   LAST_APPLICATION_KICKER,
@@ -300,16 +299,8 @@ test("degraus de dose: contínuos, fim exclusivo, pausa longa abre outro degrau 
   assert.equal(doseTimeline([dose(2)], T, WEEKLY), null);
 });
 
-test("nome acessível dos degraus: período registrado e contagem de aplicações", () => {
-  const spans = doseTimeline(titration(), T, WEEKLY)!.spans;
-  assert.equal(
-    doseTimelineAria(spans, T),
-    "Doses registradas no período: Tirzepatida 2,50 mg de 6 ago a 27 ago (4 aplicações); Tirzepatida 5,00 mg desde 3 set (4 aplicações)",
-  );
-  const single = doseTimeline([dose(-40)], T, WEEKLY)!.spans;
-  assert.equal(doseTimelineAria(single, T), "Doses registradas no período: Tirzepatida 2,50 mg em 15 ago (1 aplicação)");
-  assert.equal(doseTimelineAria([], T), "Doses registradas no período: nenhuma aplicação");
-  assert.doesNotMatch(DOSE_OVERLAY_NOTE + doseTimelineAria(spans, T), /nível|concentração no sangue|eficaz|funcionou/i);
+test("nota das doses no gráfico: sem nível estimado nem promessa de efeito", () => {
+  assert.doesNotMatch(DOSE_OVERLAY_NOTE, /nível|concentração no sangue|eficaz|funcionou/i);
 });
 
 test("cartões por dose: do mais recente para o mais antigo, sem peso", () => {

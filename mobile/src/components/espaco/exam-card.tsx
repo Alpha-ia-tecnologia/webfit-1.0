@@ -1,4 +1,4 @@
-import { Download, FileText, Sparkles, Trash2 } from "lucide-react-native";
+import { Download, FileText, Sparkles, Trash2 } from "@/components/ui/icons";
 import { Image, View } from "react-native";
 import { EXAM_COPY } from "@shared/lib/exam-result";
 import { localDate } from "@shared/lib/domain";
@@ -65,17 +65,17 @@ export function ExamCard({ exam }: { exam: Exam }) {
           <Image source={{ uri: exam.data }} style={styles.thumb} resizeMode="cover" {...HIDDEN} />
         ) : (
           <View style={[styles.thumb, styles.pdf]} {...HIDDEN}>
-            <FileText size={20} color={colors.marker} />
-            <AppText size={fontSize.xs} weight={800} color={colors.marker}>
+            <FileText size={20} color={colors.text} />
+            <AppText size={fontSize.sm}>
               PDF
             </AppText>
           </View>
         )}
         <View style={styles.grow}>
-          <AppText heading size={fontSize.base} weight={700} accessibilityRole="header" numberOfLines={2}>
+          <AppText heading size={fontSize.lg} accessibilityRole="header" numberOfLines={2}>
             {exam.name}
           </AppText>
-          <AppText size={fontSize.xs} color={colors.muted}>
+          <AppText size={fontSize.sm} color={colors.muted}>
             {meta}
           </AppText>
         </View>
@@ -94,13 +94,13 @@ export function ExamCard({ exam }: { exam: Exam }) {
             style={styles.start}
           />
           {blockedHint ? (
-            <AppText size={fontSize.xs} color={colors.muted} lineHeight={18}>
+            <AppText size={fontSize.sm} color={colors.muted}>
               {blockedHint}
             </AppText>
           ) : null}
         </View>
       ) : isAnalyzing ? (
-        <AppText size={fontSize.sm} color={colors.text2} accessibilityLiveRegion="polite" role="status">
+        <AppText size={fontSize.md} accessibilityLiveRegion="polite" role="status">
           Analisando…
         </AppText>
       ) : null}
@@ -113,12 +113,12 @@ export function ExamCard({ exam }: { exam: Exam }) {
             hideCalories={p.hideCalories}
             hideBodyNumbers={bodyNumbers(p, localDate()) === "hidden"}
             size={fontSize.sm}
-            color={colors.text2}
+            color={colors.text}
           />
         </Disclosure>
       ) : null}
       {exam.notes ? (
-        <AppText size={fontSize.sm} color={colors.text2} lineHeight={20}>
+        <AppText size={fontSize.md}>
           {exam.notes}
         </AppText>
       ) : null}
@@ -141,13 +141,7 @@ const useStyles = makeStyles((colors) => ({
     borderRadius: radius.sm,
     backgroundColor: colors.surface2,
   },
-  pdf: {
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 2,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-  },
+  pdf: { alignItems: "center", justifyContent: "center", gap: 2 },
   analyze: { gap: 6 },
   start: { alignSelf: "flex-start" },
 }));

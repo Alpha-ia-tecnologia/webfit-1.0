@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { History } from "lucide-react";
-import foodsJson from "../data/foods.json";
+import { History } from "./icons";
 import type { FoodItem, MealItem } from "../types";
 import { useApp } from "../lib/context";
 import { localDate, localTime, uid } from "../lib/domain";
@@ -19,6 +18,7 @@ import {
   type Dish,
   type MealEntryProblem,
 } from "../lib/meals";
+import { CATALOG_FOODS } from "../lib/food-catalog";
 import { friendlyName, searchFoods, type FoodGroup } from "../lib/food-search";
 import { ALL_CATEGORIES, categoriesIn, filterByCategory } from "../lib/food-categories";
 import { defaultPortion, inferUnit, measureById, type PortionUnit } from "../lib/household-measures";
@@ -42,7 +42,6 @@ import "./refeicao/Refeicao.css";
 import { SearchField } from "./SearchField";
 import { useFocusAfterBusy } from "./useFocusAfterBusy";
 
-const TACO_FOODS = foodsJson as FoodItem[];
 const TACO_PAGE = 20;
 const ANNOUNCE_DELAY_MS = 600;
 const BOOST_POOL = 50;
@@ -157,7 +156,7 @@ export function ScreenAdicionarRefeicao() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só na abertura da tela: o aviso é do atalho que a abriu
   }, []);
 
-  const allFoods = useMemo(() => [...state.foods, ...TACO_FOODS], [state.foods]);
+  const allFoods = useMemo(() => [...state.foods, ...CATALOG_FOODS], [state.foods]);
   const frequent = useMemo(
     () => frequentFoods(state.diary, category, today),
     [state.diary, category, today],
@@ -623,7 +622,6 @@ export function ScreenAdicionarRefeicao() {
       <div className="meal-screen">
         <CaptureTiles
           hasPhoto={Boolean(photo)}
-          aiAvailable={aiReady && profile.consentAi}
           onPhoto={(file) => void attachPhoto(file)}
           onLabel={() => setLabelOpen(true)}
           onDescribe={mealText.open}
@@ -721,7 +719,7 @@ export function ScreenAdicionarRefeicao() {
         </Modal>
       )}
       {tacoInfo && (
-        <TacoInfoModal foodCount={TACO_FOODS.length} onClose={() => setTacoInfo(false)} />
+        <TacoInfoModal onClose={() => setTacoInfo(false)} />
       )}
       {isDishesOpen && (
         <Modal title="Seus pratos e recentes" onClose={() => setDishesOpen(false)}>

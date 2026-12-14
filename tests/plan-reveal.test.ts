@@ -17,25 +17,24 @@ import type { Profile } from "../src/types";
 import { profileFixture } from "./fixtures";
 
 const TODAY = "2026-09-27";
-const variantOf = (p: Profile) => planVariant(p, goalsFor(p, TODAY), TODAY);
+const variantOf = (p: Profile) => planVariant(p, goalsFor(p, TODAY));
 
-test("variante do plano: completo, prato com calorias ocultas e rotina para quem pede cuidado", () => {
+test("variante do plano: completo, prato com calorias ocultas e rotina só sem contas", () => {
   const p = profileFixture();
   assert.equal(variantOf(p), "completo");
   assert.equal(variantOf({ ...p, hideCalories: true }), "prato");
-  assert.equal(variantOf({ ...p, eatingDisorder: "sim" }), "habitos");
-  assert.equal(variantOf({ ...p, pregnancy: "gestacao" }), "habitos");
-  // Menor de idade: rotina mesmo com meta manual.
-  assert.equal(variantOf({ ...p, birthDate: "2010-06-15" }), "habitos");
-  // Perfil antigo (só texto livre): o texto ainda pede avaliação individual.
+  assert.equal(variantOf({ ...p, eatingDisorder: "sim" }), "completo");
+  assert.equal(planVariant(p, { calories: null }), "habitos");
+  assert.equal(variantOf({ ...p, pregnancy: "gestacao" }), "completo");
+  assert.equal(variantOf({ ...p, birthDate: "2010-06-15", manualCalories: null }), "completo");
   const hypertension = { ...p, conditionTags: [], conditions: "Hipertensão" };
-  assert.equal(variantOf({ ...hypertension, manualCalories: null }), "habitos");
+  assert.equal(variantOf({ ...hypertension, manualCalories: null }), "completo");
   assert.equal(variantOf({ ...hypertension, manualCalories: 1800 }), "completo");
-  // Lista de condições: as com ajustes mantêm o plano completo; as que pedem avaliação, rotina.
+  // Condições da lista: todas com o plano completo.
   const listed = (conditionTags: Profile["conditionTags"]) =>
     variantOf({ ...p, conditionTags, conditions: "", manualCalories: null });
   assert.equal(listed(["hipertensao", "diabetes_tipo_2"]), "completo");
-  assert.equal(listed(["doenca_renal"]), "habitos");
+  assert.equal(listed(["doenca_renal"]), "completo");
   assert.equal(PLAN_TITLES.completo, "Seu plano inicial");
   assert.equal(PLAN_TITLES.prato, "Seu plano inicial");
   assert.equal(PLAN_TITLES.habitos, "Seu plano de hábitos");
@@ -96,8 +95,9 @@ test("cascata basal → gasto → meta com o detalhe de cada meta", () => {
   assert.equal(detailFor({ goal: "ganhar" }), "300 kcal a mais por dia");
   assert.equal(detailFor({ goal: "manter" }), "igual ao gasto");
   assert.equal(detailFor({ activityLevel: "moderado" }), "igual ao gasto");
-  const restricted = { ...p, conditionTags: ["doenca_renal" as const], manualCalories: null };
-  assert.equal(planCascade(restricted, goalsFor(restricted, TODAY)), null);
+  const restricted = { ...p, eatingDisorder: "sim" as const, manualCalories: null };
+  assert.equal(planCascade(restricted, goalsFor(restricted, TODAY))?.at(-1)?.detail, "igual ao gasto");
+  assert.equal(planCascade(p, { ...goalsFor(p, TODAY), calories: null, basal: null, expenditure: null }), null);
 });
 
 test("estratégia da meta sem números: déficit ajustado ao perfil", () => {

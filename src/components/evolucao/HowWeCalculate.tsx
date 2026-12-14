@@ -9,7 +9,7 @@ export const DOSES_SECTION_TITLE = "Doses no gráfico";
 
 /**
  * "Como calculamos" (EVOL-06): uma folha para toda a Evolução com as regras das médias, da
- * porcentagem da meta, dos dias com registro, da tendência e do bem-estar. O texto sai de
+ * dos dias com registro, da tendência e do bem-estar. O texto sai de
  * howWeCalculate, que já tira o que o perfil não vê (peso e proteína no calmo, energia sempre).
  * Com doses sobre o gráfico, a nota informativa das doses fica aqui (saiu do cartão de peso).
  */

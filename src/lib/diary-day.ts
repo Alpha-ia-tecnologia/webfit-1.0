@@ -2,19 +2,22 @@ import { measurementSchema, type AppState, type DiaryEntry, type HabitItem, type
 import { MOOD_LABELS } from "./day";
 import { withMeasurements } from "./domain";
 import { friendlyName } from "./food-search";
-import { fmtMl, fmtNumber } from "./format";
+import { fmtMl } from "./format";
 import { injectionDetail, injectionTitle } from "./injection";
+import { AFTERNOON_SNACK, GENERIC_SNACK, mealSchedule, MORNING_SNACK, type MealTimes } from "./meal-schedule";
 import { KCAL_PER_GRAM, MEAL_WINDOW_MINUTES } from "./meals";
 import { symptomText } from "./symptoms";
 import { mealTone, type Tone } from "./today";
 
 /** Refeições que o diário oferece para adicionar quando ainda não há registro delas no dia. */
-export const STANDARD_MEALS = ["Café da manhã", "Almoço", "Lanche", "Jantar"] as const;
-/** Ordem dos tipos conhecidos (a ceia só aparece quando registrada). */
-const KNOWN_MEALS = [...STANDARD_MEALS, "Ceia"] as const;
+export const STANDARD_MEALS = ["Café da manhã", MORNING_SNACK, "Almoço", AFTERNOON_SNACK, "Jantar"] as const;
+/** Ordem dos tipos conhecidos (a ceia e o "Lanche" antigo só aparecem quando registrados). */
+const KNOWN_MEALS = ["Café da manhã", MORNING_SNACK, "Almoço", AFTERNOON_SNACK, GENERIC_SNACK, "Jantar", "Ceia"] as const;
 const KNOWN_TONES: Record<string, Tone> = {
   "Café da manhã": "amber",
+  [MORNING_SNACK]: "sky",
   Almoço: "emerald",
+  [AFTERNOON_SNACK]: "sky",
   Lanche: "sky",
   Jantar: "teal",
   Ceia: "teal",
@@ -27,6 +30,9 @@ const TONE_MEAL: Record<Tone, string> = {
 };
 /** Pedaços da categoria digitada que identificam um tipo conhecido ("cafe", "almoco"…). */
 const TAG_PATTERNS: [RegExp, string][] = [
+  // Antes de "manhã" e "café": "Lanche da manhã" não é café da manhã, nem "Café da tarde".
+  [/lanche.*manha/, MORNING_SNACK],
+  [/(lanche|cafe).*tarde/, AFTERNOON_SNACK],
   [/cafe|manha|desjejum/, "Café da manhã"],
   [/almoco/, "Almoço"],
   [/lanche/, "Lanche"],
@@ -89,7 +95,7 @@ export interface MealGroup {
 
 export interface DiaryDay {
   meals: MealGroup[];
-  /** Refeições padrão ainda sem registro no dia, na ordem do dia. */
+  /** Refeições oferecidas ainda sem registro no dia, na ordem do dia. */
   pending: string[];
   water: { totalMl: number; entries: DiaryEntry[] };
   wellbeing: DiaryEntry[];
@@ -98,15 +104,24 @@ export interface DiaryDay {
   isEmpty: boolean;
 }
 
+/** Refeições que o Diário oferece: as principais e os lanches ligados; sem nenhum ligado, os dois. */
+export function offeredMeals(times: MealTimes): string[] {
+  const schedule = mealSchedule(times);
+  return schedule.some((meal) => meal.isSnack) ? schedule.map((meal) => meal.category) : [...STANDARD_MEALS];
+}
+
 /** O dia do diário organizado: refeições por tipo, uma linha de água, bem-estar e aplicações. */
 export function groupDiaryDay({
   diary,
   injections,
   date,
+  offered = STANDARD_MEALS,
 }: {
   diary: readonly DiaryEntry[];
   injections: readonly InjectionEntry[];
   date: string;
+  /** offeredMeals do perfil. */
+  offered?: readonly string[];
 }): DiaryDay {
   const day = diary.filter((e) => e.date === date).sort(byTime);
   const groups = new Map<string, DiaryEntry[]>();
@@ -142,7 +157,7 @@ export function groupDiaryDay({
   const count = day.length + applied.length;
   return {
     meals,
-    pending: STANDARD_MEALS.filter((meal) => !groups.has(meal)),
+    pending: offered.filter((meal) => !groups.has(meal)),
     water: {
       totalMl: waterEntries.reduce((total, e) => total + (e.amountMl ?? 0), 0),
       entries: waterEntries,
@@ -154,6 +169,37 @@ export function groupDiaryDay({
   };
 }
 
+export type DiaryMealLine =
+  | { kind: "meal"; category: string; time: string; group: MealGroup }
+  /** Refeição ainda sem registro; `time` vazio quando a pessoa não informou o horário do lanche. */
+  | { kind: "open"; category: string; time: string };
+
+const middleTime = (a: string, b: string) => {
+  const minutes = Math.round((toMinutes(a) + toMinutes(b)) / 2);
+  return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+};
+
+/** As refeições do Diário na ordem do dia: as registradas e, no lugar delas, as que ainda faltam. */
+export function diaryMealLines(day: Pick<DiaryDay, "meals" | "pending">, times: MealTimes): DiaryMealLine[] {
+  const scheduled = new Map(mealSchedule(times).map((meal) => [meal.category, meal.time]));
+  // O lanche sem horário informado entra entre as refeições vizinhas.
+  const between: Record<string, string> = {
+    [MORNING_SNACK]: middleTime(times.breakfastTime, times.lunchTime),
+    [AFTERNOON_SNACK]: middleTime(times.lunchTime, times.dinnerTime),
+  };
+  const lines = [
+    ...day.meals.map((group) => ({
+      at: group.entries[0].time,
+      line: { kind: "meal" as const, category: group.category, time: group.entries[0].time, group },
+    })),
+    ...day.pending.map((category) => {
+      const time = scheduled.get(category) ?? "";
+      return { at: time || between[category] || "", line: { kind: "open" as const, category, time } };
+    }),
+  ];
+  return lines.sort((a, b) => a.at.localeCompare(b.at)).map(({ line }) => line);
+}
+
 export interface MealSummary {
   chips: string[];
   /** Quantos alimentos ficaram de fora dos chips. */
@@ -162,6 +208,19 @@ export interface MealSummary {
   text: string;
   /** Frase para o cartão da refeição: "Ovos, pão integral e café" (até 3; mais que isso termina em "…"). */
   sentence: string;
+  /** A mesma frase com os nomes curtos, para a linha fechada do Diário: "Ovos, pão e café". */
+  short: string;
+}
+
+/** Nomes em que a segunda palavra muda o alimento: "Batata doce" não é "Batata". */
+const KEEP_SECOND_WORD = /^(doce|baroa|condensado|tônica|flor|verde|preto|branco|vermelha|roxa)$/i;
+const LINK_WORD = /^(de|da|do|das|dos|com|em|ao|à)$/i;
+
+/** "Arroz integral" → "Arroz"; "Peito de frango sem pele" → "Peito de frango"; "Batata doce" fica inteiro. */
+export function shortFoodName(label: string): string {
+  const [first = "", second = "", third = ""] = label.split(",")[0]!.trim().split(/\s+/);
+  if (LINK_WORD.test(second) && third) return `${first} ${second} ${third}`;
+  return KEEP_SECOND_WORD.test(second) ? `${first} ${second}` : first;
 }
 
 /** 1º rótulo como está (maiúscula inicial), os outros com inicial minúscula, ligados por vírgula e "e". */
@@ -179,7 +238,7 @@ export function mealSummary(entry: Pick<DiaryEntry, "items" | "description">): M
   const labels = [...new Set((entry.items ?? []).map((i) => friendlyName(i.food.name).label))];
   if (!labels.length) {
     const text = shorten(entry.description.trim(), SUMMARY_MAX_CHARS);
-    return { chips: [], more: 0, text, sentence: text };
+    return { chips: [], more: 0, text, sentence: text, short: text };
   }
   const chips = labels.slice(0, SUMMARY_CHIPS);
   const more = labels.length - chips.length;
@@ -188,6 +247,7 @@ export function mealSummary(entry: Pick<DiaryEntry, "items" | "description">): M
     more,
     text: `${chips.join(" · ")}${more ? ` +${more}` : ""}`,
     sentence: mealSentence(labels),
+    short: mealSentence([...new Set(labels.map(shortFoodName))]),
   };
 }
 
@@ -212,27 +272,23 @@ export interface MealSlot {
 }
 
 /**
- * A próxima refeição principal ainda sem registro, para um único atalho na linha do tempo do Hoje.
- * Café e almoço saem da sugestão 1h30 depois do horário informado; o jantar fica até o fim do dia.
+ * Vagas da linha do tempo do Hoje: a próxima refeição principal sem registro e os lanches ligados que ainda cabem no
+ * dia, sem pular o que vem entre eles. Cada uma sai 1h30 depois do horário informado; o jantar fica até o fim.
  */
-export function pendingMealSlot(
+export function pendingMealSlots(
   meals: readonly Pick<DiaryEntry, "categoryTag" | "title" | "time">[],
-  times: { breakfastTime: string; lunchTime: string; dinnerTime: string },
+  times: MealTimes,
   now: string,
-): MealSlot | null {
+): MealSlot[] {
   const logged = new Set(meals.map(mealCategoryOf));
-  const main: MealSlot[] = [
-    { category: "Café da manhã", time: times.breakfastTime },
-    { category: "Almoço", time: times.lunchTime },
-    { category: "Jantar", time: times.dinnerTime },
-  ];
-  return (
-    main.find(
-      (slot, index) =>
-        !logged.has(slot.category) &&
-        (index === main.length - 1 || toMinutes(now) <= toMinutes(slot.time) + MEAL_WINDOW_MINUTES),
-    ) ?? null
+  const open = mealSchedule(times).filter(
+    (meal, index, all) =>
+      !logged.has(meal.category) &&
+      (index === all.length - 1 || toMinutes(now) <= toMinutes(meal.time) + MEAL_WINDOW_MINUTES),
   );
+  const nextMain = open.findIndex((meal) => !meal.isSnack);
+  const last = Math.max(nextMain, ...open.map((meal, index) => (meal.isSnack ? index : -1)));
+  return open.slice(0, last + 1).map(({ category, time }) => ({ category, time }));
 }
 
 export interface DiarySearchHit {
@@ -369,8 +425,6 @@ export function balanceEquation(consumed: number, goal: number | null): BalanceE
 const GOAL_GLASSES = 10;
 const PLAIN_GLASSES = 8;
 const PLAIN_GLASS_ML = 250;
-/** Horários de água citados na linha; o resto vira "…". */
-const WATER_TIMES_SHOWN = 3;
 const EPSILON = 1e-9;
 
 /** Copos cheios da linha de água (só exibição): acima da meta, todos cheios, nada de alerta. */
@@ -379,31 +433,6 @@ export function waterGlasses(totalMl: number, goalMl: number | null): { filled: 
   const total = hasGoal ? GOAL_GLASSES : PLAIN_GLASSES;
   const glassMl = hasGoal ? goalMl / GOAL_GLASSES : PLAIN_GLASS_ML;
   return { filled: Math.min(total, Math.max(0, Math.floor(totalMl / glassMl + EPSILON))), total };
-}
-
-/** "1,75": litros com até 2 casas (o "L" fica na unidade ao lado). */
-export const waterLiters = (ml: number): string => fmtNumber(ml / 1000, 2);
-
-/** "1,75 de 2,5 L" (sem meta, "1,75 L"): o total da água dito por extenso. */
-export function waterSpoken(totalMl: number, goalMl: number | null): string {
-  return goalMl !== null && goalMl > 0
-    ? `${waterLiters(totalMl)} de ${waterLiters(goalMl)} L`
-    : `${waterLiters(totalMl)} L`;
-}
-
-/** "10:00 · 14:00": os primeiros horários de água do dia, com "…" quando há mais. */
-export function waterTimes(entries: readonly Pick<DiaryEntry, "time">[]): string {
-  const shown = entries.slice(0, WATER_TIMES_SHOWN).map((e) => e.time).join(" · ");
-  return entries.length > WATER_TIMES_SHOWN ? `${shown}…` : shown;
-}
-
-/** Rosto de cada nota do humor (1 a 5), do "muito mal" ao "muito bem". */
-export const MOOD_EMOJI = ["😣", "🙁", "😐", "🙂", "😄"] as const;
-
-/** Emoji da nota; sem nota, o neutro. */
-export function moodEmoji(rating: number | undefined): string {
-  const index = Math.min(MOOD_EMOJI.length, Math.max(1, Math.round(rating ?? 3))) - 1;
-  return MOOD_EMOJI[index];
 }
 
 /**
@@ -462,7 +491,9 @@ export function quickWeight(
 
 const MEAL_ARTICLES: Record<string, string> = {
   "Café da manhã": "ao café da manhã",
+  [MORNING_SNACK]: "ao lanche da manhã",
   Almoço: "ao almoço",
+  [AFTERNOON_SNACK]: "ao lanche da tarde",
   Lanche: "ao lanche",
   Jantar: "ao jantar",
   Ceia: "à ceia",

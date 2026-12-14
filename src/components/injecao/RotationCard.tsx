@@ -1,5 +1,5 @@
 import { useId, useState, type CSSProperties } from "react";
-import { MapPin, Sparkles } from "lucide-react";
+import { MapPin, Sparkles } from "../icons";
 import { FACE_LABEL, type BodyFace, type RotationCallouts } from "../../lib/rotation";
 import { SegmentedControl } from "../SegmentedControl";
 import type { Shape } from "./bodySilhouette";

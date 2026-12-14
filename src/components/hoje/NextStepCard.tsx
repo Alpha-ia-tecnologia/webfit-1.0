@@ -1,30 +1,16 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import {
-  CalendarClock,
-  ChevronRight,
-  Clock,
-  Droplet,
-  Egg,
-  Flame,
-  Lightbulb,
-  MessageCircle,
-  Sparkles,
-  ThumbsUp,
-  type LucideIcon,
-} from "lucide-react";
-import {
-  insightTitle,
-  titleTier,
-  type DayInsight,
-  type InsightChip,
-  type InsightSheetAction,
-  type InsightSheetModel,
-} from "../../lib/day";
+import { useState } from "react";
+import { AGENT_REVIEW_NOTE } from "../../lib/agent-presentation";
+import { insightTitle, type DayInsight, type InsightSheetAction, type InsightSheetModel } from "../../lib/day";
 import { InsightSheet } from "../signals/InsightSheet";
-import { habitIcon } from "./habitIcon";
+import { Modal } from "../UI";
+import { Balloon, type Voice } from "./Balloon";
+import { SayNotes } from "./SayLine";
 
 type Props = {
   insight: DayInsight;
+  /** O que o balão diz agora: a frase do momento ou o comentário do que acabou de ser registrado. */
+  voice: Voice;
+  onSpoken: () => void;
   onAction: () => void;
   onAsk: () => void;
   /** Ação escolhida numa folha (pergunta pronta, abrir a conversa, "Como calculamos"). */
@@ -33,138 +19,70 @@ type Props = {
   onDismiss: (key: string) => void;
 };
 
-/** Ícone do chip: gota, relógio-calendário, chama (meta), ovo (proteína), lâmpada/joinha (sinais), ícone do combinado. */
-function chipIcon(chip: InsightChip): LucideIcon {
-  if (chip.kind === "water") return Droplet;
-  if (chip.kind === "pantry") return CalendarClock;
-  if (chip.kind === "adjust") return Flame;
-  if (chip.kind === "protein") return Egg;
-  if (chip.kind === "comment") return Sparkles;
-  if (chip.kind === "alert" || chip.kind === "signal") return chip.sheet?.tone === "positive" ? ThumbsUp : Lightbulb;
-  const { icon } = habitIcon(chip.full);
-  return icon === Sparkles ? Clock : icon;
-}
-
 /**
- * Cartão "Resumo" do dia, a única voz proativa do Hoje: ícone à esquerda, o kicker (período ou
- * "Seu agente · 07:10"), um título de até duas linhas, até três chips e uma ação, mais o atalho
- * para o agente. O título e os chips com folha abrem a InsightSheet (detalhe, ação, dispensar).
- * O conteúdo entra com fade + 8 px e os chips em cascata; tudo calculado localmente (lib/day.ts).
+ * A fala do dia e a única voz proativa do Hoje. Na tela fica só o balão; tocar nele abre os motivos, a resposta de um
+ * toque e a pergunta ao agente. Tudo calculado localmente (lib/day.ts).
  */
-export function NextStepCard({ insight, onAction, onAsk, onSheetAction, onDismiss }: Props) {
-  const [open, setOpen] = useState<InsightSheetModel | null>(null);
-  const body = useRef<HTMLDivElement>(null);
-  const refocus = useRef(false);
+export function NextStepCard({ insight, voice, onSpoken, onAction, onAsk, onSheetAction, onDismiss }: Props) {
+  const [isOpen, setOpen] = useState(false);
+  /** Folha de um dos motivos, aberta por cima da folha da frase. */
+  const [note, setNote] = useState<InsightSheetModel | null>(null);
   const title = insightTitle(insight);
-  // A entrada roda de novo quando o título muda (o corpo remonta); o foco volta ao botão de ação.
-  const contentKey = `${insight.source}|${title}`;
-  useLayoutEffect(() => {
-    if (!refocus.current) return;
-    refocus.current = false;
-    body.current?.querySelector<HTMLElement>(".next-step-cta, .next-step-ask")?.focus();
-  }, [contentKey]);
-  const act = () => {
-    refocus.current = body.current?.contains(document.activeElement) ?? false;
-    onAction();
+  const { action, sheet } = insight;
+  const leadsToAgent = action?.kind === "agent" || action?.kind === "chat";
+  const close = () => {
+    setNote(null);
+    setOpen(false);
   };
-  const openSheet = (sheet: InsightSheetModel) => setOpen(sheet);
+  const then = (run: () => void) => () => {
+    close();
+    run();
+  };
   return (
-    <section
-      className={`next-step ${insight.domain} stagger-2`}
-      data-testid="next-step"
-      data-source={insight.source}
-      aria-labelledby="next-step-title"
-    >
-      <span className="next-step-icon" aria-hidden="true">
-        <Sparkles size={20} />
-      </span>
-      <div key={contentKey} ref={body} className="next-step-body is-entering">
-        <p className="next-step-kicker">{insight.kicker}</p>
-        {/* data-length: títulos longos (recado, alerta) descem um degrau para caber em duas linhas. */}
-        <h2 id="next-step-title" data-length={titleTier(title)}>
-          {insight.sheet ? (
-            <button
-              type="button"
-              className="next-step-title-btn"
-              aria-haspopup="dialog"
-              onClick={() => openSheet(insight.sheet!)}
-            >
-              {title}
-              <ChevronRight size={18} aria-hidden="true" />
-            </button>
-          ) : (
-            title
-          )}
-        </h2>
-        {insight.chipItems.length > 0 && (
-          <ul className="next-step-chips">
-            {insight.chipItems.map((chip, index) => {
-              const Icon = chipIcon(chip);
-              const isShort = chip.text !== chip.full;
-              const content = (
-                <>
-                  <Icon size={16} aria-hidden="true" />
-                  <span aria-hidden={isShort || undefined}>{chip.text}</span>
-                  {isShort && <span className="sr-only">{chip.full}</span>}
-                </>
-              );
-              return (
-                <li
-                  key={`${chip.kind}:${chip.full}`}
-                  className={`is-${chip.kind} tone-${chip.sheet?.tone ?? "neutral"}`}
-                  style={{ "--i": index } as CSSProperties}
-                >
-                  {chip.sheet ? (
-                    <button
-                      type="button"
-                      className="next-step-chip"
-                      data-chip={chip.sheet.id}
-                      aria-haspopup="dialog"
-                      title={isShort ? chip.full : undefined}
-                      onClick={() => openSheet(chip.sheet!)}
-                    >
-                      {content}
-                    </button>
-                  ) : (
-                    <span className="next-step-chip" title={isShort ? chip.full : undefined}>
-                      {content}
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <div className="next-step-actions">
-          {insight.action && (
-            <button type="button" className="next-step-cta" onClick={act}>
-              <Sparkles size={18} aria-hidden="true" />
-              {insight.action.label}
-            </button>
-          )}
-          <button
-            type="button"
-            className="next-step-ask"
-            aria-label="Perguntar ao agente"
-            title="Perguntar ao agente"
-            onClick={onAsk}
-          >
-            <MessageCircle size={20} aria-hidden="true" />
-          </button>
-        </div>
-      </div>
-      {open && (
+    <section className="next-step" data-testid="next-step" data-source={insight.source} aria-labelledby="next-step-title">
+      <Balloon id="next-step-title" voice={voice} onSpoken={onSpoken} onOpen={() => setOpen(true)} />
+      {isOpen && (
+        <Modal title={sheet?.title ?? title} className="say-sheet" onClose={close}>
+          <div className="say-body" data-testid="say-sheet" data-insight={sheet?.id}>
+            <p className={insight.source === "comment" ? "say-kicker" : "sr-only"}>{insight.kicker}</p>
+            {sheet && <p>{sheet.body}</p>}
+            <SayNotes chips={insight.chipItems} onOpen={setNote} />
+          </div>
+          <div className="say-actions">
+            {action && (
+              <button type="button" className="btn" onClick={then(onAction)}>
+                {action.label}
+              </button>
+            )}
+            {/* Com um passo na hora, o botão principal é dele; a ação do recado ou do sinal vem em seguida. */}
+            {sheet?.action && sheet.action.label !== action?.label && (
+              <button type="button" className="btn-secondary" onClick={then(() => onSheetAction(sheet.action!))}>
+                {sheet.action.label}
+              </button>
+            )}
+            {!leadsToAgent && !sheet?.action && (
+              <button type="button" className="btn-secondary" onClick={then(onAsk)}>
+                Perguntar ao agente
+              </button>
+            )}
+            {sheet?.dismiss && (
+              <button type="button" className="text-btn" onClick={then(() => onDismiss(sheet.dismiss!.key))}>
+                {sheet.dismiss.label}
+              </button>
+            )}
+          </div>
+          {sheet?.tone === "agent" && <p className="say-kicker">Resposta de IA · {AGENT_REVIEW_NOTE}</p>}
+        </Modal>
+      )}
+      {note && (
         <InsightSheet
-          sheet={open}
-          onAction={(action) => {
-            setOpen(null);
-            onSheetAction(action);
-          }}
+          sheet={note}
+          onAction={(chosen) => then(() => onSheetAction(chosen))()}
           onDismiss={(key) => {
-            setOpen(null);
+            setNote(null);
             onDismiss(key);
           }}
-          onClose={() => setOpen(null)}
+          onClose={() => setNote(null)}
         />
       )}
     </section>

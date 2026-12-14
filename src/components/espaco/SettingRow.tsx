@@ -1,4 +1,4 @@
-import { ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronRight, type AppIcon } from "../icons";
 import type { Domain } from "../../design/tokens";
 import { IconTile } from "../IconTile";
 
@@ -16,7 +16,7 @@ export function SwitchRow({
   onChange,
 }: {
   id: string;
-  icon: LucideIcon;
+  icon: AppIcon;
   tone?: Domain;
   label: string;
   checked: boolean;
@@ -51,7 +51,7 @@ export function ValueRow({
   opensDialog = false,
   onClick,
 }: {
-  icon: LucideIcon;
+  icon: AppIcon;
   tone?: Domain;
   label: string;
   value: string;

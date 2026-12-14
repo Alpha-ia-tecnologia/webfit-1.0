@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BadgeCheck, BookOpen, Check, ShieldCheck, Sparkles } from "lucide-react";
+import { BadgeCheck, BookOpen, Check, ShieldCheck, Sparkles } from "./icons";
 import {
   AGENT_STAGES,
   stageLabel,

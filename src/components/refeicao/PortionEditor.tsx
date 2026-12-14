@@ -1,5 +1,5 @@
 import { useState, type Ref, type CSSProperties } from "react";
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "../icons";
 import type { FoodItem } from "../../types";
 import {
   GRAMS_STEP,

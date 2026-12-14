@@ -1,4 +1,4 @@
-import { ChevronDown, Clock } from "lucide-react-native";
+import { CalendarClock, ChevronDown } from "@/components/ui/icons";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { localDate, localTime, shiftDate } from "@shared/lib/domain";
@@ -35,8 +35,8 @@ export function WhenRow({ day, time, onDay, onTime }: Props) {
   return (
     <View style={styles.when}>
       <View style={styles.summary}>
-        <Clock size={16} color={colors.muted} />
-        <AppText size={fontSize.sm} weight={600} color={colors.text2} style={styles.label}>
+        <CalendarClock size={18} color={colors.muted} />
+        <AppText size={fontSize.lg} style={styles.label}>
           {whenDay(day, today)} · {time}
         </AppText>
         <Pressable
@@ -47,11 +47,11 @@ export function WhenRow({ day, time, onDay, onTime }: Props) {
           onPress={() => setOpen(!isOpen)}
           style={({ pressed }) => [styles.toggle, pressed && styles.togglePressed]}
         >
-          <AppText size={fontSize.sm} weight={700} color={colors.green700}>
+          <AppText size={fontSize.md}>
             Alterar
           </AppText>
           <View style={isOpen && styles.chevronOpen}>
-            <ChevronDown size={14} color={colors.green700} />
+            <ChevronDown size={16} color={colors.text} />
           </View>
         </Pressable>
       </View>
@@ -80,21 +80,10 @@ export function WhenRow({ day, time, onDay, onTime }: Props) {
 
 const useStyles = makeStyles((colors) => ({
   when: { gap: 12 },
-  summary: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    minHeight: 48,
-    paddingLeft: 14,
-    paddingRight: 4,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    backgroundColor: colors.surface3,
-  },
+  summary: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56 },
   label: { flex: 1, minWidth: 0, fontVariant: ["tabular-nums"] },
-  toggle: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, paddingHorizontal: 10, borderRadius: radius.pill },
-  togglePressed: { backgroundColor: colors.mint50 },
+  toggle: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, paddingHorizontal: 4, borderRadius: radius.sm },
+  togglePressed: { backgroundColor: colors.wash },
   chevronOpen: { transform: [{ rotate: "180deg" }] },
   fields: { gap: 12 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

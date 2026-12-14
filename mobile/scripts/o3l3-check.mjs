@@ -1,7 +1,7 @@
 // Verificação da Onda 3 · Lote 3 (Evolução e Seringa) no export web do app, a 390 px (e 360/320 onde indicado):
-// pesagens em linhas na folha "Pesagens" (EVOL-08), folha "Registrar medidas" com o kit da anamnese, calendário
-// "Seus registros" em anéis (EVOL-09), medidas com silhueta na folha "Medidas" (EVOL-10), aplicações dentro do
-// gráfico de peso e "Medicação e locais" (EVOL-04; conceito 09), mapa de
+// pesagens em linhas na folha "Pesagens" (EVOL-08), folha "Registrar medidas" com o kit da anamnese, calendário de
+// 4 semanas (EVOL-09), fitas na silhueta da folha "Medidas" (EVOL-10), aplicações na base do gráfico de peso e
+// "Medicação e locais" (EVOL-04), mapa de
 // rodízio com lados e frente/costas (SERINGA-04), folha "Aplicação registrada" e histórico compacto (SERINGA-10)
 // e o local sugerido com lado no Hoje. Só o export web pode ser testado aqui (sem aparelho).
 // Uso (na pasta mobile):
@@ -14,10 +14,11 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { chromium, expect as baseExpect } from "@playwright/test";
 import { localDate, mealTotals, shiftDate } from "../../src/lib/domain.ts";
-import { palette } from "../../src/design/tokens.ts";
+import { mesa, palette } from "../../src/design/tokens.ts";
 import { diarySchema } from "../../src/types.ts";
 import { stateFixture } from "../../tests/fixtures.ts";
 import { EVOLUCAO_TITLE } from "../../src/lib/copy.ts";
+import { openRest } from "./home-nav.mjs";
 
 const target = path.resolve(process.argv[2] ?? "dist/o3l3");
 const shots = path.resolve(process.argv[3] ?? path.join(target, "..", "o3l3-shots"));
@@ -64,11 +65,6 @@ const TIRZ = { weightLossPen: "sim", weightLossPenName: "Tirzepatida", weightLos
 const NO_STREAK = /sequ[eê]ncia|seguid|streak|recorde|perdeu|falhou|quebr/i;
 const NO_DOSE_ADVICE = /aument|reduz|ajust|mantenha|dobr|atrasad/i;
 const NO_EFFICACY = /nível|concentração no sangue|eficaz|funcionou/i;
-const WARM = [palette.rose400, palette.rose600, palette.rose700, palette.amber500, palette.amber600, palette.amber700].map((c) => c.toLowerCase());
-const rgbOf = (hex) => {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
-};
 
 /** Aplicação de Tirzepatida 5 mg/ml, 50 UI na seringa de 100 UI (2,5 mg), `daysAgo` dias atrás. */
 function inj(id, daysAgo, fields = {}) {
@@ -212,13 +208,13 @@ async function open(state, { width = 390, route = "/", ready, reducedMotion } = 
     throw Error("Arquivo SQLite de teste não encontrado");
   }, [...readFileSync(seedFile)]);
   await page.goto(url + route);
-  await expect(ready ? ready(page) : page.getByRole("group", { name: "Esta semana" })).toBeVisible({ timeout: 30000 });
+  await expect(ready ? ready(page) : page.getByTestId("one-stage")).toBeVisible({ timeout: 30000 });
   await page.waitForTimeout(600);
   return { page, context, errors };
 }
 const evolucaoReady = (page) => page.getByRole("heading", { name: EVOLUCAO_TITLE, exact: true });
 const injecaoReady = (page) => page.getByRole("heading", { name: "Seringa e dose", exact: true });
-const diaryReady = (page) => page.getByRole("heading", { name: "Meu diário", exact: true });
+const diaryReady = (page) => page.getByRole("heading", { name: "Diário", exact: true });
 
 /** Lê o estado gravado no SQLite do navegador (sai da tela: use no fim de um bloco). */
 async function readState(page, name) {
@@ -304,6 +300,11 @@ const noErrors = (errors) => {
 /** Valor à vista da régua (o número grande e a unidade, acima da trilha): o react-native-web não expõe aria-valuetext. */
 const rulerValue = async (slider) =>
   (await slider.locator("xpath=..").locator(":scope > div").first().innerText()).replace(/\s+/g, " ").trim();
+/** Evolução: a fita das medidas e, por ela, o formulário com data, gordura e método. */
+const openMeasureForm = async (page) => {
+  await button(page, "Medidas").click();
+  await button(page, "Outra data, gordura e método").click();
+};
 /** Ignorados na varredura lateral: o carrossel "Por dose" e as réguas abertas rolam por dentro. */
 const INNER_SCROLL = ['[data-testid="dose-carousel"]', '[role="slider"]'];
 
@@ -311,9 +312,8 @@ const INNER_SCROLL = ['[data-testid="dose-carousel"]', '[role="slider"]'];
 {
   const { page, context, errors } = await open(withJourney(), { route: "/evolucao", ready: evolucaoReady });
   const rows = page.getByTestId("weigh-row");
-  await check('(a) "8 pesagens no período" abre a folha "Pesagens" com 8 linhas; a primeira com 72,4 kg e a variação navy "−0,6 kg"', async () => {
-    // Conceito 09: as pesagens saíram do cartão para a folha "Pesagens" (com a próxima pesagem no topo).
-    const summary = button(page, "8 pesagens no período");
+  await check('(a) "8 pesagens" abre a folha "Pesagens" com 8 linhas; a primeira com 72,4 kg e a variação "−0,6 kg" em tinta neutra', async () => {
+    const summary = button(page, "8 pesagens");
     await expect(summary).toHaveAttribute("aria-haspopup", "dialog");
     await summary.click();
     await expect(page.getByRole("heading", { name: "Pesagens", exact: true })).toBeVisible();
@@ -324,9 +324,9 @@ const INNER_SCROLL = ['[data-testid="dose-carousel"]', '[role="slider"]'];
     await expect(rows.first()).toContainText("Cintura 83,1 cm");
     const delta = rows.first().getByTestId("weigh-delta");
     await expect(delta).toHaveText("−0,6 kg");
-    await expect(delta.locator("[aria-label]")).toHaveAttribute("aria-label", "−0,6 kg desde a pesagem anterior");
-    const bg = await delta.evaluate((el) => getComputedStyle(el).backgroundColor);
-    if (bg !== "rgb(10, 25, 47)") throw Error(`fundo ${bg}`);
+    await expect(delta).toHaveAttribute("aria-label", "−0,6 kg desde a pesagem anterior");
+    const [ink, month] = [await delta.evaluate((el) => getComputedStyle(el).color), await rows.first().getByText(/^[a-z]{3}$/).first().evaluate((el) => getComputedStyle(el).color)];
+    if (ink !== month) throw Error(`variação ${ink}, texto neutro ${month}`);
     await expect(page.getByRole("button", { name: /^Excluir medição \d{2}\/\d{2}\/\d{4}$/ })).toHaveCount(8);
   });
   await rows.first().scrollIntoViewIfNeeded();
@@ -361,7 +361,7 @@ const INNER_SCROLL = ['[data-testid="dose-carousel"]', '[role="slider"]'];
 {
   const { page, context, errors } = await open(withJourney({ eatingDisorder: "sim" }), { route: "/evolucao", ready: evolucaoReady });
   await check("(a) perfil sensível: 8 linhas, nenhuma variação e sem a próxima pesagem", async () => {
-    await button(page, "8 pesagens no período").click();
+    await button(page, "8 pesagens").click();
     await expect(page.getByTestId("weigh-row")).toHaveCount(8);
     await expect(page.getByTestId("weigh-delta")).toHaveCount(0);
     await expect(page.getByTestId("journey-next")).toHaveCount(0);
@@ -375,7 +375,7 @@ const INNER_SCROLL = ['[data-testid="dose-carousel"]', '[role="slider"]'];
   const { page, context, errors } = await open(withJourney(), { route: "/evolucao", ready: evolucaoReady });
   const panel = () => sheet(page, "Registrar medidas");
   await check('(b) "Registrar medidas": régua "Peso (kg)" e "Aumentar 0,1 kg" muda o valor', async () => {
-    await button(page, "Registrar medidas").click();
+    await openMeasureForm(page);
     await expect(page.getByRole("heading", { name: "Registrar medidas", exact: true })).toBeVisible();
     const weight = panel().getByRole("slider", { name: "Peso (kg)", exact: true });
     await expect(weight).toBeVisible();
@@ -413,7 +413,7 @@ const INNER_SCROLL = ['[data-testid="dose-carousel"]', '[role="slider"]'];
     await panel().getByRole("button", { name: "Salvar medidas", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Registrar medidas", exact: true })).toHaveCount(0);
     await expect(page.getByText("Medição salva e perfil atualizado.", { exact: true })).toBeVisible();
-    await button(page, "9 pesagens no período").click();
+    await button(page, "9 pesagens").click();
     await expect(page.getByTestId("weigh-row")).toHaveCount(9);
   });
   await check("(b, j) folha: sem erros de página nem de console", () => noErrors(errors));
@@ -426,80 +426,82 @@ const INNER_SCROLL = ['[data-testid="dose-carousel"]', '[role="slider"]'];
   await context.close();
 }
 
-// ---------- (c) "Seus registros": calendário de 4 semanas em anéis (conceito 09) ----------
+// ---------- (c) Calendário de 4 semanas ----------
 {
   const { page, context, errors } = await open(consistencyState(), { route: "/evolucao", ready: evolucaoReady });
-  const card = page.getByTestId("consistency-card");
-  const list = card.getByRole("list", { name: "Registros das últimas 4 semanas", exact: true });
   // Dias até hoje no calendário: as 3 semanas anteriores inteiras e a de hoje até hoje (de segunda a domingo).
   const elapsed = 21 + ((new Date(`${today}T12:00:00`).getDay() + 6) % 7) + 1;
-  await card.scrollIntoViewIfNeeded();
-  await shoot(page, "390-consistencia.png", card);
-  await check('(c) "Seus registros · Últimas 4 semanas": um dia por item até hoje; hoje marcado; anteontem sem registro', async () => {
-    await expect(card).toContainText("Seus registros");
-    await expect(card).toContainText("Últimas 4 semanas");
-    const items = list.getByRole("listitem");
-    await expect(items).toHaveCount(elapsed);
-    const todayCell = list.locator('[aria-current="date"]');
-    await expect(todayCell).toHaveCount(1);
-    await expect(todayCell).toHaveAttribute("aria-label", /: água, refeição e combinado$/);
-    await expect(items.nth(elapsed - 3)).toHaveAttribute("aria-label", /: sem registro$/);
+  const stage = page.getByTestId("evol-stage");
+  const chart = page.getByRole("slider", { name: "Água: escolha o dia", exact: true });
+  await check("(c) Água em calendário: 28 círculos, 6 de N dias com registro e as setas andam por dia", async () => {
+    await button(page, "Água").click();
+    await button(page, "Calendário").click();
+    await expect(button(page, "Calendário")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("stage-cell")).toHaveCount(28);
+    await expect(page.getByTestId("stage-aside")).toHaveText(`6/${elapsed}`);
+    await expect(page.getByTestId("stage-aside")).toHaveAttribute("aria-label", `6/${elapsed} dias com registro`);
+    await chart.focus();
+    await chart.press("ArrowLeft");
+    await chart.press("ArrowLeft");
+    await expect(page.getByTestId("stage-value")).toHaveText("—");
+    await chart.press("ArrowLeft");
+    await expect(page.getByTestId("stage-value")).not.toHaveText("—");
   });
-  await check('(c) contagens: refeições 6, água 6 e combinados 5 de N dias (sem sequência)', async () => {
-    const tiles = card.getByRole("list", { name: "Dias com registro nas 4 semanas", exact: true });
-    for (const text of [`Refeições: 6 de ${elapsed} dias`, `Água: 6 de ${elapsed} dias`, `Combinados: 5 de ${elapsed} dias`]) await expect(tiles).toContainText(text);
-  });
-  await check("(c) sem sequência nem cobrança; anéis sem rosa ou âmbar (3 arcos por dia com registro)", async () => {
-    const content = await card.innerText();
+  await check("(c) sem sequência nem cobrança", async () => {
+    const content = await page.locator("body").innerText();
     if (NO_STREAK.test(content)) throw Error(content);
-    const strokes = await list.evaluate((el) =>
-      [...el.querySelectorAll("path")].map((p) => ({ attr: (p.getAttribute("stroke") ?? "").toLowerCase(), css: getComputedStyle(p).stroke })),
-    );
-    const warmRgb = WARM.map(rgbOf);
-    const bad = strokes.filter((s) => WARM.includes(s.attr) || warmRgb.includes(s.css));
-    if (bad.length || strokes.length !== 18) throw Error(`${strokes.length} arcos; quentes ${JSON.stringify(bad)}`);
   });
+  await shoot(page, "390-calendario.png", stage);
   await check("(c) 320 px: as 7 colunas cabem sem rolagem lateral e o texto tem 12 px ou mais", async () => {
     await page.setViewportSize({ width: 320, height: 844 });
-    await page.waitForTimeout(400);
+    await page.waitForTimeout(700);
     await noSideScroll(page);
-    const small = await smallestText(page, '[data-testid="consistency-card"]');
+    const small = await smallestText(page, '[data-testid="evol-stage"]');
     if (small < 12) throw Error(`texto de ${small} px`);
   });
-  await card.scrollIntoViewIfNeeded();
-  await shoot(page, "320-consistencia.png", card);
-  await check("(c, j) consistência: sem erros de página nem de console", () => noErrors(errors));
+  await shoot(page, "320-calendario.png", stage);
+  await check("(c, j) calendário: sem erros de página nem de console", () => noErrors(errors));
   await context.close();
 }
 
-// ---------- (d) Medidas com silhueta e mini tendências ----------
+// ---------- (d) Medidas: as fitas na silhueta ----------
 {
   const { page, context, errors } = await open(withJourney(), { route: "/evolucao", ready: evolucaoReady });
-  const card = page.getByTestId("measures-card");
-  await check('(d) "Medidas" em "Mais da sua evolução" (última cintura e quadril) abre a folha; um só "Registrar medidas" na tela', async () => {
-    await expect(button(page, "Registrar medidas")).toHaveCount(1);
-    await expect(card).toHaveCount(0);
-    await button(page, "Medidas, Cintura 83,1 · Quadril 99,2 cm").click();
-    // O título da folha e o do cartão dentro dela.
-    await expect(page.getByRole("heading", { name: "Medidas", exact: true }).first()).toBeVisible();
-    await expect(card).toBeVisible();
+  const body = page.getByTestId("tape-body");
+  const waist = page.getByRole("slider", { name: "Cintura", exact: true });
+  await check('(d) "Medidas" abre a silhueta com as últimas medidas, a tendência e os índices', async () => {
+    await button(page, "Medidas").click();
+    await expect(page.getByRole("heading", { name: "Medidas", exact: true })).toBeVisible();
+    await expect(body).toHaveAttribute("aria-label", /^Silhueta: cintura 83,1 cm, quadril 99,2 cm/);
+    await expect(page.getByRole("img", { name: /^Cintura: de 88,0 a 83,1 cm desde / })).toBeVisible();
+    await expect(page.getByRole("img", { name: /^Quadril: de 102,0 a 99,2 cm desde / })).toBeVisible();
+    await expect(page.getByText(/^IMC \d+,\d$/)).toBeVisible();
+    await expect(page.locator('[aria-label="Relação cintura/quadril 0,84"]')).toHaveCount(1);
+    await expect(button(page, "Salvar")).toBeDisabled();
   });
-  await shoot(page, "390-medidas.png", card);
-  await check("(d) silhueta, tendência da cintura e pílulas IMC e cintura/quadril", async () => {
-    await expect(card.getByTestId("measure-silhouette")).toHaveAttribute("aria-label", /^Silhueta: cintura 83,1 cm, quadril 99,2 cm/);
-    await expect(card.getByRole("img", { name: /^Cintura: de 88,0 a 83,1 cm desde / })).toBeVisible();
-    await expect(card.getByRole("img", { name: /^Quadril: de 102,0 a 99,2 cm desde / })).toBeVisible();
-    await expect(card.getByText(/^IMC \d+,\d$/)).toBeVisible();
-    await expect(card.getByText("Cintura/quadril 0,84", { exact: true })).toBeVisible();
-    await expect(card.locator('[aria-label="Relação cintura/quadril 0,84"]')).toHaveCount(1);
-    await expect(card).toContainText("Valores descritivos, sem classificação clínica automática.");
+  await shoot(page, "390-medidas.png");
+  await check("(d) puxar a fita muda a cintura; salvar guarda e a próxima abertura parte dela", async () => {
+    await touch44(waist, "Cintura");
+    const box = await waist.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 - 24, box.y + box.height / 2, { steps: 8 });
+    await page.mouse.up();
+    const value = Number(await waist.getAttribute("aria-valuenow"));
+    if (!(value < 80.5 && value > 78.5)) throw Error(`cintura ${value}`);
+    // Já há pesagem hoje: a folha não pede o peso.
+    await expect(page.getByRole("group", { name: "Peso de hoje", exact: true })).toHaveCount(0);
+    await button(page, "Salvar").click();
+    await expect(body).toHaveCount(0);
+    await button(page, "Medidas").click();
+    await expect(waist).toHaveAttribute("aria-valuenow", String(value));
+    await expect(waist).toHaveAttribute("aria-valuetext", /, última medida$/);
   });
-  await check('(d) "Registrar" (nome "Registrar medidas de cintura e quadril") troca a folha "Medidas" pela "Registrar medidas"', async () => {
-    const small = await smallestText(page, '[data-testid="measures-card"]');
+  await check('(d) "Outra data, gordura e método" troca a folha pela "Registrar medidas"', async () => {
+    const small = await smallestText(page, '[data-testid="tape-body"]');
     if (small < 12) throw Error(`texto de ${small} px`);
-    const register = button(page, "Registrar medidas de cintura e quadril");
-    await touch44(register, "Registrar");
-    await register.click();
+    await touch44(button(page, "Outra data, gordura e método"), "Outra data, gordura e método");
+    await button(page, "Outra data, gordura e método").click();
     await expect(page.getByRole("heading", { name: "Registrar medidas", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Medidas", exact: true })).toHaveCount(0);
   });
@@ -508,11 +510,10 @@ const INNER_SCROLL = ['[data-testid="dose-carousel"]', '[role="slider"]'];
 }
 {
   const { page, context, errors } = await open(withJourney({ eatingDisorder: "sim" }), { route: "/evolucao", ready: evolucaoReady });
-  await check('(d) perfil sensível: sem a linha "Medidas", sem cartão de medidas e sem "IMC"; um só "Registrar medidas"', async () => {
-    await expect(page.getByRole("button", { name: /^Medidas/ })).toHaveCount(0);
-    await expect(page.getByTestId("measures-card")).toHaveCount(0);
+  await check('(d) perfil sensível: sem "Medidas", silhueta nem "IMC"', async () => {
+    await expect(page.getByRole("group", { name: "Mais da sua evolução", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Medidas|medidas/ })).toHaveCount(0);
     await expect(page.getByText(/^IMC/)).toHaveCount(0);
-    await expect(button(page, "Registrar medidas")).toHaveCount(1);
     noErrors(errors);
   });
   await context.close();
@@ -521,22 +522,12 @@ const INNER_SCROLL = ['[data-testid="dose-carousel"]', '[role="slider"]'];
 // ---------- (e) Doses sobre o gráfico de peso e "Medicação injetável" ----------
 {
   const { page, context, errors } = await open(withJourney(TIRZ, doseSteps()), { route: "/evolucao", ready: evolucaoReady });
-  const band = page.getByTestId("dose-band");
   const NOTE = "Registro informativo: o peso varia por muitos motivos, e a dose é decidida com quem prescreveu.";
-  await check('(e) aplicações dentro do gráfico (conceito 09): 2 chips "mg/sem", a pista "Aplicações" com 8 discos e a próxima estimada', async () => {
-    await expect(band).toHaveAttribute(
-      "aria-label",
-      /^Doses registradas no período: Tirzepatida 2,50 mg de .+ \(4 aplicações\); Tirzepatida 5,00 mg desde .+ \(4 aplicações\); próxima aplicação estimada: .+$/,
-    );
-    await expect(page.getByTestId("weight-chart").getByTestId("dose-band")).toHaveCount(1);
-    await expect(band.getByText(/^\d,\d\d mg\/sem$/)).toHaveCount(2);
-    await expect(band.getByText("5,00 mg/sem", { exact: true })).toBeVisible();
-    await expect(band.getByText("Aplicações", { exact: true })).toBeVisible();
-    // 2 chips + "Aplicações" + 8 aplicações + a próxima (tracejada).
-    await expect(band.locator(":scope > div")).toHaveCount(12);
-    await expect(page.getByTestId("weight-chart").locator("rect")).toHaveCount(2);
-    await expect(page.getByTestId("weight-card")).toContainText("Tirzepatida");
-    // A nota informativa saiu do cartão e foi para "Como calculamos" ("Doses no gráfico").
+  await check('(e) um círculo por aplicação na base do gráfico e a dose no dia escolhido; a nota fica em "Como calculamos"', async () => {
+    const chart = page.getByTestId("stage-chart");
+    await expect(chart.locator("circle")).toHaveCount(8);
+    if (/mg/.test((await chart.textContent()) ?? "")) throw Error("dose escrita no gráfico");
+    await expect(page.getByTestId("stage-read")).toContainText("5,00 mg");
     await expect(page.getByText(NOTE, { exact: true })).toHaveCount(0);
     await button(page, "Como calculamos").click();
     await expect(page.getByRole("heading", { name: "Doses no gráfico", exact: true })).toBeVisible();
@@ -544,21 +535,10 @@ const INNER_SCROLL = ['[data-testid="dose-carousel"]', '[role="slider"]'];
     await button(page, "Fechar").click();
     await expect(page.getByRole("heading", { name: "Como calculamos", exact: true })).toHaveCount(0);
   });
-  await check('(e) o gráfico continua: último rótulo "hoje", a meta (66 kg, longe dos dados) só na legenda e nenhum texto de dose no SVG', async () => {
-    const labels = await page.evaluate(() => [...document.querySelectorAll('[data-testid="weight-chart"] text')].map((t) => t.textContent));
-    if (labels.at(-1) !== "hoje") throw Error(JSON.stringify(labels));
-    if (labels.some((l) => /mg/.test(l ?? ""))) throw Error(`dose no texto do SVG: ${labels.join(" ")}`);
-    const dashed = await page.evaluate(
-      () => [...document.querySelectorAll('[data-testid="weight-chart"] line')].filter((l) => /^6[ ,]+5$/.test((l.getAttribute("stroke-dasharray") ?? "").trim())).length,
-    );
-    if (dashed !== 0) throw Error(`${dashed} linhas 6 5`);
-    await expect(page.getByTestId("weight-card")).toContainText("Meta 66 kg");
-  });
-  await page.getByTestId("weight-card").scrollIntoViewIfNeeded();
-  await shoot(page, "390-doses-no-peso.png", page.getByTestId("weight-card"));
+  await shoot(page, "390-doses-no-peso.png", page.getByTestId("evol-stage"));
   const treatment = page.getByTestId("evol-treatment-card");
-  await check('(e) "Medicação e locais" abre a folha: 2 cartões "Por dose" (5,00 mg "Mais recente" primeiro) e a rosca dos locais', async () => {
-    await page.getByRole("button", { name: /^Medicação e locais, 8 aplicações · / }).click();
+  await check('(e) "Caneta" abre a folha "Medicação e locais": 2 cartões "Por dose" (5,00 mg "Mais recente" primeiro) e a rosca dos locais', async () => {
+    await button(page, "Caneta: medicação e locais").click();
     await expect(page.getByRole("heading", { name: "Medicação e locais", exact: true })).toBeVisible();
     const items = page.getByTestId("dose-carousel").getByRole("listitem");
     await expect(items).toHaveCount(2);
@@ -590,12 +570,10 @@ for (const [label, change] of [
   ["gestação", { pregnancy: "gestacao" }],
 ]) {
   const { page, context, errors } = await open(withJourney({ ...TIRZ, ...change }, doseSteps()), { route: "/evolucao", ready: evolucaoReady });
-  await check(`(e) ${label}: sem faixa de doses no peso; "Medicação e locais" sem kg`, async () => {
-    await expect(page.getByTestId("weight-chart")).toBeVisible();
-    await expect(page.getByTestId("dose-band")).toHaveCount(0);
-    await expect(page.getByTestId("weight-chart").locator("rect")).toHaveCount(0);
-    await expect(page.getByTestId("weight-card")).not.toContainText("Tirzepatida");
-    await page.getByRole("button", { name: /^Medicação e locais, / }).click();
+  await check(`(e) ${label}: sem aplicações na curva; "Medicação e locais" sem kg`, async () => {
+    await expect(page.getByTestId("stage-chart")).toBeVisible();
+    await expect(page.getByTestId("stage-chart").locator("circle")).toHaveCount(0);
+    await button(page, "Caneta: medicação e locais").click();
     const treatment = page.getByTestId("evol-treatment-card");
     await expect(treatment).toBeVisible();
     if (/kg/.test(await treatment.innerText())) throw Error("kg no cartão");
@@ -621,9 +599,9 @@ for (const [label, change] of [
     await expect(items.nth(3).getByTestId("injection-site-mini")).toHaveAttribute("aria-label", /^Local sugerido: /);
     await expect(page.getByTestId("recent-strip")).toContainText("Todas com 2,50 mg · semanais");
     await expect(page.getByTestId("rotation-rank")).toHaveCount(0);
-    // Tons: passado em cinza, a última em âmbar, a próxima em verde; nunca rosa.
+    // Tons: passado apagado, a última em amarelo, a próxima em tinta; nunca rosa.
     const fills = await recentList.evaluate((el) => [...el.querySelectorAll("circle")].map((c) => (c.getAttribute("fill") ?? "").toLowerCase()));
-    for (const tone of [palette.amber500, palette.green600]) if (!fills.includes(tone.toLowerCase())) throw Error(`sem ${tone}: ${fills.join(" ")}`);
+    for (const tone of [mesa.ink2, mesa.sun, mesa.ink]) if (!fills.includes(tone.toLowerCase())) throw Error(`sem ${tone}: ${fills.join(" ")}`);
     const warm = [palette.rose400, palette.rose600, palette.rose700].map((c) => c.toLowerCase());
     if (fills.some((f) => warm.includes(f))) throw Error(`rosa na faixa: ${fills.join(" ")}`);
   });
@@ -669,20 +647,19 @@ for (const [label, change] of [
     if (!(one.badge > one.center)) throw Error(`selo 1 ${one.badge} × frente ${one.center}`);
     if (!(three.badge < three.center)) throw Error(`selo 3 ${three.badge} × costas ${three.center}`);
   });
-  await check("(f) pontos cinza (slate-500) e verdes, halos à vista e ocultos, nada apagado com opacidade", async () => {
-    const colorsIn = await map.evaluate((el) => {
+  await check("(f) pontos apagados e um em tinta, halo só no escolhido, nada apagado com opacidade", async () => {
+    const colorsIn = await map.evaluate((el, ink) => {
       const circles = [...el.querySelectorAll("svg circle")];
-      const fills = circles.map((c) => (c.getAttribute("fill") ?? "").toLowerCase());
-      const halos = circles.filter((c) => (c.getAttribute("fill") ?? "").includes("-halo"));
+      const tone = (c) => (c.getAttribute("fill") ?? "").toLowerCase();
       return {
-        idle: fills.filter((f) => f === "#64748b").length,
-        green: fills.filter((f) => f === "#047857").length,
-        halosVisible: halos.filter((c) => c.getAttribute("opacity") !== "0").length,
-        halosHidden: halos.filter((c) => c.getAttribute("opacity") === "0").length,
+        idle: circles.filter((c) => tone(c) === ink.idle).length,
+        chosen: circles.filter((c) => tone(c) === ink.chosen && c.getAttribute("opacity") === null).length,
+        halos: circles.filter((c) => tone(c) === ink.chosen && c.getAttribute("opacity") === "0.16").length,
+        suggested: circles.filter((c) => c.getAttribute("stroke-dasharray")).length,
         faded: [...el.querySelectorAll("svg g")].filter((g) => g.getAttribute("opacity") === "0.38").length,
       };
-    });
-    if (colorsIn.idle !== 5 || colorsIn.green !== 1 || colorsIn.halosVisible !== 1 || colorsIn.halosHidden !== 5 || colorsIn.faded)
+    }, { idle: mesa.ink2, chosen: mesa.ink });
+    if (colorsIn.idle !== 5 || colorsIn.chosen !== 1 || colorsIn.halos !== 1 || colorsIn.suggested !== 1 || colorsIn.faded)
       throw Error(JSON.stringify(colorsIn));
   });
   await check('(f) rádio "Direito" → "Local: Coxa direita"; o desenho só resume (tocar nele não troca nada); rádios trocam local e lado', async () => {
@@ -690,7 +667,7 @@ for (const [label, change] of [
     await expect(page.getByTestId("injection-site-indicator")).toHaveText("Local: Coxa direita");
     await expect(radio(page, "Direito")).toHaveAttribute("aria-checked", "true");
     // Revisão Onda 3: os pontos (≈14 px, coxa e braço sobrepostos) deixaram de ser alvos; a escolha fica nos rádios de 44 px.
-    await map.locator('svg circle[fill="#64748b"]').first().click({ force: true });
+    await map.locator(`svg circle[fill="${mesa.ink2}"]`).first().click({ force: true });
     await expect(page.getByTestId("injection-site-indicator")).toHaveText("Local: Coxa direita");
     await radio(page, "Abdômen").click();
     await expect(page.getByTestId("injection-site-indicator")).toHaveText(/^Local: Abdômen à (esquerda|direita)$/);
@@ -832,7 +809,7 @@ for (const [label, change] of [
     const confirm = sheet(page, "Confirmar aplicação");
     await expect(confirm.getByRole("radio", { name: "Coxa", exact: true })).toHaveAttribute("aria-checked", "true");
     await expect(confirm.getByRole("radio", { name: "Esquerdo", exact: true })).toHaveAttribute("aria-checked", "true");
-    await expect(confirm.getByRole("radio", { name: "Esquerdo", exact: true })).toContainText("sugerido");
+    await expect(confirm.getByRole("radio", { name: "Esquerdo", exact: true })).toContainText("Sugerido");
     await confirm.getByRole("radio", { name: "Braço", exact: true }).click();
     await expect(confirm.getByRole("radio", { name: "Direito", exact: true })).toHaveAttribute("aria-checked", "true");
     await confirm.getByRole("radio", { name: "Coxa", exact: true }).click();
@@ -856,8 +833,10 @@ for (const [label, change] of [
 // ---------- (i) Hoje: local sugerido com lado ----------
 {
   const { page, context, errors } = await open(stateWith(TIRZ, rotationSeed()));
+  await openRest(page);
+  await page.getByTestId("tool-injection").click();
   const card = page.getByTestId("injection-card");
-  await card.scrollIntoViewIfNeeded();
+  await expect(card).toBeVisible();
   await shoot(page, "390-hoje-local.png", card);
   await check('(i) Hoje: "Local sugerido: Coxa esquerda" e "Última há 2 dias · abdômen à esquerda"', async () => {
     await expect(page.getByTestId("injection-site-mini")).toHaveAttribute("aria-label", "Local sugerido: Coxa esquerda");

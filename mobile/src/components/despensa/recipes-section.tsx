@@ -1,10 +1,10 @@
-import { ChefHat, RotateCcw } from "lucide-react-native";
+import { ChefHat, RotateCcw } from "@/components/ui/icons";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import type { AppState, KitchenBasicKey } from "@shared/types";
 import { AppText, Button } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, shadows } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { AreaAlert, AreaStatus } from "./area-status";
 import { RecipeGenerateSheet } from "./recipe-generate-sheet";
 import { RecipeList } from "./recipe-list";
@@ -27,7 +27,7 @@ type Props = {
 };
 
 /**
- * Receitas para a dieta (AGENTE-04, conceito 06): título com "Novas" e o carrossel de receitas. Os básicos da cozinha
+ * Receitas para a dieta (AGENTE-04): título com "Novas" e o carrossel de receitas. Os básicos da cozinha
  * (IA-X4) e "Criar receitas com meus alimentos" ficam na folha de "Novas"; o andamento e o erro aparecem aqui, sob o
  * título.
  */
@@ -40,7 +40,7 @@ export function RecipesSection({ state, hide, today, busy, reason, canAi, isRevi
   return (
     <View style={styles.section}>
       <View style={styles.head}>
-        <AppText heading size={fontSize.lg} weight={800} accessibilityRole="header" style={styles.title}>
+        <AppText heading size={fontSize["2xl"]} accessibilityRole="header" style={styles.title}>
           Receitas para sua dieta
         </AppText>
         <Pressable
@@ -49,10 +49,8 @@ export function RecipesSection({ state, hide, today, busy, reason, canAi, isRevi
           onPress={open}
           style={({ pressed }) => [styles.link, pressed && styles.pressed]}
         >
-          <View>
-            <RotateCcw size={18} color={colors.green700} />
-          </View>
-          <AppText heading size={fontSize.base} weight={700} color={colors.green700}>
+          <RotateCcw size={18} color={colors.text} />
+          <AppText heading size={fontSize.md}>
             Novas
           </AppText>
         </Pressable>
@@ -63,10 +61,8 @@ export function RecipesSection({ state, hide, today, busy, reason, canAi, isRevi
         <RecipeList state={state} hide={hide} today={today} />
       ) : (
         <View style={styles.empty}>
-          <View style={styles.emptyIcon}>
-            <ChefHat size={24} color={colors.green700} />
-          </View>
-          <AppText size={fontSize.base} color={colors.text2}>
+          <ChefHat size={28} color={colors.text} />
+          <AppText size={fontSize.lg}>
             Receitas com o que você tem em casa, no ritmo da sua dieta.
           </AppText>
           <Button label="Criar receitas" onPress={open} />
@@ -101,20 +97,6 @@ const useStyles = makeStyles((colors) => ({
   /** Alvo de 44 px sem aumentar a linha do título (margens negativas). */
   link: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, marginVertical: -8, paddingHorizontal: 4 },
   pressed: { opacity: 0.7 },
-  empty: {
-    alignItems: "flex-start",
-    gap: 12,
-    padding: 16,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    boxShadow: shadows.card,
-  },
-  emptyIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.mint50,
-  },
+  empty: { alignItems: "flex-start", gap: 12, paddingVertical: 6 },
+
 }));

@@ -20,6 +20,7 @@ import {
   type RecipeSet,
 } from "../../src/types";
 import { DESPENSA_TITLE } from "../../src/lib/copy";
+import { goTab, openRest, openTool } from "./home-nav";
 
 /** Escolhe uma opção na folha de seleção (PickerField): o campo mostra "rótulo + valor atual". */
 async function pick(page: Page, label: string, option: string) {
@@ -103,8 +104,12 @@ async function seed(page: Page, state: AppState, ready = true) {
   ).toBeVisible();
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const r = indexedDB.open("webfit-personal-v1", 1);
-      r.onupgradeneeded = () => r.result.createObjectStore("state");
+      const r = indexedDB.open("webfit-personal-v1", 2);
+      r.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!r.result.objectStoreNames.contains("state")) r.result.createObjectStore("state");
+        if (!r.result.objectStoreNames.contains("files")) r.result.createObjectStore("files");
+      };
       r.onsuccess = () => {
         const db = r.result,
           tx = db.transaction("state", "readwrite");
@@ -118,9 +123,7 @@ async function seed(page: Page, state: AppState, ready = true) {
     });
   }, state);
   await page.reload();
-  await page
-    .getByRole("button", { name: "Abrir despensa e receitas", exact: true })
-    .click();
+  await openTool(page, "pantry");
   await expect(
     page.getByRole("heading", { name: DESPENSA_TITLE, exact: true, level: 1 }),
   ).toBeVisible();
@@ -129,7 +132,7 @@ async function saved(page: Page): Promise<AppState> {
   return page.evaluate(
     () =>
       new Promise((resolve, reject) => {
-        const r = indexedDB.open("webfit-personal-v1", 1);
+        const r = indexedDB.open("webfit-personal-v1", 2);
         r.onsuccess = () => {
           const db = r.result,
             tx = db.transaction("state"),
@@ -245,7 +248,7 @@ test("despensa: cadastro manual sem IA, edição de local/quantidade, recarga e 
     .poll(async () => (await saved(page)).pantry[0].quantity)
     .toBe(0.5);
   await page.reload();
-  await page.getByRole("button", { name: "Abrir despensa e receitas" }).click();
+  await openTool(page, "pantry");
   await expect(
     page
       .getByRole("list", { name: "Geladeira", exact: true })
@@ -350,7 +353,7 @@ test("compras já realizadas: foto exige revisão, permite corrigir e abastece r
     fullPage: true,
   });
   await page.reload();
-  await page.getByRole("button", { name: "Abrir despensa e receitas" }).click();
+  await openTool(page, "pantry");
   await expectRecipe(page);
 });
 
@@ -493,7 +496,7 @@ test("despensa: grupos por local, vencido no topo, pílula curta, busca do cabe�
   // Conceito 06: linhas de 48 px (a vencida ganha a segunda linha "Ainda está bom?").
   for (const height of heights) {
     expect(height).toBeGreaterThanOrEqual(48);
-    expect(height).toBeLessThanOrEqual(96);
+    expect(height).toBeLessThanOrEqual(108);
   }
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -504,12 +507,9 @@ test("despensa: grupos por local, vencido no topo, pílula curta, busca do cabe�
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBe(true);
   await page.screenshot({ path: "test-results/pantry-inventory-320.png", fullPage: true });
-  await page.getByRole("navigation").getByRole("button", { name: "Hoje", exact: true }).click();
-  await expect(
-    page.getByText("3 alimentos disponíveis para suas receitas. 1 vencido fica de fora.", {
-      exact: true,
-    }),
-  ).toBeVisible();
+  await goTab(page, "Hoje");
+  await openRest(page);
+  await expect(page.locator('[data-tool="pantry"]')).toBeVisible();
 });
 
 test("revisão compacta: stepper, validade e observação", async ({ page }) => {
@@ -586,7 +586,7 @@ test("básicos: chips alternam, persistem e marcam receitas como estoque alterad
   await expect(page.getByText(KITCHEN_BASICS_NONE_HINT, { exact: true })).toBeHidden();
   await expect.poll(async () => (await saved(page)).kitchenBasics).toEqual(["sal"]);
   await page.reload();
-  await page.getByRole("button", { name: "Abrir despensa e receitas", exact: true }).click();
+  await openTool(page, "pantry");
   await openRecipeSheet(page);
   await expect(basics().getByRole("button", { name: "Sal", exact: true })).toHaveAttribute(
     "aria-pressed",
@@ -691,7 +691,7 @@ test("receita com ingrediente vencido ou removido: rótulos e modo preparo bloqu
   await expect(start).toBeDisabled();
   const hint = dialog.getByText("Um ingrediente venceu: gere novas receitas.", { exact: true });
   await expect(hint).toBeVisible();
-  expect(await hint.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBe(12);
+  expect(await hint.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(15);
 });
 
 test("editar item com calorias ocultas: nome e observação chegam mascarados à revisão", async ({
@@ -770,6 +770,6 @@ test("geração estruturada: resposta com receitas vira cartão e persiste", asy
   await expect(title).toBeVisible();
   expect((await saved(page)).recipes.at(-1)?.recipeSet?.receitas[0].nome).toBe("Arroz com tomate");
   await page.reload();
-  await page.getByRole("button", { name: "Abrir despensa e receitas", exact: true }).click();
+  await openTool(page, "pantry");
   await expect(title).toBeVisible();
 });

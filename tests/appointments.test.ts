@@ -8,8 +8,6 @@ import {
   dateBlock,
   icsFileName,
   splitAppointments,
-  daysUntilLabel,
-  professionalParts,
   utf8Base64,
 } from "../src/lib/appointments";
 import type { Appointment } from "../src/types";
@@ -127,27 +125,4 @@ test("appointmentIcs: dobra por octetos UTF-8 sem partir acentos nem emoji", () 
 test("utf8Base64: igual ao Buffer para acentos, travessão, emoji e padding", () => {
   for (const text of ["Consulta — ação", "", "a", "ab", "abc", "Olá 🍎", "\ud800 solto", appointmentIcs(appt("u", "2026-09-30", "14:30"), "2026-09-27T00:00:00Z")])
     assert.equal(utf8Base64(text), Buffer.from(text, "utf8").toString("base64"), JSON.stringify(text));
-});
-
-test("daysUntilLabel: hoje, amanhã, em N dias; antes de hoje, ontem e há N dias", () => {
-  const today = "2026-09-24";
-  assert.equal(daysUntilLabel("2026-09-24", today), "hoje");
-  assert.equal(daysUntilLabel("2026-09-25", today), "amanhã");
-  assert.equal(daysUntilLabel("2026-09-29", today), "em 5 dias");
-  assert.equal(daysUntilLabel("2026-10-01", today), "em 7 dias");
-  assert.equal(daysUntilLabel("2026-09-23", today), "ontem");
-  assert.equal(daysUntilLabel("2026-09-20", today), "há 4 dias");
-});
-
-test("professionalParts: nome e função entre parênteses no fim; sem parênteses, só o nome", () => {
-  assert.deepEqual(professionalParts("Dra. Ana Souza (nutricionista)"), {
-    name: "Dra. Ana Souza",
-    role: "Nutricionista",
-  });
-  assert.deepEqual(professionalParts("  Dr. Caio (endocrinologista) "), {
-    name: "Dr. Caio",
-    role: "Endocrinologista",
-  });
-  assert.deepEqual(professionalParts("Dra. Ana Lima"), { name: "Dra. Ana Lima", role: null });
-  assert.deepEqual(professionalParts("Clínica (sala 2) Centro"), { name: "Clínica (sala 2) Centro", role: null });
 });

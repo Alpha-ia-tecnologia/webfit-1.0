@@ -1,4 +1,4 @@
-import { Minus, Plus } from "lucide-react-native";
+import { Minus, Plus } from "@/components/ui/icons";
 import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { localDate } from "@shared/lib/domain";
@@ -46,7 +46,7 @@ function MethodRadios({ value, onChange }: { value: InjectionMethod; onChange: (
   const colors = useThemeColors();
   return (
     <View style={styles.field}>
-      <AppText size={fontSize.sm} weight={600} color={colors.text2} aria-hidden importantForAccessibility="no">
+      <AppText size={fontSize.md} aria-hidden importantForAccessibility="no">
         Tipo
       </AppText>
       <View accessibilityRole="radiogroup" accessibilityLabel="Tipo" style={styles.radios}>
@@ -62,7 +62,7 @@ function MethodRadios({ value, onChange }: { value: InjectionMethod; onChange: (
               onPress={() => onChange(method)}
               style={({ pressed }) => [styles.radio, isOn && styles.radioOn, pressed && styles.pressed]}
             >
-              <AppText size={fontSize.sm} weight={isOn ? 700 : 600} color={isOn ? colors.green800 : colors.text2}>
+              <AppText size={fontSize.md} color={isOn ? colors.text : colors.muted} align="center">
                 {label}
               </AppText>
             </Pressable>
@@ -80,7 +80,7 @@ function CountStepper({ label, hint, value, error, onChange }: { label: string; 
   const step = (delta: number) => onChange(Math.min(DOSES_MAX, Math.max(DOSES_MIN, value + delta)));
   return (
     <View style={styles.field} role="group" aria-label={label}>
-      <AppText size={fontSize.sm} weight={600} color={colors.text2} aria-hidden importantForAccessibility="no">
+      <AppText size={fontSize.md} aria-hidden importantForAccessibility="no">
         {label}
       </AppText>
       <View style={styles.stepper}>
@@ -92,9 +92,9 @@ function CountStepper({ label, hint, value, error, onChange }: { label: string; 
           onPress={() => step(-1)}
           style={({ pressed }) => [styles.round, pressed && styles.pressed, value <= DOSES_MIN && styles.disabled]}
         >
-          <Minus size={18} color={colors.text2} />
+          <Minus size={18} color={colors.text} />
         </Pressable>
-        <AppText heading size={fontSize["2xl"]} weight={800} style={styles.count} testID="stock-count" accessibilityLabel={`${label}: ${value}`}>
+        <AppText heading size={fontSize["2xl"]} style={styles.count} testID="stock-count" accessibilityLabel={`${label}: ${value}`}>
           {value}
         </AppText>
         <Pressable
@@ -105,15 +105,15 @@ function CountStepper({ label, hint, value, error, onChange }: { label: string; 
           onPress={() => step(1)}
           style={({ pressed }) => [styles.round, pressed && styles.pressed, value >= DOSES_MAX && styles.disabled]}
         >
-          <Plus size={18} color={colors.text2} />
+          <Plus size={18} color={colors.text} />
         </Pressable>
       </View>
       {error ? (
-        <AppText size={fontSize.xs} color={colors.errorText} accessibilityRole="alert">
+        <AppText color={colors.errorText} accessibilityRole="alert">
           {error}
         </AppText>
       ) : (
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={19}>
+        <AppText color={colors.muted}>
           {hint}
         </AppText>
       )}
@@ -268,21 +268,13 @@ export function StockSheet({ mode, onClose, say }: { mode: StockSheetMode | null
 
 const useStyles = makeStyles((colors) => ({
   field: { gap: 7 },
-  radios: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  radio: {
-    minHeight: 44,
-    justifyContent: "center",
-    paddingHorizontal: 16,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  radioOn: { borderColor: colors.selectedBorder, backgroundColor: colors.chipOnTint },
+  radios: { flexDirection: "row", gap: 6 },
+  radio: { flex: 1, minWidth: 0, minHeight: 44, alignItems: "center", justifyContent: "center", paddingVertical: 6, paddingHorizontal: 4, borderRadius: radius.sm },
+  radioOn: { backgroundColor: colors.surface2 },
   pressed: { opacity: 0.75 },
   disabled: { opacity: 0.4 },
   stepper: { flexDirection: "row", alignItems: "center", gap: 16 },
-  round: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface2 },
+  round: { width: 44, height: 44, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface2 },
   count: { minWidth: 40, textAlign: "center", fontVariant: ["tabular-nums"] },
   footer: { gap: 8 },
   center: { alignSelf: "center" },

@@ -7,18 +7,18 @@
 }
 .essential-sheet > .essential-sub {
   margin: -6px 0 0;
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
   line-height: 1.4;
   color: var(--wf-text-muted);
 }
 .essential-summary {
   margin: 0;
-  padding: 10px 14px;
-  border-radius: var(--wf-radius-sm);
-  border-left: 4px solid var(--wf-tone-medication-fg);
-  background: var(--wf-surface-2);
-  font-size: var(--wf-fs-md);
-  font-weight: 700;
+  padding: 0;
+  border-radius: 0;
+  border-left: 0;
+  background: none;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
   color: var(--wf-text);
@@ -30,10 +30,8 @@
 }
 .essential-group h3 {
   margin: 0 0 6px;
-  font-size: var(--wf-fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   color: var(--wf-text-muted);
 }
 .essential-chips {
@@ -56,19 +54,19 @@
 }
 .essential-chip {
   max-width: 100%;
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--chip-border);
-  background: var(--chip-bg);
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 0;
+  background: var(--wf-surface-2);
   color: var(--wf-text);
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
 .essential-note {
   margin: 6px 0 0;
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-sm);
   line-height: 1.45;
   color: var(--wf-text-muted);
 }
@@ -105,7 +103,7 @@
 }
 .report-intro {
   margin: 0;
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
   line-height: 1.55;
   color: var(--wf-text-2);
 }
@@ -121,9 +119,9 @@
 .report-sections legend {
   margin-bottom: 6px;
   padding: 0;
-  font-size: var(--wf-fs-sm);
-  font-weight: 700;
-  color: var(--wf-text-2);
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
+  color: var(--wf-text-muted);
 }
 /* Hover só com contorno: o fundo não muda, então a dica cinza segue AA sobre a superfície. */
 .report-option {
@@ -131,17 +129,18 @@
   align-items: flex-start;
   gap: 12px;
   min-height: 48px;
-  padding: 10px 12px;
-  border-radius: var(--wf-radius-sm);
-  box-shadow: inset 0 0 0 1px transparent;
+  padding: 10px 0;
+  border-radius: 0;
+  box-shadow: none;
   cursor: pointer;
-  transition: box-shadow 0.15s;
+  border-top: 1px solid var(--wf-border-soft);
 }
 .report-option:hover {
-  box-shadow: inset 0 0 0 1px var(--wf-border);
+  box-shadow: none;
+  background: var(--wf-mesa-wash);
 }
 .report-option:focus-within {
-  outline: 2px solid var(--wf-mint-300);
+  outline: 2px solid var(--wf-focus-ring);
   outline-offset: -2px;
 }
 .report-option input[type="checkbox"] {
@@ -156,27 +155,24 @@
   min-width: 0;
 }
 .report-option-label {
-  font-size: var(--wf-fs-md);
-  font-weight: 700;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   color: var(--wf-text);
 }
 .report-option-hint {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-base);
   line-height: 1.45;
   color: var(--wf-text-muted);
 }
 .report-option-note {
-  font-weight: 600;
+  font-weight: 400;
   color: var(--wf-text-2);
 }
 .report-option.is-off {
   cursor: default;
-}
-.report-option.is-off:hover {
-  box-shadow: inset 0 0 0 1px transparent;
 }
 .report-option.is-off .report-option-label {
   color: var(--wf-text-muted);
@@ -206,4 +202,7 @@
   .report-option {
     transition: none;
   }
+}
+.essential-chips.tone-attention .essential-chip {
+  background: var(--wf-mesa-sun-wash);
 }

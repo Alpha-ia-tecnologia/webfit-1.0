@@ -56,7 +56,7 @@ export interface Signal {
   screen: SignalScreen;
   /** "positive" é reforço (sequência, proteína em dia); "info" é um cuidado. Nunca alarme. */
   tone: "info" | "positive";
-  /** Título do chip: até 4 palavras ("Água abaixo", "3 dias acima da meta"). */
+  /** Título do chip: até 4 palavras ("Pouca água nestes dias", "3 dias acima da meta"). */
   title: string;
   /** Uma frase, até 110 caracteres (a folha); sem números quando o indicador ligado a elas está oculto. */
   body: string;
@@ -144,7 +144,7 @@ function lowWater(state: AppState, today: string): Signal | null {
     id: "agua-baixa",
     screen: "hoje",
     tone: "info",
-    title: "Água abaixo",
+    title: "Pouca água nestes dias",
     brief: "Água abaixo do combinado em vários dias",
     body: `Em ${ofLast(low.length, LOOKBACK_DAYS)} a água ficou abaixo do combinado; uma garrafa à vista ajuda.`,
     action: { label: "Lembrar da água", prompt: "Como posso lembrar de beber água ao longo do dia?" },

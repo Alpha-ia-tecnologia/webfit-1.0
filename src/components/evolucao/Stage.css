@@ -1,0 +1,522 @@
+/* Evolução ao toque: os assuntos, o número do dia, o gráfico que segue o dedo, os pratos e as ferramentas. */
+.evol {
+  display: grid;
+  gap: 18px;
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+}
+.stage,
+.day-table {
+  min-width: 0;
+}
+.stage,
+.evol {
+  --tone: var(--wf-mesa-ink);
+}
+.stage[data-metric="calories"],
+.stage[data-metric="meals"] {
+  --tone: var(--wf-mesa-tomato);
+}
+.stage[data-metric="water"] {
+  --tone: var(--wf-mesa-water-deep);
+}
+.stage[data-metric="protein"] {
+  --tone: var(--wf-mesa-protein);
+}
+
+/* ---------- assuntos ---------- */
+.stage-metrics {
+  display: flex;
+  border-bottom: 1px solid var(--wf-mesa-line);
+}
+.stage-metrics button {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  height: 52px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  color: var(--wf-mesa-ink-off);
+}
+.stage-metrics [aria-pressed="true"] {
+  border-color: var(--wf-mesa-ink);
+  color: var(--wf-mesa-ink);
+}
+
+/* ---------- o número do dia ---------- */
+.stage-read {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 78px;
+  padding-top: 14px;
+  font-size: var(--wf-fs-xl);
+  color: var(--wf-text-muted);
+}
+.stage-read strong {
+  font-size: var(--wf-fs-hero);
+  font-weight: 400;
+  line-height: 1;
+  color: var(--wf-text);
+  font-variant-numeric: tabular-nums;
+}
+.stage-read strong small {
+  margin-right: 4px;
+  font-size: 0.5em;
+  color: var(--wf-text-muted);
+  vertical-align: 0.3em;
+}
+.stage-read button {
+  display: grid;
+  align-self: center;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 14px 0 0 -10px;
+  color: var(--wf-mesa-ink-off);
+}
+.stage-read-day {
+  margin-left: auto;
+  font-size: var(--wf-fs-md);
+  line-height: 1.3;
+  text-align: right;
+}
+.stage-read-day em {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  font-style: normal;
+  color: var(--wf-text);
+}
+
+/* ---------- o gráfico ---------- */
+.stage-chart {
+  position: relative;
+  margin-top: 6px;
+  cursor: ew-resize;
+  outline: none;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.stage-chart:focus-visible {
+  border-radius: 12px;
+  outline: 2px solid var(--wf-focus-ring);
+  outline-offset: 2px;
+}
+.stage-lines {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.stage-lines path,
+.stage-lines circle {
+  fill: none;
+}
+.stage-lines .stage-area {
+  fill: var(--tone);
+  opacity: 0.06;
+}
+.stage-lines .stage-cone {
+  fill: var(--wf-mesa-tomato);
+  opacity: 0.14;
+}
+.stage-curve {
+  stroke: var(--tone);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.stage-goal-line,
+.stage-target {
+  stroke: var(--wf-mesa-tomato);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 5;
+}
+.stage-target {
+  stroke: var(--tone);
+}
+.stage-band {
+  fill: var(--tone);
+  opacity: 0.14;
+}
+.stage-hair {
+  stroke: var(--tone);
+  stroke-width: 1;
+  opacity: 0.25;
+}
+.stage-lines .stage-dose {
+  stroke: var(--wf-mesa-ink);
+  stroke-width: 1.5;
+}
+.stage-lines .stage-dose.is-on {
+  fill: var(--wf-mesa-ink);
+}
+.stage-mark {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: var(--tone);
+  pointer-events: none;
+  transition:
+    transform 0.5s var(--wf-ease),
+    width 0.5s var(--wf-ease),
+    height 0.5s var(--wf-ease),
+    border-radius 0.5s,
+    opacity 0.2s;
+  animation: stage-in 0.3s ease-out;
+}
+@keyframes stage-in {
+  from {
+    opacity: 0;
+  }
+}
+.stage-mark.is-dot {
+  background: var(--wf-mesa-page);
+  box-shadow: inset 0 0 0 2px var(--tone);
+}
+.stage-mark.is-dot.is-on {
+  background: var(--tone);
+}
+.stage-mark.is-cell.is-on {
+  outline: 2px solid var(--wf-mesa-ink);
+  outline-offset: 2px;
+}
+.stage-knob {
+  position: absolute;
+  top: -9px;
+  left: -9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 0 4px var(--wf-mesa-page);
+  pointer-events: none;
+}
+.stage-week {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  font-size: var(--wf-fs-sm);
+  line-height: 1;
+  text-align: center;
+  color: var(--wf-text-muted);
+}
+.stage-eta {
+  position: absolute;
+  font-size: var(--wf-fs-base);
+  white-space: nowrap;
+  color: var(--wf-text-muted);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.stage-goal {
+  position: absolute;
+  right: 0;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  margin-top: -22px;
+  padding-left: 40px;
+  cursor: ns-resize;
+  outline: none;
+  touch-action: none;
+}
+.stage-goal span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 11px;
+  background: var(--wf-mesa-tomato-track);
+  font-size: var(--wf-fs-lg);
+  color: var(--wf-text);
+  font-variant-numeric: tabular-nums;
+}
+.stage-goal:focus-visible span {
+  outline: 2px solid var(--wf-focus-ring);
+  outline-offset: 2px;
+}
+.stage-goal svg {
+  fill: none;
+  stroke: var(--wf-mesa-tomato);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- períodos ---------- */
+.stage-ranges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 10px;
+}
+.stage-ranges button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 48px;
+  height: 44px;
+  border-radius: 11px;
+  font-size: var(--wf-fs-md);
+  white-space: nowrap;
+  color: var(--wf-text-muted);
+}
+.stage-ranges > [aria-pressed="true"] {
+  background: var(--wf-surface-2);
+  color: var(--wf-text);
+}
+.stage-side {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 1;
+  min-width: 0;
+}
+.stage-aside {
+  overflow: hidden;
+  font-size: var(--wf-fs-md);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--wf-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.stage-ranges svg {
+  flex-shrink: 0;
+}
+.stage-ranges .stage-tool {
+  padding-inline: 8px;
+  min-width: 44px;
+}
+.stage-ranges .stage-save {
+  padding-inline: 16px;
+  background: var(--wf-mesa-action);
+  color: var(--wf-mesa-on-action);
+}
+
+/* ---------- peso oculto ---------- */
+.hidden-weight {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 44px 16px 24px;
+  text-align: center;
+  color: var(--wf-text-muted);
+}
+.hidden-weight p {
+  margin: 0;
+  color: var(--wf-text);
+}
+.hidden-weight .hidden-weight-next {
+  color: var(--wf-text-muted);
+}
+.hidden-weight > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
+}
+.hidden-weight button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--wf-text);
+}
+
+/* ---------- primeiros registros ---------- */
+.start-rings {
+  display: flex;
+  justify-content: space-around;
+}
+.start-rings button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  font-size: var(--wf-fs-md);
+}
+.start-rings span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+}
+.start-rings span > svg:first-child {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+.start-rings circle {
+  fill: none;
+  stroke: var(--wf-mesa-line);
+  stroke-width: 4;
+}
+.start-rings circle.on {
+  stroke: var(--wf-mesa-ink);
+  stroke-linecap: round;
+}
+
+/* ---------- os pratos do dia ---------- */
+.day-table {
+  --cloth: var(--wf-mesa-manha);
+  --shade: var(--wf-mesa-manha-shade);
+  --stripe: var(--wf-mesa-manha-stripe);
+  margin-inline: calc(var(--evol-bleed, 0px) * -1);
+  padding: 18px 12px;
+  background: repeating-linear-gradient(90deg, transparent 0 22px, var(--stripe) 22px 24px), var(--cloth);
+}
+.day-table[data-table="tarde"] {
+  --cloth: var(--wf-mesa-tarde);
+  --shade: var(--wf-mesa-tarde-shade);
+  --stripe: var(--wf-mesa-tarde-stripe);
+}
+.day-table[data-table="noite"] {
+  --cloth: var(--wf-mesa-noite);
+  --shade: var(--wf-mesa-noite-shade);
+  --stripe: var(--wf-mesa-noite-stripe);
+}
+.day-dishes {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+.day-dish {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  max-width: 106px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--wf-mesa-plate);
+  box-shadow:
+    0 5px 0 var(--shade),
+    inset 0 0 0 9px var(--wf-mesa-plate),
+    inset 0 0 0 10px color-mix(in srgb, var(--wf-mesa-plate-ink) 12%, var(--wf-mesa-plate));
+  transition: transform 0.15s var(--wf-ease);
+}
+.day-dish:active {
+  transform: scale(0.96);
+}
+.day-dish[aria-pressed="true"] {
+  box-shadow:
+    0 5px 0 var(--shade),
+    inset 0 0 0 3px var(--wf-mesa-ink);
+}
+.day-dish:focus-visible {
+  outline: 2px solid var(--wf-focus-ring);
+  outline-offset: 3px;
+}
+.day-dish > span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  width: 70%;
+}
+.day-dish .food-art {
+  width: 44%;
+  height: auto;
+  margin: 1%;
+  animation: dish-in 0.28s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.day-dish [data-count="1"] .food-art {
+  width: 62%;
+}
+@keyframes dish-in {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+.day-dish-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-top: 16px;
+  padding-left: 16px;
+  border-radius: 14px;
+  background: var(--wf-mesa-panel);
+  font-size: var(--wf-fs-lg);
+  animation: stage-in 0.2s ease-out;
+}
+.day-dish-info strong {
+  margin-left: auto;
+  font-weight: 400;
+  color: var(--wf-mesa-tomato);
+  font-variant-numeric: tabular-nums;
+}
+.day-dish-info button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+}
+.day-dish-info span:has(+ button) {
+  margin-right: auto;
+}
+
+/* ---------- ferramentas ---------- */
+.evol-tools {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+.evol-tools button {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 76px;
+  border-radius: 14px;
+  font-size: var(--wf-fs-base);
+}
+.evol-tools button:active {
+  background: var(--wf-surface-2);
+}
+
+@media (max-width: 800px) {
+  .evol {
+    --evol-bleed: 16px;
+  }
+  .stage-chart {
+    margin-inline: -16px;
+  }
+}
+@media (min-width: 801px) {
+  .day-table {
+    border-radius: 16px;
+  }
+}
+@media (max-width: 359px) {
+  .stage-ranges button {
+    min-width: 42px;
+  }
+  .stage-aside {
+    line-height: 1.1;
+    text-align: right;
+    white-space: normal;
+  }
+  .stage-read {
+    font-size: var(--wf-fs-lg);
+  }
+  .stage-read strong {
+    font-size: var(--wf-fs-6xl);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stage-mark,
+  .day-dish,
+  .day-dish .food-art,
+  .day-dish-info {
+    animation: none;
+    transition: none;
+  }
+}

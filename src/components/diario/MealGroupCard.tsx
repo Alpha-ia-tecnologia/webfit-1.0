@@ -1,148 +1,100 @@
-import { useId } from "react";
-import {
-  Apple,
-  Coffee,
-  CookingPot,
-  Pencil,
-  Plus,
-  Repeat2,
-  Sandwich,
-  Trash2,
-  type LucideIcon,
-} from "lucide-react";
-import { addToLabel, macroShare, mealCategoryOf, mealSummary, type MealGroup } from "../../lib/diary-day";
-import { mealGlyph } from "../../lib/food-glyph";
+import { addToLabel, mealSummary, type MealGroup } from "../../lib/diary-day";
+import { mealArt } from "../../lib/food-art";
 import { fmtKcal, fmtNumber } from "../../lib/format";
-import type { Tone } from "../../lib/today";
 import type { DiaryEntry } from "../../types";
-import { FoodGlyph } from "../meal/FoodGlyph";
-import { MacroBar } from "../meal/MacroBar";
-import { MealCard, mealCardTone } from "../meal/MealCard";
-import { OverflowMenu } from "../OverflowMenu";
+import { FoodArtRow } from "../FoodArt";
 import { SatietyLine } from "../sintomas/SatietyLine";
+import { DiaryLine } from "./DiaryLine";
 
-/** Ícone de cada refeição (café, almoço, lanche, jantar/ceia), no tom dela. */
-const MEAL_ICONS: Record<Tone, LucideIcon> = {
-  amber: Coffee,
-  emerald: Sandwich,
-  sky: Apple,
-  teal: CookingPot,
-};
-/** Largura da barra P/C/G sob o horário (conceito 03). */
-const ROW_BAR_WIDTH = 112;
-
-type RowActions = {
+type Props = {
+  group: MealGroup;
   hideCalories: boolean;
   /** "Repetir agora" no dia de hoje; "Repetir hoje" em dias anteriores. */
   repeatLabel: string;
   highlightId: string | null;
+  /** Registro em que "Como ficou?" fica à vista (o mais recente); nos outros, aparece ao abrir a linha. */
+  askId: string | null;
+  onAdd: (category: string) => void;
   onEdit: (entry: DiaryEntry) => void;
   onRepeat: (entry: DiaryEntry) => void;
   onRemove: (entry: DiaryEntry) => void;
 };
 
-/**
- * Registro dentro do grupo (conceito 03): foto ou emoji do prato, a refeição em frase ("Pão integral
- * com ovo e café"), o horário e a barra P/C/G. Tocar abre a edição; o "⋯" edita, repete ou exclui.
- * kcal na linha só quando o grupo tem 2 ou mais registros (com um, o subtotal já diz).
- */
-function MealRow({
-  entry,
-  tone,
-  showKcal,
-  ...actions
-}: RowActions & { entry: DiaryEntry; tone: Tone; showKcal: boolean }) {
-  const descriptionId = useId();
-  const summary = mealSummary(entry);
-  const share = macroShare(entry.macros);
-  const kcal = fmtKcal(entry.calories ?? 0);
-  const title = summary.sentence || entry.title;
+function Kcal({ value }: { value: number }) {
   return (
-    <article
-      className={`diary-entry diary-meal-row ${actions.highlightId === entry.id ? "is-highlight" : ""}`}
-      data-entry-id={entry.id}
-    >
-      <button
-        type="button"
-        className="diary-row-hit"
-        aria-label={`Editar ${entry.title}`}
-        aria-describedby={descriptionId}
-        onClick={() => actions.onEdit(entry)}
-      />
-      {entry.imageUrl ? (
-        <img className="diary-thumb" src={entry.imageUrl} alt="" />
-      ) : (
-        <FoodGlyph glyph={mealGlyph(entry.items, mealCategoryOf(entry))} icon={MEAL_ICONS[tone]} size={40} />
-      )}
-      <div className="diary-row-copy">
-        <p className="diary-row-title">{title}</p>
-        <div className="diary-row-meta">
-          <span className="diary-row-time">{entry.time}</span>
-          <MacroBar share={share} size="sm" width={ROW_BAR_WIDTH} />
-          <SatietyLine entry={entry} />
-        </div>
-      </div>
-      {showKcal && !actions.hideCalories && <span className="entry-kcal">{kcal}</span>}
-      <span id={descriptionId} className="sr-only">
-        {`${entry.time}, ${summary.text}${actions.hideCalories ? "" : `, ${kcal}`}`}
-      </span>
-      <OverflowMenu
-        variant="ghost"
-        label={`Mais ações: ${entry.title} das ${entry.time}`}
-        items={[
-          { label: "Editar", icon: Pencil, onSelect: () => actions.onEdit(entry) },
-          { label: actions.repeatLabel, icon: Repeat2, onSelect: () => actions.onRepeat(entry) },
-          { label: "Excluir", icon: Trash2, onSelect: () => actions.onRemove(entry) },
-        ]}
-      />
-    </article>
+    <span className="table-line-kcal">
+      {fmtNumber(value)}
+      <small> kcal</small>
+    </span>
   );
 }
 
 /**
- * Grupo de um tipo de refeição (conceito 03): bloco com o ícone no tom da refeição, o subtotal sempre
- * (sem número com as calorias ocultas) e o "+" que adiciona outro registro ao grupo.
+ * Um registro numa linha: a refeição, o prato em frase, o que foi comido em desenhos (ou a foto) e as kcal. Tocar mostra
+ * o horário, a proteína e as ações.
  */
-export function MealGroupCard({
-  group,
-  onAdd,
-  ...actions
-}: RowActions & { group: MealGroup; onAdd: (category: string) => void }) {
-  const trailing = (
-    <>
-      {group.showSubtotal && !actions.hideCalories && (
-        <span className="diary-subtotal kcal-stat is-inline">
-          <strong>{fmtNumber(group.calories)}</strong> <small>kcal</small>
-        </span>
-      )}
-      <button
-        type="button"
-        className="diary-add"
-        aria-label={addToLabel(group.category)}
-        onClick={() => onAdd(group.category)}
-      >
-        <span aria-hidden="true">
-          <Plus size={18} strokeWidth={2.5} />
-        </span>
-      </button>
-    </>
-  );
+function MealRow({ entry, isAlone, group, ...props }: Props & { entry: DiaryEntry; isAlone: boolean }) {
+  const { hideCalories, highlightId, askId, repeatLabel, onAdd, onEdit, onRepeat, onRemove } = props;
+  const summary = mealSummary(entry);
+  const sentence = summary.sentence || entry.title;
+  const kcal = entry.calories ?? 0;
+  const which = `${entry.title} das ${entry.time}`;
+  const spoken = [isAlone ? group.category : "", entry.time, sentence, hideCalories ? "" : fmtKcal(kcal)]
+    .filter(Boolean)
+    .join(", ");
   return (
-    <MealCard
-      variant="group"
-      className="diary-group"
-      title={group.category}
-      icon={MEAL_ICONS[group.tone]}
-      tone={mealCardTone(group.tone)}
-      trailing={trailing}
-    >
-      <ul className="diary-rows">
-        {group.entries.map((entry) => (
-          <li key={entry.id}>
-            <MealRow entry={entry} tone={group.tone} showKcal={group.showRowKcal} {...actions} />
-          </li>
-        ))}
-      </ul>
-    </MealCard>
+    <DiaryLine
+      className={isAlone ? "" : "is-inner"}
+      isHeading={isAlone}
+      entryId={entry.id}
+      isHighlighted={highlightId === entry.id}
+      spoken={spoken}
+      name={isAlone ? group.category : sentence}
+      sub={isAlone ? summary.short || entry.title : undefined}
+      fullSub={sentence}
+      end={
+        <>
+          {entry.imageUrl ? (
+            <img className="diary-thumb" src={entry.imageUrl} alt="" />
+          ) : (
+            <FoodArtRow arts={mealArt([entry])} />
+          )}
+          {!hideCalories && <Kcal value={kcal} />}
+        </>
+      }
+      below={askId === entry.id ? <SatietyLine entry={entry} /> : undefined}
+      details={
+        <>
+          <p className="diary-facts">
+            <span>{entry.time}</span>
+            {entry.macros && <span>{fmtNumber(Math.round(entry.macros.protein))} g de proteína</span>}
+          </p>
+          {askId !== entry.id && <SatietyLine entry={entry} />}
+        </>
+      }
+      actions={[
+        { label: "Editar", icon: "pencilSimple", ariaLabel: `Editar ${which}`, onSelect: () => onEdit(entry) },
+        { label: "Repetir", icon: "repeat", ariaLabel: `${repeatLabel}: ${which}`, onSelect: () => onRepeat(entry) },
+        { label: "Excluir", icon: "trash", ariaLabel: `Excluir ${which}`, onSelect: () => onRemove(entry) },
+        { label: "Adicionar", icon: "plus", ariaLabel: addToLabel(group.category), onSelect: () => onAdd(group.category) },
+      ]}
+    />
+  );
+}
+
+/** Uma refeição do dia. Com um registro só, uma linha; com mais, o nome com o subtotal e uma linha para cada. */
+export function MealGroupCard(props: Props) {
+  const { group, hideCalories } = props;
+  if (group.entries.length === 1) return <MealRow {...props} entry={group.entries[0]} isAlone />;
+  return (
+    <section className="diary-group">
+      <div className="table-line diary-group-head">
+        <h3>{group.category}</h3>
+        {!hideCalories && <Kcal value={group.calories} />}
+      </div>
+      {group.entries.map((entry) => (
+        <MealRow key={entry.id} {...props} entry={entry} isAlone={false} />
+      ))}
+    </section>
   );
 }

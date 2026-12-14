@@ -1,12 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  RECAP_DISMISS_KEY,
   RECAP_MAX_HABITS,
   STORY_SLIDE_MS,
   isRecapDay,
   lastCompleteWeek,
-  shouldShowRecapCard,
   slideTitles,
   weekRecap,
   type WeekRecap,
@@ -128,14 +126,13 @@ test("semana completa anterior: segunda a domingo, rótulos curto e acessível",
     ["2026-09-27", "2026-09-29", "2026-09-30", "2026-10-03"].map(isRecapDay),
     [false, false, false, false],
   );
-  assert.equal(RECAP_DISMISS_KEY, "webfit-week-recap-dismissed");
   assert.equal(STORY_SLIDE_MS, 6000);
 });
 
-test("resumo: 6 dias com registro e os 4 primeiros blocos (registros, peso, água, bem-estar)", () => {
+test("resumo: 6 dias com registro e os blocos da semana, na ordem", () => {
   const recap = recapOf();
   assert.equal(recap.recordDays, 6);
-  assert.deepEqual(recap.tiles, [
+  assert.deepEqual(recap.candidates.slice(0, 4), [
     {
       key: "registros",
       label: "Dias com registro",
@@ -194,7 +191,7 @@ test("perfil calmo (transtorno alimentar ou menor de 18): sem peso, meta ou pesa
   for (const change of [CALM, MINOR]) {
     const recap = recapOf(change);
     assert.equal(recap.privacy.calm, true);
-    assert.deepEqual(keys(recap.tiles), ["registros", "agua", "bem_estar", "combinados"]);
+    assert.deepEqual(keys(recap.candidates), ["registros", "agua", "bem_estar", "combinados", "refeicoes"]);
     assert.deepEqual(winTexts(recap), [
       "Refeições registradas em 5 dias",
       "Água registrada em 6 dias",
@@ -224,7 +221,7 @@ test("restrição hídrica sem meta de água; hideBodyNumbers sem peso nem pesag
 });
 
 test("calorias ocultas: mesmos blocos; nenhum resumo fala de calorias ou dias seguidos", () => {
-  assert.deepEqual(recapOf({ hideCalories: true }).tiles, recapOf().tiles);
+  assert.deepEqual(recapOf({ hideCalories: true }).candidates, recapOf().candidates);
   const variants: ProfileChange[] = [{}, { hideCalories: true }, CALM, MINOR, { fluidRestriction: "sim" }, { hideBodyNumbers: true }];
   for (const change of variants) {
     const text = JSON.stringify(recapOf(change));
@@ -314,16 +311,7 @@ test("mínimo de 2 dias com registro; sem perfil não há resumo", () => {
   const oneWater = diary().filter((e) => e.type !== "agua" || e.date === "2026-09-21");
   const recap = recapOf({}, { diary: oneWater });
   assert.ok(!keys(recap.wins).includes("agua"));
-  assert.ok(keys(recap.tiles).includes("agua"));
-});
-
-test("cartão do Hoje só na segunda e enquanto a semana não foi dispensada", () => {
-  const recap = recapOf();
-  assert.equal(shouldShowRecapCard(recap, T, null), true);
-  assert.equal(shouldShowRecapCard(recap, T, "2026-09-14"), true);
-  assert.equal(shouldShowRecapCard(recap, T, "2026-09-21"), false);
-  assert.equal(shouldShowRecapCard(recap, "2026-09-29", null), false);
-  assert.equal(shouldShowRecapCard(null, T, null), false);
+  assert.ok(keys(recap.candidates).includes("agua"));
 });
 
 test("compartilhar: só blocos e conquistas seguros, texto exato", () => {

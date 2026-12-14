@@ -4,31 +4,33 @@ import { mergeHeaderOptions, sameOptions } from "../src/components/HeaderPortal"
 
 test("cabeçalho sem telas pedindo nada: sino visível, título centrado, sem pílula", () => {
   assert.deepEqual(mergeHeaderOptions({}), {
-    subtitle: undefined,
     hideBell: false,
+    hideTitle: false,
     align: "center",
     hasCenter: false,
+    title: undefined,
   });
 });
 
-test("opções somadas: subtítulo mais recente, sino some e alinhamento à esquerda se alguém pedir", () => {
+test("opções somadas: sino e título somem e alinhamento à esquerda se alguém pedir", () => {
   const merged = mergeHeaderOptions({
-    page: { subtitle: "Online · responde com seu contexto", hideBell: true },
+    page: { hideTitle: true, hideBell: true },
     pill: { hasCenter: true },
-    other: { align: "start" },
+    other: { align: "start", title: "Exames e consultas" },
   });
-  assert.equal(merged.subtitle, "Online · responde com seu contexto");
+  assert.equal(merged.hideTitle, true);
   assert.equal(merged.hideBell, true);
   assert.equal(merged.align, "start");
   assert.equal(merged.hasCenter, true);
-  assert.equal(mergeHeaderOptions({ a: { subtitle: "um" }, b: { subtitle: "dois" } }).subtitle, "dois");
+  assert.equal(merged.title, "Exames e consultas");
 });
 
 test("sameOptions evita render quando a tela reenvia as mesmas opções", () => {
   assert.equal(sameOptions(undefined, {}), false);
   assert.equal(sameOptions({ hideBell: false }, {}), true);
   assert.equal(sameOptions({ align: "center" }, {}), true);
-  assert.equal(sameOptions({ subtitle: "a" }, { subtitle: "a", hideBell: false }), true);
-  assert.equal(sameOptions({ subtitle: "a" }, { subtitle: "b" }), false);
+  assert.equal(sameOptions({ hideTitle: true }, { hideTitle: true, hideBell: false }), true);
+  assert.equal(sameOptions({ hideTitle: true }, {}), false);
   assert.equal(sameOptions({ hasCenter: true }, {}), false);
+  assert.equal(sameOptions({ title: "Exames" }, { title: "Ajustes" }), false);
 });

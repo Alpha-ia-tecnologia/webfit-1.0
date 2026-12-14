@@ -2,7 +2,7 @@ import { Pressable, ScrollView } from "react-native";
 import { ALL_CATEGORIES, type FoodCategory } from "@shared/lib/food-categories";
 import { AppText } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { CategoryIcon } from "./food-icon";
 import { webAttrs } from "./web-a11y";
 
@@ -56,7 +56,7 @@ export function CategoryChips({
             {category ? (
               <CategoryIcon category={category} color={isOn ? colors.white : undefined} />
             ) : null}
-            <AppText size={fontSize.sm} weight={700} color={isOn ? colors.white : colors.text2}>
+            <AppText size={fontSize.md} color={isOn ? colors.white : colors.text}>
               {label}
             </AppText>
           </Pressable>
@@ -76,11 +76,9 @@ const useStyles = makeStyles((colors) => ({
     gap: 6,
     minHeight: CHIP_HEIGHT,
     paddingHorizontal: 14,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderRadius: 12,
+    backgroundColor: colors.surface2,
   },
-  chipOn: { borderColor: colors.accentFill, backgroundColor: colors.accentFill },
-  pressed: { transform: [{ scale: 0.96 }] },
+  chipOn: { backgroundColor: colors.fill },
+  pressed: { opacity: 0.7 },
 }));

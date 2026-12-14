@@ -6,7 +6,6 @@ import {
   answerText,
   attentionItems,
   goalChangePreview,
-  goalChip,
   healthMosaic,
   PROFILE_HUB_COPY,
   isSectionDirty,
@@ -132,7 +131,7 @@ test("attentionItems: alergias e líquidos 'não sei' e medição antiga; nada d
   assert.deepEqual(items[2], {
     key: "measure",
     text: "Última medição há 90 dias.",
-    actionLabel: "Registrar medidas",
+    short: "Última medição há 90 dias",
     actionAria: "Registrar medidas na Evolução",
     target: { kind: "measure" },
   });
@@ -249,13 +248,6 @@ test("anamneseCompletion: 100% e 7 seções no perfil salvo; resposta essencial 
   assert.equal(partial.completeSections, 5);
   assert.equal(partial.label, "Anamnese · 5 de 7 seções");
   assert.equal(PROFILE_HUB_COPY.title, "Perfil de saúde");
-});
-
-test("goalChip: objetivo do perfil; nunca em perfil calmo (sensível ou menor)", () => {
-  assert.equal(goalChip(withProfile({ goal: "perder" }), today), "Reduzir o peso");
-  assert.equal(goalChip(withProfile({ goal: "manter" }), today), "Manter o peso");
-  assert.equal(goalChip(withProfile({ goal: "perder", eatingDisorder: "sim" }), today), null);
-  assert.equal(goalChip(withProfile({ goal: "perder", birthDate: MINOR_BIRTH }), today), null);
 });
 
 test("healthMosaic: alergias, o que evita, caneta pelo último registro, rotina curta; nada de condição", () => {

@@ -16,8 +16,8 @@ export const webAttrs = (props: {
   "aria-controls"?: string;
   "aria-haspopup"?: "dialog";
   "aria-invalid"?: boolean;
-  /** Dia de hoje na faixa da semana (aria-current="date" do web). */
-  "aria-current"?: "date";
+  /** Dia de hoje na faixa da semana ("date", como no web) ou o prato do meio (true). */
+  "aria-current"?: "date" | true;
   tabIndex?: -1 | 0;
 }): object => props;
 

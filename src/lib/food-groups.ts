@@ -105,7 +105,7 @@ const ROOT_IDS: ReadonlySet<string> = new Set(
 /** Amendoim, paçoca e pé-de-moleque: a TACO os põe em Leguminosas. */
 const NUT_IDS: ReadonlySet<string> = new Set(tacoIds([557, 558, 579, 580]));
 
-/** Pratos prontos da TACO ("Alimentos preparados"), cada um com os grupos que contém. */
+/** Pratos prontos da TACO e da TBCA ("Alimentos preparados"), cada um com os grupos que contém. */
 export const PREPARED_GROUPS: Readonly<
   Record<string, readonly FoodGroupKey[]>
 > = {
@@ -141,6 +141,16 @@ export const PREPARED_GROUPS: Readonly<
   "taco-554": ["carnes", "cereais"],
   "taco-555": ["feijoes", "carnes", "cereais"],
   "taco-556": ["cereais", "verduras", "carnes"],
+  // Preparos da TBCA (src/data/extra-foods.json).
+  "tbca-BRC0225A": ["cereais", "leite"],
+  "tbca-BRC0425A": ["cereais", "carnes"],
+  "tbca-BRC0267A": ["cereais", "leite", "carnes"],
+  "tbca-BRC0243A": ["cereais", "carnes"],
+  "tbca-BRC0245A": ["cereais", "carnes"],
+  "tbca-BRC0248A": ["cereais", "leite", "carnes"],
+  "tbca-BRC1054A": ["cereais", "verduras"],
+  "tbca-BRC0906B": ["cereais"],
+  "tbca-BRC0841B": ["cereais", "leite"],
 };
 
 /** Chave de categoria (food-categories) → grupo; null = não conta (e nunca diminui nada). */
@@ -254,11 +264,8 @@ export function groupDays(
 
 export const VARIETY_COPY = {
   title: "Qualidade do dia",
-  info: "Como contamos a variedade",
-  infoTitle: "Como contamos",
   infoText:
     "Contamos os grupos do Guia Alimentar para a População Brasileira presentes nos alimentos registrados neste dia. Óleos, açúcares, bebidas e temperos não entram na conta. Alimentos cadastrados por você entram quando a categoria é conhecida.",
-  caption: "Grupos presentes nas refeições registradas neste dia.",
   legend: "Grupos de alimentos do dia",
   absent: " (sem registro neste dia)",
 } as const;

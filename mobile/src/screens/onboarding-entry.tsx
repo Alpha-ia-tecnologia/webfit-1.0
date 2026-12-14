@@ -7,6 +7,7 @@ import {
   starterInputSchema,
   startWithHabits,
 } from "@shared/lib/starter";
+import { KeyboardRoom } from "@/components/ui/keyboard-room";
 import { StarterFlow } from "@/components/onboarding/starter-flow";
 import { StarterHome } from "@/components/onboarding/starter-home";
 import { useApp } from "@/state/app-context";
@@ -95,44 +96,48 @@ export function OnboardingEntry() {
   // backup fica na primeira tela; o cartão "Seus dados" só aparece depois de começar.
   if (!started)
     return (
+      <KeyboardRoom style={styles.root}>
+        <ScrollView
+          ref={scroller}
+          style={styles.root}
+          contentContainerStyle={contentStyle}
+          keyboardShouldPersistTaps="handled"
+        >
+          <StarterFlow
+            name={name}
+            onName={setName}
+            goal={goal}
+            onGoal={setGoal}
+            consent={consent}
+            onConsent={setConsent}
+            habitIndex={habitIndex}
+            onHabit={setHabitIndex}
+            error={error}
+            busy={busy}
+            onSubmit={() => void start()}
+            onPersonalize={() => void personalize()}
+            onScreenChange={() =>
+              scroller.current?.scrollTo({ y: 0, animated: false })
+            }
+          />
+        </ScrollView>
+      </KeyboardRoom>
+    );
+
+  return (
+    <KeyboardRoom style={styles.root}>
       <ScrollView
-        ref={scroller}
         style={styles.root}
         contentContainerStyle={contentStyle}
         keyboardShouldPersistTaps="handled"
       >
-        <StarterFlow
-          name={name}
-          onName={setName}
-          goal={goal}
-          onGoal={setGoal}
-          consent={consent}
-          onConsent={setConsent}
-          habitIndex={habitIndex}
-          onHabit={setHabitIndex}
-          error={error}
-          busy={busy}
-          onSubmit={() => void start()}
+        <StarterHome
           onPersonalize={() => void personalize()}
-          onScreenChange={() =>
-            scroller.current?.scrollTo({ y: 0, animated: false })
-          }
+          busy={busy}
+          onReset={clearLocal}
         />
       </ScrollView>
-    );
-
-  return (
-    <ScrollView
-      style={styles.root}
-      contentContainerStyle={contentStyle}
-      keyboardShouldPersistTaps="handled"
-    >
-      <StarterHome
-        onPersonalize={() => void personalize()}
-        busy={busy}
-        onReset={clearLocal}
-      />
-    </ScrollView>
+    </KeyboardRoom>
   );
 }
 

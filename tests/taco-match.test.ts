@@ -51,19 +51,20 @@ test("matchTaco: nomes comuns encontram o alimento certo da TACO", () => {
     ["cuscuz", "Cuscuz, de milho, cozido com sal"],
     ["leite de soja", "Soja, extrato solúvel, natural, fluido"],
     ["suco de laranja", "Laranja, pêra, suco"],
+    ["leite", "Leite, de vaca, integral"],
+    ["café com leite", "Café com leite, sem açúcar"],
+    ["macarrão cozido", "Macarrão, trigo, cozido"],
   ];
   for (const [name, taco] of expected) assert.equal(matchTaco(name)?.name, taco, name);
 });
 
 test("matchTaco: na dúvida, nenhum alimento (nunca o alimento errado)", () => {
   for (const name of [
-    // TACO não tem leite de vaca líquido: soja, pó e achocolatado não servem.
-    "leite",
-    "leite integral",
-    "leite desnatado",
-    "leite de vaca",
+    // Outro leite não é o de vaca: soja, pó e achocolatado não servem.
+    "leite vegetal",
+    "leite de amêndoas",
     // Alimento com ingrediente acrescentado, outro alimento ou forma diferente.
-    "tapioca",
+    "tapioca com coco",
     "salada",
     "fruta",
     "legumes",
@@ -71,8 +72,8 @@ test("matchTaco: na dúvida, nenhum alimento (nunca o alimento errado)", () => {
     "atum",
     "castanha do pará",
     // Busca parcial.
-    "café com leite",
-    "macarrão cozido",
+    "café com leite vegetal",
+    "macarrão de arroz",
     "homus caseiro",
   ])
     assert.equal(matchTaco(name), null, name);
@@ -158,12 +159,12 @@ test("plannedPreset: gramas sugeridas, porção padrão e as partes da nota", ()
   assert.deepEqual(merged.items.map((i) => i.grams), [150]);
   const mixed = plannedPreset(
     "Lanche",
-    resolve([item("banana prata"), item("homus caseiro"), item("café com leite"), item("paçoca de amendoim")]),
+    resolve([item("banana prata"), item("homus caseiro"), item("café com leite vegetal"), item("paçoca de amendoim")]),
   );
   assert.equal(mixed.items.length, 1);
   assert.equal(
     mixed.note,
-    "Itens sugeridos no prato. Confira as porções e toque em Salvar refeição. Não encontrados na TACO: homus caseiro, café com leite. Busque abaixo. Fora do prato por coincidir com alergia declarada: paçoca de amendoim.",
+    "Itens sugeridos no prato. Confira as porções e toque em Salvar refeição. Não encontrados na TACO: homus caseiro, café com leite vegetal. Busque abaixo. Fora do prato por coincidir com alergia declarada: paçoca de amendoim.",
   );
   const none = plannedPreset("Lanche", resolve([item("homus caseiro"), item("paçoca de amendoim")]));
   assert.deepEqual(none.items, []);
@@ -345,4 +346,33 @@ test("macroEstimate: kcal e gramas só da TACO (gramas do plano), com ≈ quando
     { kcal: null, grams: null, protein: null, share: null },
   );
   assert.equal(low.isPartial, true);
+});
+
+test("matchTaco: nomes de cozinha que o agente usa chegam ao mesmo alimento da tabela", () => {
+  for (const [said, expected] of [
+    ["ovo de galinha mexido", "Ovos mexidos, sem óleo"],
+    ["ovos de galinha mexidos", "Ovos mexidos, sem óleo"],
+    ["filé de tilápia assado", "Tilápia, filé, grelhado"],
+    ["tilápia assada", "Tilápia, filé, grelhado"],
+    ["peito de frango desfiado", "Frango, peito, sem pele, cozido"],
+    ["frango desfiado", "Frango, peito, sem pele, cozido"],
+    ["carne moída refogada", "Carne, bovina, acém, moído, cozido"],
+    ["carne bovina moída refogada", "Carne, bovina, acém, moído, cozido"],
+    ["ricota", "Queijo, ricota"],
+    ["cenoura crua ralada", "Cenoura, crua"],
+    ["café sem açúcar", "Café, infusão 10%"],
+  ] as const)
+    assert.equal(matchTaco(said)?.name, expected, said);
+});
+
+test("matchTaco: o apelido só vale para o nome inteiro; na dúvida continua sem correspondência", () => {
+  for (const said of [
+    "filé de peixe assado",
+    "torta de frango desfiado",
+    "hambúrguer de carne moída",
+    "lasanha de ricota",
+    "leite semidesnatado",
+    "queijo cottage",
+  ])
+    assert.equal(matchTaco(said), null, said);
 });

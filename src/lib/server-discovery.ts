@@ -65,6 +65,33 @@ export async function settleDiscovery(
 export const DISCOVERY_DECLINED =
   "Servidor não usado. Se for o seu computador, informe o endereço e toque em Testar e salvar.";
 
+/**
+ * Endereço deste aparelho ou da rede local: loopback, IPv4 privado (10/8, 172.16/12, 192.168/16), enlace
+ * local (169.254/16), o emulador (10.0.2.2) e nomes .local (mDNS). O resto é a internet.
+ */
+export function isLocalNetworkHost(host: string): boolean {
+  const name = host.toLowerCase().replace(/^\[|\]$/g, "");
+  if (name === "localhost" || name === "::1" || name.endsWith(".local")) return true;
+  const ip = /^(\d{1,3})\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/.exec(name);
+  if (!ip) return false;
+  const [a, b] = [Number(ip[1]), Number(ip[2])];
+  return a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254);
+}
+
+const hostOf = (url: string) => /^https?:\/\/(\[[^\]]+\]|[^/:]+)/i.exec(url)?.[1] ?? "";
+
+/** Esquema quando a pessoa digita só o endereço: http na rede local (npm run dev:lan), https no resto. */
+export const defaultSchemeFor = (host: string): "http" | "https" => (isLocalNetworkHost(host) ? "http" : "https");
+
+/**
+ * Senha e token da conta só vão por https, ou por http dentro da rede local. Um endereço público em http
+ * mandaria a sessão e os dados de saúde sem criptografia por qualquer rede no caminho.
+ */
+export function allowsCredentials(url: string): boolean {
+  if (/^https:\/\//i.test(url)) return true;
+  return /^http:\/\//i.test(url) && isLocalNetworkHost(hostOf(url));
+}
+
 /** True para o endereço padrão do build, que só funciona no emulador com adb reverse. */
 export function isLoopbackUrl(url: string): boolean {
   return /^https?:\/\/(127\.0\.0\.1|localhost|10\.0\.2\.2)(:|$)/i.test(url);

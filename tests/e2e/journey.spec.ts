@@ -3,6 +3,10 @@ import { profileFixture, stateFixture } from "../fixtures";
 import { localDate, shiftDate } from "../../src/lib/domain";
 import { questionnaire } from "../../src/data/questionnaire";
 import { ANAMNESE_FINISH_LABEL, SETTINGS_TAB } from "../../src/lib/copy";
+import { goTab, openQuick } from "./home-nav";
+/** O copo da mesa do Hoje: tocar soma 250 ml. */
+// O copo da mesa; o total do dia, ao lado, também começa por “Água”.
+const CUP = /^Água: .*(Adicionar|Registrar)/;
 async function seed(page: Page, usesPen = false) {
   await page.goto("/");
   const state = stateFixture();
@@ -15,8 +19,12 @@ async function seed(page: Page, usesPen = false) {
     });
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open("webfit-personal-v1", 1);
-      req.onupgradeneeded = () => req.result.createObjectStore("state");
+      const req = indexedDB.open("webfit-personal-v1", 2);
+      req.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!req.result.objectStoreNames.contains("state")) req.result.createObjectStore("state");
+        if (!req.result.objectStoreNames.contains("files")) req.result.createObjectStore("files");
+      };
       req.onsuccess = () => {
         const db = req.result,
           tx = db.transaction("state", "readwrite");
@@ -115,31 +123,26 @@ test("menu rápido registra água, persiste e exclusão recalcula os totais", as
   page,
 }) => {
   await seed(page);
-  await page
-    .getByRole("button", { name: "Registro rápido", exact: true })
-    .click();
+  await openQuick(page);
   await page.getByRole("button", { name: "Água", exact: true }).click();
   await page.getByLabel("Volume (ml)").fill("350");
-  await page
-    .getByRole("button", { name: "Salvar registro", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(page.getByTestId("water-total")).toHaveText("350 ml");
   await page.reload();
   await expect(page.getByTestId("water-total")).toHaveText("350 ml");
-  await page.getByRole("button", { name: "Diário", exact: true }).click();
-  // O Diário mostra a água do dia numa linha única, com o total.
-  await expect(page.getByRole("heading", { name: "Água", exact: true })).toBeVisible();
-  // Conceito 03: o total em litros ("0,35 / 2,5 L") com os copos ao lado.
-  await expect(page.getByTestId("diary-water-total")).toHaveText("0,35");
+  await goTab(page, "Diário");
+  // O Diário mostra a água do dia numa linha única: o total em ml; o leitor de tela ouve também a meta.
+  const water = page.getByRole("button", { name: /^Água, 350 de 2\.\d{3} ml$/ });
+  await expect(water).toBeVisible();
+  await expect(page.getByTestId("diary-water-total")).toHaveText("350");
   await page.getByLabel("Data dos registros").fill(shiftDate(localDate(), -1));
   await expect(
-    page.getByText("Nenhum registro encontrado para este dia."),
+    page.getByText("Nada registrado neste dia"),
   ).toBeVisible();
   await page.getByLabel("Data dos registros").fill(localDate());
-  // Os registros de água aparecem ao expandir a linha; excluir é imediato e oferece "Desfazer".
-  await page.getByRole("button", { name: "Registros de água (1)", exact: true }).click();
-  await page.getByRole("button", { name: /^Mais ações: Água das \d{2}:\d{2}$/ }).click();
-  await page.getByRole("menuitem", { name: "Excluir", exact: true }).click();
+  // Os registros de água aparecem ao abrir a linha; excluir é imediato e oferece "Desfazer".
+  await water.click();
+  await page.getByRole("button", { name: /^Excluir água das \d{2}:\d{2}$/ }).click();
   // O botão excluído some; o foco vai para "Desfazer" para quem usa teclado ou leitor de tela.
   await expect(page.getByRole("button", { name: "Desfazer" })).toBeFocused();
   await page.getByRole("button", { name: "Hoje", exact: true }).first().click();
@@ -150,7 +153,7 @@ test("refeição começa vazia, mantém ingredientes na edição e funciona em o
 }) => {
   await seed(page);
   // O atalho do Hoje saiu (conceito 01): Registro rápido → Refeição.
-  await page.getByRole("button", { name: "Registro rápido", exact: true }).click();
+  await openQuick(page);
   await page.getByRole("button", { name: "Refeição", exact: true }).click();
   // Prato vazio: a bandeja com "Salvar refeição" só aparece com o primeiro alimento.
   await expect(
@@ -173,13 +176,12 @@ test("refeição começa vazia, mantém ingredientes na edição e funciona em o
   await page
     .getByRole("button", { name: "Salvar refeição", exact: true })
     .click();
-  await expect(
-    page.getByRole("heading", { name: "Almoço", exact: true }),
-  ).toBeVisible();
+  // O Diário mostra a refeição numa linha ("Almoço, 12:20, Arroz integral, 185 kcal"); aberta, ela traz "Editar".
+  const line = page.getByRole("heading", { name: /^Almoço, \d{2}:\d{2}, Arroz integral, 185 kcal$/ });
+  await expect(line).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page
-    .getByRole("button", { name: "Editar Almoço", exact: true })
-    .click();
+  await line.getByRole("button").click();
+  await page.getByRole("button", { name: /^Editar Almoço das \d{2}:\d{2}$/ }).click();
   await expect(
     page.getByLabel("Porção de Arroz, integral, cozido em gramas"),
   ).toHaveValue("150");
@@ -189,19 +191,21 @@ test("refeição começa vazia, mantém ingredientes na edição e funciona em o
   await page
     .getByRole("button", { name: "Salvar alterações", exact: true })
     .click();
-  await expect(page.getByText("124 kcal", { exact: true })).toBeVisible();
+  // A tela de edição já mostra "124 kcal" antes de gravar: recarregar só depois de voltar ao Diário.
+  await expect(page.getByRole("heading", { name: "Diário", exact: true })).toBeVisible();
+  const edited = page.getByRole("heading", { name: /^Almoço, .*, 124 kcal$/ });
+  await expect(edited).toBeVisible();
   await page.reload();
-  await page.getByRole("button", { name: "Diário", exact: true }).click();
-  await expect(page.getByText("124 kcal", { exact: true })).toBeVisible();
+  await goTab(page, "Diário");
+  await expect(edited).toBeVisible();
 });
 test("medidas atualizam perfil e exportação; preferências são persistentes", async ({
   page,
 }) => {
   await seed(page);
-  await page.getByRole("button", { name: "Evolução", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Registrar medidas", exact: true })
-    .click();
+  await goTab(page, "Evolução");
+  await page.getByRole("button", { name: "Medidas", exact: true }).click();
+  await page.getByRole("button", { name: "Outra data, gordura e método", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Registrar medidas" });
   // EVOL-08: régua, medidas opcionais e escolhas do kit da anamnese; os campos espelho recebem os valores.
   await expect(sheet.getByRole("slider", { name: "Peso (kg)", exact: true })).toBeVisible();
@@ -215,13 +219,8 @@ test("medidas atualizam perfil e exportação; preferências são persistentes",
   await page
     .getByRole("button", { name: "Substituir medição", exact: true })
     .click();
-  await page
-    .getByRole("navigation")
-    .getByRole("button", { name: "Meu espaço", exact: true })
-    .click();
-  // O card "Corpo" mostra o peso em destaque e a altura no bloco de medidas.
-  await expect(page.getByTestId("body-weight")).toHaveText("73,5 kg");
-  await expect(page.getByTestId("body-height")).toHaveText("165 cm");
+  await goTab(page, "Meu espaço");
+  await expect(page.locator(".person")).toContainText("165 cm");
   await page
     .getByRole("button", { name: SETTINGS_TAB.ariaLabel, exact: true })
     .click();
@@ -238,10 +237,8 @@ test("medidas atualizam perfil e exportação; preferências são persistentes",
   await expect(page.getByTestId("calories-total")).toHaveText(
     "Calorias ocultas",
   );
-  await page
-    .getByRole("navigation")
-    .getByRole("button", { name: "Meu espaço", exact: true })
-    .click();
+  await goTab(page, "Meu espaço");
+  await page.getByRole("button", { name: SETTINGS_TAB.ariaLabel, exact: true }).click();
   const download = page.waitForEvent("download");
   await page
     .getByRole("button", { name: "Exportar meus dados", exact: true })
@@ -260,14 +257,12 @@ test("laudo é salvo como arquivo real e a IA permanece desativada sem autoriza�
 }) => {
   await seed(page);
   await page.getByRole("button", { name: "Meu agente", exact: true }).click();
-  await page.getByLabel("Mensagem para o agente").fill("Olá");
-  await expect(
-    page.getByRole("button", { name: "Enviar mensagem" }),
-  ).toBeDisabled();
-  await page
-    .getByRole("navigation")
-    .getByRole("button", { name: "Meu espaço", exact: true })
-    .click();
+  // Pergunta precisa de IA: a mensagem fica no campo, com o motivo ao lado.
+  await page.getByLabel("Mensagem para o agente").fill("O que eu posso jantar?");
+  await page.getByRole("button", { name: "Enviar mensagem" }).click();
+  await expect(page.getByText("Para isso eu preciso da IA. Autorize em Meu espaço.")).toBeVisible();
+  await expect(page.getByLabel("Mensagem para o agente")).toHaveValue("O que eu posso jantar?");
+  await goTab(page, "Meu espaço");
   await page.getByRole("button", { name: "Exames e consultas" }).click();
   await page.getByRole("button", { name: "Adicionar exame" }).click();
   await page.getByLabel("Nome do exame").fill("Exame de teste");
@@ -298,10 +293,7 @@ test("layout móvel e exclusão completa retornam à entrada rápida", async ({
     path: "test-results/webfit-mobile.png",
     fullPage: true,
   });
-  await page
-    .getByRole("navigation")
-    .getByRole("button", { name: "Meu espaço", exact: true })
-    .click();
+  await goTab(page, "Meu espaço");
   await page.getByRole("button", { name: SETTINGS_TAB.ariaLabel }).click();
   await page
     .getByRole("button", { name: "Excluir todos os meus dados" })
@@ -374,13 +366,7 @@ test("aba antiga não restaura registros depois que dados foram excluídos em ou
   context,
 }) => {
   await seed(page);
-  await page
-    .getByRole("button", { name: /^Água: .* Registrar água$/ })
-    .click();
-  await page.getByLabel("Volume (ml)").fill("250");
-  await page
-    .getByRole("button", { name: "Salvar registro", exact: true })
-    .click();
+  await page.getByRole("button", { name: CUP }).click();
   await expect(page.getByTestId("water-total")).toHaveText("250 ml");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const other = await context.newPage();
@@ -403,12 +389,7 @@ test("aba antiga não restaura registros depois que dados foram excluídos em ou
       exact: true,
     }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: /^Água: .* Registrar água$/ })
-    .click();
-  await page
-    .getByRole("button", { name: "Salvar registro", exact: true })
-    .click();
+  await page.getByRole("button", { name: CUP }).click();
   await expect(page.getByRole("alert")).toContainText("outra aba");
   await other.reload();
   await expect(
@@ -424,9 +405,7 @@ test("calculadora de seringa converte a dose prescrita e registra a aplicação 
 }) => {
   await seed(page, true);
   // Para quem usa caneta, o registro rápido oferece "Aplicação", que abre a calculadora.
-  await page
-    .getByRole("button", { name: "Registro rápido", exact: true })
-    .click();
+  await openQuick(page);
   await page.getByRole("button", { name: "Aplicação", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Seringa e dose" }),
@@ -476,29 +455,22 @@ test("calculadora de seringa converte a dose prescrita e registra a aplicação 
   ).toBeVisible();
   await expect(page.getByText("38 UI · 0,38 ml · Coxa")).toBeVisible();
   await page.reload();
-  await expect(
-    page.getByRole("button", { name: "Calcular dose e registrar" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Diário", exact: true }).click();
-  await expect(page.locator(".diary-entry")).toHaveCount(1);
-  await expect(
-    page.getByRole("heading", { name: "Semaglutida 0,51 mg" }),
-  ).toBeVisible();
-  // Editar e excluir ficam no "⋯" da aplicação (conceito 03).
+  await expect(page.locator('[data-tool="injection"]')).toBeVisible();
+  await goTab(page, "Diário");
+  await expect(page.locator(".diary-dose")).toHaveCount(1);
+  const injection = page.getByRole("heading", { name: "Semaglutida 0,51 mg" });
+  await expect(injection).toBeVisible();
+  // Editar e excluir aparecem ao abrir a linha da aplicação.
   const removeInjection = async () => {
-    await page
-      .getByRole("button", { name: "Mais ações: aplicação Semaglutida 0,51 mg", exact: true })
-      .click();
-    await page.getByRole("menuitem", { name: "Excluir", exact: true }).click();
+    await injection.getByRole("button").click();
+    await page.getByRole("button", { name: "Excluir aplicação Semaglutida 0,51 mg", exact: true }).click();
   };
   await removeInjection();
   // "Desfazer" devolve a aplicação; excluir de novo a remove.
   await page.getByRole("button", { name: "Desfazer" }).click();
-  await expect(
-    page.getByRole("heading", { name: "Semaglutida 0,51 mg" }),
-  ).toBeVisible();
+  await expect(injection).toBeVisible();
   await removeInjection();
   await expect(
-    page.getByText("Nenhum registro encontrado para este dia."),
+    page.getByText("Nada registrado neste dia"),
   ).toBeVisible();
 });

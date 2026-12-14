@@ -18,7 +18,9 @@ import {
   type InjectionEntry,
   type Profile,
 } from "../src/types";
+import { planMenus } from "../src/lib/plan-menu";
 import { stateFixture } from "./fixtures";
+import { DIET_PLAN_V2 } from "./structured-fixtures";
 
 const TODAY = "2026-09-23";
 const TOMORROW = "2026-09-24";
@@ -430,4 +432,33 @@ test("menor de idade (perfil calmo) não recebe lembrete nem aviso para registra
   state.profile!.birthDate = "2010-05-01";
   assert.equal(planReminders(state, now()).filter((item) => item.type === "medicao").length, 0);
   assert.equal(notificationsFor(state, now()).filter((item) => item.type === "medicao").length, 0);
+});
+
+test("com o plano, a refeição avisa na hora dela e diz o cardápio, sem calorias; sem plano nada muda", () => {
+  const state = stateForReminders();
+  assert.equal(planMenus(state), undefined);
+  const plain = planReminders(state, now()).find((item) => item.id === `${TODAY}:refeicao:Almoço`)!;
+  assert.equal(plain.title, "Registrar almoço");
+  const withPlan: AppState = {
+    ...state,
+    dietPlan: {
+      id: "plano",
+      text: "Plano",
+      createdAt: `${TODAY}T09:00:00.000Z`,
+      profileSignature: "x",
+      meta: {} as NonNullable<AppState["dietPlan"]>["meta"],
+      structured: DIET_PLAN_V2,
+    },
+  };
+  const menuOf = planMenus(withPlan)!;
+  const lunch = planReminders(withPlan, now(), menuOf).find((item) => item.id === `${TODAY}:refeicao:Almoço`)!;
+  assert.equal(lunch.title, "Almoço");
+  assert.equal(lunch.time, state.profile!.lunchTime);
+  assert.match(lunch.body, /^[A-ZÀ-Ú].+\. Toque para anotar quando comer\.$/);
+  assert.doesNotMatch(lunch.body, /kcal|\d+ g/);
+  assert.equal(menuOf("Ceia que não existe", TODAY), null);
+  assert.notEqual(reminderSignature(withPlan, now(), menuOf), reminderSignature(withPlan, now()));
+  // Quem já anotou o almoço não recebe o aviso dele.
+  const eaten = { ...withPlan, diary: [entry({ type: "refeicao", categoryTag: "Almoço" })] };
+  assert.ok(!planReminders(eaten, now(), menuOf).some((item) => item.id === `${TODAY}:refeicao:Almoço`));
 });

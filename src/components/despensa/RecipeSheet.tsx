@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type RefObject } from "react";
-import { ChefHat } from "lucide-react";
+import { ChefHat } from "../icons";
 import {
   COOK_COPY,
   newTimer,
@@ -27,6 +27,7 @@ import { useRecipeActions } from "./recipe-actions";
 import { useWakeLock } from "./useWakeLock";
 import "./Recipes.css";
 import "./Cook.css";
+import { EmojiArt } from "../EmojiArt";
 
 interface Props {
   card: RecipeCard;
@@ -204,7 +205,7 @@ function FullRecipe({
             {card.basicos.map(({ basico, quantidade }) => (
               <li key={basico}>
                 <span className="recipe-basic-emoji" aria-hidden="true">
-                  {kitchenBasic(basico).emoji}
+                  <EmojiArt emoji={kitchenBasic(basico).emoji} size={22} />
                 </span>
                 <span className="recipe-ing-name">{kitchenBasic(basico).label}</span>
                 {quantidade && <span className="recipe-ing-qty">{text(quantidade)}</span>}

@@ -15,49 +15,17 @@
   max-width: 34ch;
   margin: 0 auto;
   line-height: 1.5;
+  font-size: var(--wf-fs-md);
 }
 .empty.empty-state .btn-sm {
   margin-top: 6px;
 }
 .empty-art {
-  width: 88px;
-  height: 88px;
+  --art: 52px;
+  display: grid;
+  place-items: center;
   margin-bottom: 4px;
-}
-.empty-art.tone-food {
-  --art-bg: var(--wf-tone-food-bg);
-  --art-fill: var(--wf-tone-food-border);
-  --art-ink: var(--wf-tone-food-fg);
-}
-.empty-art.tone-habit {
-  --art-bg: var(--wf-tone-habit-bg);
-  --art-fill: var(--wf-tone-habit-border);
-  --art-ink: var(--wf-tone-habit-fg);
-}
-.empty-art.tone-body {
-  --art-bg: var(--wf-tone-body-bg);
-  --art-fill: var(--wf-tone-body-border);
-  --art-ink: var(--wf-tone-body-fg);
-}
-.empty-art.tone-medication {
-  --art-bg: var(--wf-tone-medication-bg);
-  --art-fill: var(--wf-tone-medication-border);
-  --art-ink: var(--wf-tone-medication-fg);
-}
-.empty-art.tone-attention {
-  --art-bg: var(--wf-tone-attention-bg);
-  --art-fill: var(--wf-tone-attention-border);
-  --art-ink: var(--wf-tone-attention-fg);
-}
-.empty-art.tone-water {
-  --art-bg: var(--wf-tone-water-bg);
-  --art-fill: var(--wf-tone-water-border);
-  --art-ink: var(--wf-tone-water-fg);
-}
-.empty-art.tone-mind {
-  --art-bg: var(--wf-tone-mind-bg);
-  --art-fill: var(--wf-tone-mind-border);
-  --art-ink: var(--wf-tone-mind-fg);
+  color: var(--wf-mesa-ink-off);
 }
 
 /* ---------- Esqueletos ---------- */

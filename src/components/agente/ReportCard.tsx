@@ -7,8 +7,8 @@ import {
   Stethoscope,
   ThumbsUp,
   Utensils,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "../icons";
 import {
   describeAgentMetaFull,
   describeAgentMetaShort,
@@ -21,7 +21,7 @@ import { IconTile } from "../IconTile";
 import { QuickReplies } from "./ChatBlocks";
 import "./ReportCard.css";
 
-const SECTION_ICON: Record<ReportSectionKey, LucideIcon> = {
+const SECTION_ICON: Record<ReportSectionKey, AppIcon> = {
   well: ThumbsUp,
   attention: Eye,
   suggestions: Utensils,

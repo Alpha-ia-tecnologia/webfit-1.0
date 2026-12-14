@@ -1,4 +1,4 @@
-import { MoreHorizontal, type LucideIcon } from "lucide-react-native";
+import { MoreHorizontal, type AppIcon } from "@/components/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
@@ -10,14 +10,14 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { makeStyles, useThemeColors } from "@/theme/theme";
+import { makeStyles, useTheme } from "@/theme/theme";
 import { fontSize, radius, shadows } from "@/theme/tokens";
-import { IconButton } from "./icon-button";
+import { IconButton, TABLE_STROKE } from "./icon-button";
 import { AppText } from "./text";
 
 export interface MenuItem {
   label: string;
-  icon?: LucideIcon;
+  icon?: AppIcon;
   disabled?: boolean;
   onSelect: () => void;
 }
@@ -50,7 +50,7 @@ export function OverflowMenu({
   variant?: "default" | "ghost" | "header" | "soft";
 }) {
   const styles = useStyles();
-  const colors = useThemeColors();
+  const { colors } = useTheme();
   const anchor = useRef<View>(null);
   const trigger = useRef<View>(null);
   const refocusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -136,8 +136,8 @@ export function OverflowMenu({
                   disabled && styles.itemDisabled,
                 ]}
               >
-                {Icon ? <Icon size={16} color={colors.green700} /> : null}
-                <AppText size={fontSize.sm} weight={600} color={colors.text}>
+                {Icon ? <Icon size={20} color={colors.text} strokeWidth={TABLE_STROKE} /> : null}
+                <AppText size={fontSize.md}>
                   {itemLabel}
                 </AppText>
               </Pressable>
@@ -158,8 +158,8 @@ const useStyles = makeStyles((colors) => ({
     borderRadius: radius.md,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
-    boxShadow: shadows.float,
+    borderColor: colors.borderSoft,
+    boxShadow: shadows.bar,
   },
   item: {
     flexDirection: "row",

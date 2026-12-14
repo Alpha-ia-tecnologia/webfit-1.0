@@ -5,9 +5,6 @@ export type Totals = ReturnType<typeof totalsFor>;
 
 export const DATE_STRIP_SIZE = 7;
 
-/** "trailing": 7 dias que terminam hoje (Diário); "week": segunda a domingo da semana (Hoje). */
-export type StripRange = "trailing" | "week";
-
 export interface StripDay {
   date: string;
   /** Rótulo curto exibido em cima do número: "seg", "ter"… ou "Hoje". */
@@ -17,8 +14,6 @@ export interface StripDay {
   /** Nome acessível completo, único e diferente de "Hoje" para não colidir com a navegação. */
   aria: string;
   isToday: boolean;
-  /** Dia depois de hoje (só no range "week"): desabilitado, sem cobrança. */
-  isFuture: boolean;
 }
 
 const noon = (date: string) => new Date(`${date}T12:00:00`);
@@ -47,25 +42,21 @@ export function longDate(date: string): string {
 }
 
 /**
- * Janela de dias exibida na faixa de datas. "trailing": termina em `today` (nunca no futuro)
- * e sempre inclui o dia selecionado, mesmo que ele esteja longe no passado. "week": a semana de
- * segunda a domingo do dia selecionado; os dias depois de hoje vêm com isFuture.
+ * Janela de dias exibida na faixa de datas: termina em `today` (nunca no futuro) e sempre inclui o dia
+ * selecionado, mesmo que ele esteja longe no passado.
  */
 export function dateStrip(
   selected: string,
   today: string,
   size = DATE_STRIP_SIZE,
-  range: StripRange = "trailing",
 ): StripDay[] {
   const preferredEnd = shiftDate(selected, Math.floor(size / 2));
   const end = preferredEnd < today ? preferredEnd : today;
-  const start = range === "week" ? weekStart(selected) : shiftDate(end, -(size - 1));
-  const length = range === "week" ? DATE_STRIP_SIZE : size;
-  return Array.from({ length }, (_, i) => {
+  const start = shiftDate(end, -(size - 1));
+  return Array.from({ length: size }, (_, i) => {
     const date = shiftDate(start, i);
     const value = noon(date);
     const isToday = date === today;
-    const isFuture = date > today;
     const weekday = value
       .toLocaleDateString("pt-BR", { weekday: "short" })
       .replace(".", "")
@@ -84,9 +75,8 @@ export function dateStrip(
             .replace(" de ", " ")
             .replace(".", "")
         : value.toLocaleDateString("pt-BR", { day: "2-digit" }),
-      aria: isToday ? `Hoje, ${long}` : isFuture ? `${long}, ainda não chegou` : long,
+      aria: isToday ? `Hoje, ${long}` : long,
       isToday,
-      isFuture,
     };
   });
 }
@@ -95,12 +85,6 @@ export function dateStrip(
 export function percentOf(value: number, goal: number | null): number | null {
   return goal ? Math.min(100, Math.round((value / goal) * 100)) : null;
 }
-
-export const WATER_TAPS = [
-  { ml: 100, label: "Gole" },
-  { ml: 250, label: "Copo" },
-  { ml: 500, label: "Garrafa" },
-] as const;
 
 /** Cores fixas por macronutriente em todas as telas: proteína esmeralda, carbos azul, gordura âmbar. */
 export const MACROS = [
@@ -186,36 +170,6 @@ export const WEEKDAYS_SHORT = [
   "Dom",
 ] as const;
 
-export interface WeekDay {
-  date: string;
-  label: (typeof WEEKDAYS_SHORT)[number];
-  ml: number;
-  isToday: boolean;
-  isFuture: boolean;
-}
-
-/** Semana de segunda a domingo que contém `today`, com a água registrada em cada dia. */
-export function weekWater(entries: DiaryEntry[], today: string): WeekDay[] {
-  const days = weekDays(today);
-  return WEEKDAYS_SHORT.map((label, i) => {
-    const date = days[i]!;
-    return {
-      date,
-      label,
-      ml: totalsFor(entries, date).water,
-      isToday: date === today,
-      isFuture: date > today,
-    };
-  });
-}
-
-/** Mililitros em litros com uma casa decimal, no formato brasileiro ("1,8"). */
-export const liters = (ml: number) =>
-  (ml / 1000).toLocaleString("pt-BR", {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
-
 export type Tone = "amber" | "emerald" | "sky" | "teal";
 
 /** Cor do ícone de uma refeição: pela categoria informada ou, sem ela, pelo horário. */
@@ -226,9 +180,10 @@ export function mealTone(
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase();
+  // "Lanche da manhã" é lanche: a palavra "manhã" sozinha não faz dele um café.
+  if (tag.includes("lanche")) return "sky";
   if (tag.includes("cafe") || tag.includes("manha")) return "amber";
   if (tag.includes("almoco")) return "emerald";
-  if (tag.includes("lanche")) return "sky";
   if (tag.includes("jantar") || tag.includes("ceia")) return "teal";
   const hour = Number(entry.time.slice(0, 2));
   return hour < 10

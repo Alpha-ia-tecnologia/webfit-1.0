@@ -1,4 +1,4 @@
-import { Info } from "lucide-react";
+import { Info } from "../icons";
 
 /**
  * Aviso neutro de coerência entre respostas (ex.: caneta com "Não uso medicamentos"), com uma

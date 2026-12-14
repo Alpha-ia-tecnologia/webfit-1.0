@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "../icons";
 import { COOK_COPY } from "../../lib/cook-timer";
 import {
   canDecreaseRow,

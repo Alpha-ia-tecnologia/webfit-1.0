@@ -1,10 +1,9 @@
 import { Linking, View } from "react-native";
+import { TACO_TOTAL, TACO_URL, TBCA_TOTAL, TBCA_URL } from "@shared/lib/food-catalog";
 import { fmtNumber, plural } from "@shared/lib/format";
 import { AppText, Button, Sheet } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
 import { fontSize } from "@/theme/tokens";
-
-const TACO_URL = "https://nepa.unicamp.br/categoria/taco/";
 
 type MergeProps = {
   /** Nome do prato a carregar; sem prato, a folha fica fechada. */
@@ -20,10 +19,9 @@ type MergeProps = {
 /** "Juntar ou substituir?": carregar um prato quando o prato atual já tem itens. */
 export function MergeSheet({ title, count, hasPhoto, onMerge, onReplace, onClose }: MergeProps) {
   const styles = useStyles();
-  const colors = useThemeColors();
   return (
     <Sheet visible={title !== null} title="Juntar ou substituir?" onClose={onClose}>
-      <AppText size={fontSize.base} lineHeight={22} color={colors.text2}>
+      <AppText size={fontSize.md}>
         {`Seu prato já tem ${plural(count, "item", "itens")}. Quer juntar “${title}” ao que já está no prato ou substituir os itens?`}
         {hasPhoto ? " A foto anexada continua." : ""}
       </AppText>
@@ -35,29 +33,33 @@ export function MergeSheet({ title, count, hasPhoto, onMerge, onReplace, onClose
   );
 }
 
-/** "De onde vêm os valores": a TACO e o caráter aproximado das medidas caseiras. */
-export function TacoInfoSheet({ visible, total, onClose }: { visible: boolean; total: number; onClose: () => void }) {
+function SourceLink({ url, children }: { url: string; children: string }) {
   const styles = useStyles();
+  return (
+    <AppText
+      size={fontSize.md}
+      accessibilityRole="link"
+      // Sem navegador no aparelho: nada a fazer (o nome da fonte continua na folha), sem rejeição solta.
+      onPress={() => void Linking.openURL(url).catch(() => undefined)}
+      style={styles.link}
+    >
+      {children}
+    </AppText>
+  );
+}
+
+/** "De onde vêm os valores": a TACO, a TBCA e o caráter aproximado das medidas caseiras. */
+export function TacoInfoSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const colors = useThemeColors();
   return (
     <Sheet visible={visible} title="De onde vêm os valores" onClose={onClose}>
-      <AppText size={fontSize.base} lineHeight={22} color={colors.text2}>
-        {fmtNumber(total)} alimentos da{" "}
-        <AppText
-          size={fontSize.base}
-          weight={700}
-          lineHeight={22}
-          color={colors.green700}
-          accessibilityRole="link"
-          // Sem navegador no aparelho: nada a fazer (o nome da fonte continua na folha), sem rejeição solta.
-          onPress={() => void Linking.openURL(TACO_URL).catch(() => undefined)}
-          style={styles.link}
-        >
-          TACO · NEPA/UNICAMP, 4ª edição (2011)
-        </AppText>
-        , com a composição por 100 g.
+      <AppText size={fontSize.md}>
+        {fmtNumber(TACO_TOTAL)} alimentos da{" "}
+        <SourceLink url={TACO_URL}>TACO · NEPA/UNICAMP, 4ª edição (2011)</SourceLink> e{" "}
+        {fmtNumber(TBCA_TOTAL)} alimentos do dia a dia que ela não tem, da{" "}
+        <SourceLink url={TBCA_URL}>TBCA · USP/FoRC</SourceLink>, com a composição por 100 g.
       </AppText>
-      <AppText size={fontSize.xs} lineHeight={19} color={colors.muted}>
+      <AppText size={fontSize.base} color={colors.muted}>
         As medidas caseiras (colher, concha, unidade) são aproximadas. Quando puder, confira na
         balança e ajuste os gramas.
       </AppText>

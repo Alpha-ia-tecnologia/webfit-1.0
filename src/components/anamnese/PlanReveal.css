@@ -3,7 +3,7 @@
    projeção segura. Só tokens. */
 .plan-reveal {
   display: grid;
-  gap: 16px;
+  gap: 20px;
 }
 .plan-reveal p {
   margin: 0;
@@ -15,7 +15,7 @@
   margin: 0;
   font-family: var(--wf-font-heading);
   font-size: var(--wf-fs-3xl);
-  font-weight: 800;
+  font-weight: 400;
   line-height: 1.05;
   letter-spacing: -0.02em;
   color: var(--wf-text);
@@ -25,20 +25,8 @@
 .anamnese-start-card .plan-title {
   display: block;
 }
-/* O nome em degradê verde → azul (texto grande, ≥ 3:1 nos dois temas); sólido em cores forçadas. */
 .plan-name {
   display: block;
-  width: fit-content;
-  background: linear-gradient(90deg, var(--wf-green-600), var(--wf-sky-600));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-@media (forced-colors: active) {
-  .plan-name {
-    background: none;
-    color: var(--wf-green-700);
-  }
 }
 
 /* ---------- Carregamento ---------- */
@@ -48,8 +36,8 @@
 }
 .plan-loader > p {
   font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-md);
-  font-weight: 700;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   color: var(--wf-text);
 }
 .plan-loader ul {
@@ -64,7 +52,7 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
   line-height: 1.4;
   color: var(--wf-text-2);
 }
@@ -86,7 +74,7 @@
 }
 .plan-considered-label {
   font-size: var(--wf-fs-sm);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--wf-text-muted);
 }
 .plan-considered ul {
@@ -104,8 +92,9 @@
   min-height: 30px;
   padding: 0 12px;
   font-size: var(--wf-fs-sm);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--wf-text);
+  border-radius: 9px;
 }
 
 /* ---------- Ocultar números de calorias ---------- */
@@ -114,16 +103,16 @@
   align-items: center;
   gap: 12px;
   min-height: 56px;
-  padding: 10px 14px 10px 10px;
-  border-radius: var(--wf-radius-md);
-  background: var(--wf-surface);
-  box-shadow:
-    inset 0 0 0 1px var(--wf-border),
-    var(--wf-shadow-card);
+  padding: 8px 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
   cursor: pointer;
+  border-top: 1px solid var(--wf-border-soft);
+  border-bottom: 1px solid var(--wf-border-soft);
 }
 .plan-hide-row:has(input:focus-visible) {
-  outline: 3px solid var(--wf-mint-300);
+  outline: 3px solid var(--wf-focus-ring);
   outline-offset: 2px;
 }
 .plan-hide-text {
@@ -133,8 +122,8 @@
   min-width: 0;
 }
 .plan-hide-text strong {
-  font-size: var(--wf-fs-base);
-  font-weight: 600;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   color: var(--wf-text);
 }
 .plan-hide-text small {
@@ -149,10 +138,9 @@
 .plan-energy {
   display: grid;
   gap: 16px;
-  padding: 18px 16px 16px;
-  border-radius: var(--wf-radius-lg);
-  background: var(--wf-surface);
-  box-shadow: var(--wf-shadow-float);
+  padding: 0;
+  border-radius: 0;
+  background: none;
 }
 .plan-energy-top {
   display: grid;
@@ -160,7 +148,7 @@
   align-items: center;
   gap: 16px;
   padding-bottom: 16px;
-  border-bottom: 1px dashed var(--wf-border);
+  border-bottom: 1px solid var(--wf-border-soft);
 }
 .plan-ring {
   position: relative;
@@ -173,22 +161,14 @@
 .plan-ring-track,
 .plan-ring-value {
   fill: none;
-  stroke-width: 12;
+  stroke-width: 0;
 }
 .plan-ring-track {
-  stroke: var(--wf-surface-2);
+  stroke: none;
+  fill: var(--wf-surface-2);
 }
 .plan-ring-value {
   stroke-linecap: round;
-}
-.plan-ring-stop-start {
-  stop-color: var(--wf-green-500);
-}
-.plan-ring-stop-end {
-  stop-color: var(--wf-sky-500);
-}
-.plan-ring-value.is-drawing {
-  animation: plan-ring-draw 800ms var(--wf-ease) both;
 }
 @keyframes plan-ring-draw {
   from {
@@ -209,7 +189,7 @@
 .plan-ring-center strong {
   font-family: var(--wf-font-heading);
   font-size: var(--wf-fs-3xl);
-  font-weight: 800;
+  font-weight: 400;
   letter-spacing: -0.03em;
   line-height: 1;
   color: var(--wf-text);
@@ -218,7 +198,7 @@
 .plan-ring-center span {
   margin-top: 4px;
   font-size: var(--wf-fs-xs);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--wf-text-muted);
 }
 .plan-energy-side {
@@ -243,17 +223,17 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 6px 8px;
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-sm);
 }
 .plan-cascade strong {
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
 }
 .pc-label {
   color: var(--wf-text-2);
 }
 .plan-cascade strong {
   text-align: right;
-  font-weight: 800;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--wf-text);
 }
@@ -263,6 +243,17 @@
 .plan-cascade .is-gasto .segment-meter-fill {
   background: var(--wf-slate-300);
 }
+.plan-pen {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: var(--wf-fs-md);
+  line-height: 1.35;
+}
+.plan-pen svg {
+  flex-shrink: 0;
+}
 .plan-macros-block {
   display: grid;
   gap: 12px;
@@ -270,7 +261,7 @@
 .plan-macro-bar {
   display: flex;
   gap: 4px;
-  height: 10px;
+  height: 6px;
 }
 .plan-macro-bar span {
   border-radius: 999px;
@@ -285,24 +276,24 @@
   background: var(--wf-macro-fat);
 }
 .plan-macros .macro-col-label {
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-sm);
 }
 .plan-macros .macro-col-value strong {
   font-size: var(--wf-fs-xl);
 }
 .plan-macros .macro-col-value small {
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-sm);
 }
 /* "Como calculamos": o basal, a origem da meta e a nota ficam aqui, fora da vista. */
 .plan-how {
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
   color: var(--wf-text-2);
 }
 .plan-how summary {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  font-weight: 700;
+  font-weight: 400;
   color: var(--wf-green-700);
   cursor: pointer;
 }
@@ -345,30 +336,30 @@
 .plan-duo {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 12px;
+  gap: 18px;
 }
 .plan-water {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  padding: 14px 12px;
-  border-radius: 20px;
-  border: 1px solid var(--wf-sky-100);
-  background: var(--wf-sky-50);
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  background: none;
 }
 .plan-water > strong {
   font-family: var(--wf-font-heading);
   font-size: var(--wf-fs-2xl);
-  font-weight: 800;
+  font-weight: 400;
   letter-spacing: -0.02em;
   line-height: 1.05;
   color: var(--wf-sky-700);
 }
 .plan-water-label {
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
-  color: var(--wf-sky-800);
+  font-size: var(--wf-fs-sm);
+  font-weight: 400;
+  color: var(--wf-text-muted);
 }
 /* Copos de até 18 px que encolhem com a coluna (sem passar da borda do cartão em telas estreitas). */
 .plan-glasses {
@@ -381,13 +372,13 @@
 .plan-glasses svg {
   width: 100%;
   height: auto;
-  fill: var(--wf-sky-300);
+  color: var(--wf-mesa-water-deep);
 }
 .plan-glasses > span {
   grid-column: 1 / -1;
   font-size: var(--wf-fs-xs);
-  font-weight: 700;
-  color: var(--wf-sky-800);
+  font-weight: 400;
+  color: var(--wf-text-muted);
 }
 .plan-water.is-empty {
   justify-content: center;
@@ -397,26 +388,30 @@
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-  padding: 14px 12px 12px;
-  border-radius: 20px;
-  background: var(--wf-surface);
-  box-shadow: var(--wf-shadow-float);
+  padding: 0;
+  border-radius: 0;
+  background: none;
 }
 .plan-day-eyebrow {
-  font-size: var(--wf-fs-2xs);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: var(--wf-fs-sm);
+  font-weight: 400;
   color: var(--wf-text-muted);
 }
 .plan-day-list {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--plan-meals, 3), minmax(0, 1fr));
   gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.plan-day-list.is-full {
+  gap: 2px;
+}
+.plan-day-list.is-full .plan-day-node {
+  width: 32px;
+  height: 32px;
 }
 /* Linha tracejada que liga os horários das refeições. */
 .plan-day-list::before {
@@ -425,7 +420,7 @@
   top: 18px;
   left: 16%;
   right: 16%;
-  border-top: 2px dashed var(--wf-mint-200);
+  border-top: 1px solid var(--wf-border);
 }
 .plan-day-list li {
   position: relative;
@@ -442,14 +437,14 @@
   height: 36px;
   margin-bottom: 4px;
   border-radius: 50%;
-  border: 2px solid var(--wf-mint-200);
-  background: var(--wf-mint-50);
-  color: var(--wf-green-700);
+  border: 0;
+  background: var(--wf-bg);
+  color: var(--wf-text);
 }
 .plan-day-list strong {
   font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-sm);
-  font-weight: 800;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--wf-text);
 }
@@ -467,10 +462,9 @@
 .plan-projection {
   display: grid;
   gap: 12px;
-  padding: 16px;
-  border-radius: var(--wf-radius-lg);
-  background: var(--wf-surface);
-  box-shadow: var(--wf-shadow-float);
+  padding: 0;
+  border-radius: 0;
+  background: none;
 }
 .plan-projection-head {
   display: flex;
@@ -480,8 +474,8 @@
 .plan-projection-head h4 {
   margin: 0;
   font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-md);
-  font-weight: 800;
+  font-size: var(--wf-fs-xl);
+  font-weight: 400;
   color: var(--wf-text);
 }
 .plan-projection-why {
@@ -499,19 +493,19 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   margin: 0;
-  border-radius: 14px;
-  background: var(--wf-surface-3);
-  box-shadow: inset 0 0 0 1px var(--wf-border-soft);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
 }
 .plan-projection-strip > div {
   min-width: 0;
-  padding: 8px 12px;
+  padding: 0 12px;
 }
 .plan-projection-strip > div + div {
   border-left: 1px solid var(--wf-border);
 }
 .plan-projection-strip dt {
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-sm);
   color: var(--wf-text-muted);
 }
 /* Em telas estreitas o valor quebra a linha ("0,25–0,5 / kg/sem") em vez de cortar com reticências. */
@@ -519,8 +513,8 @@
   margin: 0;
   overflow-wrap: break-word;
   font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-md);
-  font-weight: 800;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   color: var(--wf-text);
 }
 .projection-chart {
@@ -529,13 +523,8 @@
   height: auto;
   overflow: visible;
 }
-.projection-band-top {
-  stop-color: var(--wf-mint-50);
-  stop-opacity: 0.2;
-}
-.projection-band-bottom {
-  stop-color: var(--wf-mint-100);
-  stop-opacity: 1;
+.projection-band {
+  fill: var(--wf-mesa-wash);
 }
 .projection-window {
   stroke: var(--wf-mint-300);
@@ -547,61 +536,52 @@
   opacity: 0.55;
 }
 .projection-goal {
-  stroke: var(--wf-green-500);
-  stroke-width: 2;
+  stroke: var(--wf-mesa-tomato);
+  stroke-width: 1.5;
   stroke-dasharray: 4 5;
 }
 .projection-line {
   fill: none;
-  stroke-width: 4;
+  stroke: var(--wf-mesa-ink);
+  stroke-width: 2.5;
   stroke-linecap: round;
-}
-.projection-line-start {
-  stop-color: var(--wf-sky-500);
-}
-.projection-line-mid {
-  stop-color: var(--wf-green-500);
-}
-.projection-line-end {
-  stop-color: var(--wf-green-500);
-  stop-opacity: 0;
 }
 .projection-start {
   fill: var(--wf-surface);
-  stroke: var(--wf-sky-500);
-  stroke-width: 3;
+  stroke: var(--wf-mesa-ink);
+  stroke-width: 2;
 }
 .projection-value {
   font-family: var(--wf-font-heading);
   font-size: var(--wf-fs-base);
-  font-weight: 800;
+  font-weight: 400;
   fill: var(--wf-text);
 }
 .projection-goal-value {
   font-family: var(--wf-font-heading);
   font-size: var(--wf-fs-base);
-  font-weight: 800;
-  fill: var(--wf-green-700);
+  font-weight: 400;
+  fill: var(--wf-text);
 }
 .projection-axis {
   font-size: var(--wf-fs-sm);
-  font-weight: 600;
+  font-weight: 400;
   fill: var(--wf-text-muted);
 }
 .projection-axis.is-today {
-  font-weight: 700;
+  font-weight: 400;
   fill: var(--wf-text);
 }
 .projection-axis.is-window {
-  font-weight: 700;
+  font-weight: 400;
   fill: var(--wf-green-700);
 }
 .plan-projection-title {
-  font-weight: 700;
+  font-weight: 400;
   color: var(--wf-text);
 }
 .plan-projection-caption {
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-sm);
   line-height: 1.45;
   color: var(--wf-text-muted);
 }
@@ -612,10 +592,10 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
-  padding: 10px 12px;
+  padding: 12px 14px;
   border-radius: 14px;
-  border: 1px solid var(--wf-tone-medication-border);
-  background: var(--wf-tone-medication-bg);
+  border: 0;
+  background: var(--wf-mesa-sun-wash);
 }
 .plan-pending p {
   flex: 1 1 200px;
@@ -626,7 +606,7 @@
 /* ---------- Legenda final (o que acontece ao começar; estimativas não substituem um profissional) ---------- */
 .plan-footnote {
   margin: 0;
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-sm);
   line-height: 1.5;
   color: var(--wf-text-muted);
 }
@@ -646,19 +626,19 @@
   align-items: center;
   gap: 10px;
   min-height: 48px;
-  padding: 8px 14px;
-  border-radius: var(--wf-radius-md);
-  border: 1.5px dashed var(--wf-slate-300);
+  padding: 8px 0;
+  border-radius: 0;
+  border: 0;
   color: var(--wf-text-2);
   cursor: pointer;
+  border-top: 1px solid var(--wf-border-soft);
 }
 .exam-row:hover,
 .exam-row.is-dragging {
-  border-color: var(--wf-green-500);
-  background: var(--wf-mint-50);
+  background: var(--wf-mesa-wash);
 }
 .exam-row:has(input:focus-visible) {
-  outline: 3px solid var(--wf-mint-300);
+  outline: 3px solid var(--wf-focus-ring);
   outline-offset: 3px;
 }
 .exam-row.is-disabled {
@@ -685,7 +665,7 @@
 }
 .anamnese-exams.is-compact > .hint {
   margin: 0;
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-sm);
 }
 
 @media (min-width: 801px) {

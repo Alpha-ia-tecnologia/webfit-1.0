@@ -1,0 +1,74 @@
+/* Macros do dia (Hoje e Diário): o alimento que representa cada um, os gramas e a barra até a meta.
+   Tocar mostra o nome e a meta dos três. */
+.day-macros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.day-macro {
+  --art: 28px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 0;
+  color: var(--wf-mesa-ink);
+  text-align: left;
+}
+.day-macro strong {
+  font-size: calc(var(--wf-fs-xl) * 1.06);
+  font-weight: 400;
+  line-height: 1;
+  white-space: nowrap;
+}
+.day-macro small {
+  font-size: var(--wf-fs-base);
+  color: var(--wf-mesa-ink-2);
+}
+.day-macro-bar {
+  grid-column: 1 / -1;
+  display: block;
+  height: 4px;
+  background: var(--wf-mesa-line);
+  overflow: hidden;
+}
+.day-macro-bar > span {
+  display: block;
+  height: 100%;
+  transform-origin: left;
+  transition: transform 0.4s var(--wf-ease);
+}
+.day-macro-bar > .macro-protein {
+  background: var(--wf-mesa-protein);
+}
+.day-macro-bar > .macro-carbs {
+  background: var(--wf-mesa-carbs);
+}
+.day-macro-bar > .macro-fat {
+  background: var(--wf-mesa-fat);
+}
+.day-macro-name {
+  grid-column: 1 / -1;
+  font-size: var(--wf-fs-sm);
+  line-height: 1.25;
+}
+.day-macro-name > span {
+  display: block;
+  color: var(--wf-mesa-ink-2);
+}
+@media (max-width: 359px) {
+  .day-macros {
+    gap: 10px;
+  }
+  .day-macro {
+    --art: 24px;
+    gap: 8px 5px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .day-macro-bar > span {
+    transition: none;
+  }
+}

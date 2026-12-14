@@ -1,5 +1,5 @@
 import { useId, useState, type CSSProperties } from "react";
-import { ChevronDown, ShieldCheck } from "lucide-react";
+import { ChevronDown, ShieldCheck } from "../icons";
 import { fmtMl, fmtNumber2, syringeProfile, volumeMl } from "../../lib/injection";
 import type { SyringeUnits } from "../../types";
 import { useRadioKeys } from "../useRadioKeys";

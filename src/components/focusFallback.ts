@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 /** Ancestrais de um nó, do mais próximo ao <html> (guardados antes de ele sair da tela). */
 export function ancestorsOf(node: Element | null): Element[] {
   const chain: Element[] = [];
@@ -25,4 +27,22 @@ export function refocusIfLost(heading: HTMLElement | null) {
   if (!heading || (active && active !== document.body)) return;
   if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
   heading.focus();
+}
+
+/**
+ * Para botões que podem tirar a própria linha da tela (Excluir, Editar que abre outra tela). Guarde em `current` os
+ * ancestrais (`ancestorsOf`) ao escolher a ação; quando o componente sai e o foco caiu no <body>, ele vai para o título
+ * mais próximo. Antes disso, um quadro para o efeito de quem recebeu a ação e para o "Desfazer" do aviso.
+ */
+export function usePickedFrom() {
+  const pickedFrom = useRef<Element[] | null>(null);
+  useEffect(
+    () => () => {
+      const chain = pickedFrom.current;
+      if (!chain) return;
+      requestAnimationFrame(() => requestAnimationFrame(() => refocusIfLost(headingNear(chain))));
+    },
+    [],
+  );
+  return pickedFrom;
 }

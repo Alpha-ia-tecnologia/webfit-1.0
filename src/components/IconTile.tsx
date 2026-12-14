@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
-import type { LucideIcon } from "lucide-react";
+import { EmojiArt } from "./EmojiArt";
+import type { AppIcon } from "./icons";
 import type { Domain } from "../design/tokens";
 import "./IconTile.css";
 
@@ -7,19 +8,20 @@ import "./IconTile.css";
 export type IconTileSize = "sm" | "md" | "lg" | "xl";
 
 const ICON_PX: Record<IconTileSize, number> = { sm: 14, md: 18, lg: 22, xl: 32 };
+const ART_PX: Record<IconTileSize, number> = { sm: 22, md: 26, lg: 30, xl: 48 };
 
 export interface IconTileProps {
   tone?: Domain;
   size?: IconTileSize;
-  icon?: LucideIcon;
-  /** Emoji ou caractere no lugar do ícone (ex.: 🍅 de um alimento). */
+  icon?: AppIcon;
+  /** Emoji dos dados no lugar do ícone (ex.: 🍅 de um alimento): aparece como desenho. */
   glyph?: string;
   className?: string;
   testId?: string;
 }
 
 /**
- * Bloco arredondado no tom do domínio (SIS-11), com um ícone do lucide ou um emoji.
+ * Bloco arredondado no tom do domínio (SIS-11), com um ícone ou o desenho de um alimento.
  * Sempre decorativo: o texto ao lado já diz o que é.
  */
 export function IconTile({
@@ -41,7 +43,7 @@ export function IconTile({
       aria-hidden="true"
       data-testid={testId}
     >
-      {Icon ? <Icon size={ICON_PX[size]} /> : glyph}
+      {Icon ? <Icon size={ICON_PX[size]} /> : glyph ? <EmojiArt emoji={glyph} size={ART_PX[size]} /> : null}
     </span>
   );
 }

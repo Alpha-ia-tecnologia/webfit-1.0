@@ -79,8 +79,8 @@ function isProteinLow(state: AppState, date: string, protein: number): boolean {
 }
 
 /**
- * null quando não há caneta, o perfil é calmo, as respostas pedem avaliação individual (o app não
- * dá metas nem conselhos de proteína e água) ou os dias registrados não mostram um padrão.
+ * null quando não há caneta, o perfil é calmo, as respostas pedem acompanhamento (o conselho de
+ * proteína e água é de quem cuida da pessoa) ou os dias registrados não mostram um padrão.
  */
 export function intakeAlert(state: AppState, today: string): IntakeAlert | null {
   const profile = state.profile;

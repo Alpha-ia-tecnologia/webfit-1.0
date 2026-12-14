@@ -5,30 +5,23 @@ import {
   agentStatus,
   AUTO_GOALS,
   backupStatus,
-  BMI_TICKS,
   bodyNumbers,
-  bodySummary,
   canAdjustGoals,
   commitManualGoals,
   fmtInterval,
-  fmtMonthYear,
   goalOrigin,
   heroFacts,
   goalRuler,
   goalSteppers,
   inventory,
-  isCalmProfile,
   macroShares,
   memberSince,
-  profileStats,
   quietLabel,
   withProfilePatch,
 } from "../src/lib/space";
-import { bmiGauge } from "../src/lib/body-metrics";
 import { AI_CONSENT_VERSION } from "../src/lib/consent";
 import { goalsFor, localDate, shiftDate, uid, withMeasurements } from "../src/lib/domain";
-import { fmtDayMonth } from "../src/lib/format";
-import type { AppState, Measurement, ToastAction } from "../src/types";
+import type { AppState, ToastAction } from "../src/types";
 import { stateFixture } from "./fixtures";
 
 const water = (state: AppState, date: string) =>
@@ -42,11 +35,6 @@ const water = (state: AppState, date: string) =>
     description: "",
     amountMl: 250,
   }) as AppState["diary"][number];
-
-test("mês e ano curtos em português", () => {
-  assert.equal(fmtMonthYear("2026-09-24"), "set/2026");
-  assert.equal(fmtMonthYear("2027-01-02"), "jan/2027");
-});
 
 test("desde quando: a data mais antiga entre metas, medições e diário", () => {
   const state = stateFixture();
@@ -69,7 +57,6 @@ test("dias ativos contam datas distintas com registro na janela de 30 dias", () 
     water(state, shiftDate(today, -30)),
   ];
   assert.equal(activeDays(state, today), 2);
-  assert.equal(profileStats(state, today)[0], "2 de 30 dias");
 });
 
 test("inventário lista seis tipos de dado com contagem", () => {
@@ -155,15 +142,18 @@ test("régua aceita meta acima do gasto (ganho) e abaixo do basal (meta manual)"
   );
 });
 
-test("selo das metas: definida por você, automática ou aguardando orientação", () => {
+test("selo das metas: definida por você, automática ou sem contas", () => {
   const profile = stateFixture().profile!;
   assert.equal(goalOrigin(profile, goalsFor(profile)).label, "Definida por você");
   const auto = { ...profile, ...AUTO_GOALS };
   assert.equal(goalOrigin(auto, goalsFor(auto)).label, "Automática");
   // Só a água informada não torna as metas de energia e macros manuais.
   assert.equal(auto.manualWater, 2000);
-  const pending = { ...auto, conditionTags: ["doenca_renal" as const] };
-  assert.equal(goalOrigin(pending, goalsFor(pending)).key, "pending");
+  const kidney = { ...auto, conditionTags: ["doenca_renal" as const] };
+  assert.equal(goalOrigin(kidney, goalsFor(kidney)).label, "Automática");
+  const careful = { ...auto, eatingDisorder: "sim" as const };
+  assert.equal(goalOrigin(careful, goalsFor(careful)).label, "Automática");
+  assert.equal(goalOrigin(auto, { reason: "Falta a data." }).key, "off");
   assert.equal(canAdjustGoals(profile), true);
   assert.equal(canAdjustGoals({ ...profile, eatingDisorder: "sim" }), false);
   assert.equal(canAdjustGoals({ ...profile, pregnancy: "nao_informado" }), false);
@@ -211,104 +201,18 @@ test("salvar metas oferece Desfazer, que devolve perfil e histórico de antes", 
   assert.doesNotMatch(toasts.map((t) => t.message).join(" "), /kcal|caloria/i);
 });
 
-const weighIn = (date: string, weight: number, over: Partial<Measurement> = {}): Measurement => ({
-  id: uid(),
-  date,
-  weight,
-  height: 165,
-  waist: null,
-  hip: null,
-  bodyFat: null,
-  method: "Balança em casa",
-  ...over,
-});
-const HEIGHT_TILE = { key: "height", label: "Altura", value: "165 cm", number: "165", unit: "cm" };
-/** 9 pesagens semanais até hoje (a mais antiga fica fora das 8) e uma futura, que não conta. */
-function withJourney(today: string): AppState {
-  const weights = [77, 76.4, 75.8, 75.1, 74.6, 74, 73.5, 72.9, 72.4];
-  const list = weights.map((w, i) => weighIn(shiftDate(today, -7 * (weights.length - 1 - i)), w));
-  const state = withMeasurements(stateFixture(), list, today);
-  return { ...state, measurements: [...state.measurements, weighIn(shiftDate(today, 3), 90)] };
-}
-
-test("Corpo: peso, variação das últimas 8 pesagens, IMC na régua neutra e medidas", () => {
-  const today = localDate();
-  const summary = bodySummary(withJourney(today), today)!;
-  const first = shiftDate(today, -49);
-  assert.equal(summary.weight, "72,4");
-  assert.equal(summary.calm, false);
-  assert.deepEqual(summary.trend, {
-    values: [76.4, 75.8, 75.1, 74.6, 74, 73.5, 72.9, 72.4],
-    delta: "−4 kg",
-    since: `desde ${fmtDayMonth(first)}`,
-    speech: `Variação de −4 kg desde ${fmtDayMonth(first)}, em 8 pesagens.`,
-    chip: "−4,0 kg",
-    direction: "down",
-  });
-  assert.deepEqual(summary.bmi, { value: "26,6", position: bmiGauge(72.4 / 1.65 ** 2)!.markerPercent });
-  assert.deepEqual(summary.tiles, [HEIGHT_TILE]);
-  assert.equal(summary.measured, "Medido hoje · Balança em casa");
-  assert.equal(summary.when, "hoje");
-  // Sem peso desejado não há trilha; com 66 kg, parte da primeira pesagem da jornada (77 kg).
-  assert.equal(summary.progress, null);
-  const journey = withJourney(today);
-  const target = (kg: number) =>
-    bodySummary({ ...journey, profile: { ...journey.profile!, targetWeight: kg } }, today)!.progress;
-  const progress = target(66)!;
-  assert.deepEqual([progress.start, progress.target, progress.speech], ["77", "66", "Início 77 kg, meta 66 kg."]);
-  assert.ok(Math.abs(progress.ratio - (77 - 72.4) / (77 - 66)) < 1e-9);
-  // Ganho de peso usa o mesmo caminho; passar da meta não passa de 1; meta = início não desenha.
-  assert.ok(Math.abs(target(80)!.ratio - 0) < 1e-9);
-  assert.equal(target(72.4)!.ratio, 1);
-  assert.equal(target(77), null);
-  // Faixas de largura igual: 18,5 / 25 / 30 marcam 25 / 50 / 75 % e 26,6 cai entre 25 e 30.
-  assert.deepEqual(BMI_TICKS.map((t) => t.position), [25, 50, 75]);
-  assert.ok(summary.bmi!.position > 50 && summary.bmi!.position < 75);
-  const waist = withMeasurements(stateFixture(), [weighIn(today, 70, { waist: 82.5 })], today);
-  assert.deepEqual(bodySummary(waist, today)!.tiles.at(-1), {
-    key: "waist",
-    label: "Cintura",
-    value: "82,5 cm",
-    number: "82,5",
-    unit: "cm",
-  });
-});
-
-test("Corpo calmo: perfil sensível ou menor de idade vê só o peso, sem variação nem IMC", () => {
-  const today = localDate();
-  const journey = withJourney(today);
-  for (const over of [
-    { eatingDisorder: "sim" as const },
-    { pregnancy: "amamentacao" as const },
-    { birthDate: shiftDate(today, -16 * 365) },
-  ]) {
-    const state = { ...journey, profile: { ...journey.profile!, ...over, waist: 82.5 } };
-    const summary = bodySummary(state, today)!;
-    assert.equal(isCalmProfile(state.profile, today), true);
-    assert.deepEqual([summary.weight, summary.calm, summary.trend, summary.bmi], ["72,4", true, null, null]);
-    // A altura fica; a cintura (composição corporal) não aparece para perfil calmo.
-    assert.deepEqual(summary.tiles, [HEIGHT_TILE]);
-    // Sem trilha até a meta em perfil calmo.
-    assert.equal(summary.progress, null);
-  }
-  assert.equal(isCalmProfile(journey.profile!, today), false);
-  const single = bodySummary(stateFixture(), today)!;
-  assert.equal(single.trend, null);
-  assert.ok(single.bmi);
-  assert.equal(bodySummary({ ...stateFixture(), profile: null }, today), null);
-});
-
 test("preferências: estado do agente, intervalo da água e horário de silêncio", () => {
-  assert.deepEqual(agentStatus(true, false, { deepseek: true, openai: true }), {
+  assert.deepEqual(agentStatus(true, false, { anthropic: false, deepseek: true, openai: true }), {
     label: "Desativado nas suas escolhas",
     tone: "neutral",
   });
-  assert.deepEqual(agentStatus(true, true, { deepseek: true, openai: true }), {
+  assert.deepEqual(agentStatus(true, true, { anthropic: false, deepseek: true, openai: true }), {
     label: "Pronto · DeepSeek e OpenAI",
     tone: "ok",
   });
-  assert.equal(agentStatus(true, true, { deepseek: true, openai: false }).label, "Pronto · DeepSeek");
-  assert.equal(agentStatus(true, true, { deepseek: false, openai: true }).label, "Pronto · OpenAI");
+  assert.equal(agentStatus(true, true, { anthropic: false, deepseek: true, openai: false }).label, "Pronto · DeepSeek");
+  assert.equal(agentStatus(true, true, { anthropic: false, deepseek: false, openai: true }).label, "Pronto · OpenAI");
+  assert.equal(agentStatus(true, true, { anthropic: true, deepseek: false, openai: false }).label, "Pronto · Claude");
   assert.equal(agentStatus(true, true, null).label, "Pronto");
   assert.deepEqual(agentStatus(false, true, null), {
     label: "Sem conexão com o servidor do agente",
@@ -360,26 +264,6 @@ test("bodyNumbers: oculto vence calmo; calmo por perfil sensível ou idade; comp
   for (const [over, level] of cases) assert.equal(bodyNumbers({ ...profile, ...over }, T), level, JSON.stringify(over));
 });
 
-test("Corpo com números ocultos: sem peso, variação, IMC nem medidas; a data da medição fica", () => {
-  const today = localDate();
-  const journey = withJourney(today);
-  const state = { ...journey, profile: { ...journey.profile!, hideBodyNumbers: true, waist: 82.5 } };
-  const summary = bodySummary(state, today)!;
-  assert.deepEqual(summary, {
-    weight: null,
-    calm: false,
-    hidden: true,
-    trend: null,
-    bmi: null,
-    tiles: [],
-    progress: null,
-    when: "hoje",
-    measured: "Medido hoje · Balança em casa",
-  });
-  assert.doesNotMatch(JSON.stringify(summary), /kg|cm|\d+,\d/);
-  assert.equal(bodySummary(journey, today)!.hidden, false);
-});
-
 test("withProfilePatch: ocultar números do corpo vai ao perfil e ao rascunho, sem mexer nas metas", () => {
   const state = { ...stateFixture(), draft: { name: "Rascunho" } };
   const hidden = withProfilePatch(state, { hideBodyNumbers: true });
@@ -394,26 +278,4 @@ test("heroFacts: idade e altura; com números do corpo ocultos, só a idade", ()
   const T = "2026-09-24";
   assert.equal(heroFacts(profile, T), "34 anos · 165 cm");
   assert.equal(heroFacts({ ...profile, hideBodyNumbers: true }, T), "34 anos");
-});
-
-test("Corpo: variação do chip com uma casa e seta neutra (sobe, desce ou fica)", () => {
-  const today = localDate();
-  const up = withMeasurements(
-    stateFixture(),
-    [weighIn(shiftDate(today, -7), 70), weighIn(today, 71.25)],
-    today,
-  );
-  const flat = withMeasurements(
-    stateFixture(),
-    [weighIn(shiftDate(today, -7), 70), weighIn(today, 70.02)],
-    today,
-  );
-  assert.deepEqual(
-    [bodySummary(up, today)!.trend?.chip, bodySummary(up, today)!.trend?.direction],
-    ["+1,3 kg", "up"],
-  );
-  assert.deepEqual(
-    [bodySummary(flat, today)!.trend?.chip, bodySummary(flat, today)!.trend?.direction],
-    ["0,0 kg", "flat"],
-  );
 });

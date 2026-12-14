@@ -1,4 +1,4 @@
-import { CircleCheck } from "lucide-react-native";
+import { CircleCheck } from "@/components/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { STEPPER_FIELDS } from "@shared/data/anamneseOptions";
@@ -76,10 +76,10 @@ export function PenSchedule({ answers, errors, set, injectionsCount, today, canR
       <QHelp error={error} />
       {injectionsCount > 0 ? (
         <View style={styles.readOnly}>
-          <AppText size={fontSize.sm} weight={600} color={colors.text2}>
+          <AppText size={fontSize.md}>
             Sua última aplicação já está no diário.
           </AppText>
-          <AppText size={fontSize.xs} color={colors.muted}>
+          <AppText size={fontSize.sm} color={colors.muted}>
             Novas aplicações ficam em Seringa e dose.
           </AppText>
         </View>
@@ -87,7 +87,7 @@ export function PenSchedule({ answers, errors, set, injectionsCount, today, canR
         <LastApplication answers={answers} set={set} today={today} />
       ) : (
         <View testID="pen-register-elsewhere" style={styles.readOnly}>
-          <AppText size={fontSize.sm} weight={600} color={colors.text2}>
+          <AppText size={fontSize.md}>
             Para registrar uma aplicação, use Seringa e dose.
           </AppText>
         </View>
@@ -138,7 +138,7 @@ function LastApplication({ answers, set, today }: Omit<Props, "errors" | "inject
           setOpen(!isOpen);
         }}
       />
-      <AppText size={fontSize.xs} color={colors.muted} lineHeight={18}>
+      <AppText size={fontSize.sm} color={colors.muted}>
         Opcional. Fica no diário, como os outros registros.
       </AppText>
       {isOpen ? (
@@ -169,17 +169,17 @@ function LastApplication({ answers, set, today }: Omit<Props, "errors" | "inject
           ) : null}
           <RadioPills label="Local" options={SITE_OPTIONS} value={String(answers[PEN_KEYS.site] ?? "")} onChange={(next) => set(PEN_KEYS.site, next)} />
           <RadioPills label="Tipo de caneta" options={METHOD_OPTIONS} value={String(answers[PEN_KEYS.method] ?? "")} onChange={(next) => set(PEN_KEYS.method, next)} />
-          <AppText size={fontSize.xs} color={colors.muted} lineHeight={18}>
+          <AppText size={fontSize.sm} color={colors.muted}>
             Usa frasco e seringa? Registre pela calculadora em Seringa e dose.
           </AppText>
-          <AppText testID="pen-last-preview" size={fontSize.sm} weight={600} lineHeight={19} color={isBlocked ? colors.muted : colors.text}>
+          <AppText testID="pen-last-preview" size={fontSize.md} color={isBlocked ? colors.muted : colors.text}>
             {isBlocked ? preview.text : `Vamos registrar: ${preview.text}`}
           </AppText>
           {isConfirmed ? (
             <View style={styles.confirmed}>
               <View style={styles.confirmedRow}>
-                <CircleCheck size={18} color={colors.green700} />
-                <AppText size={fontSize.sm} lineHeight={19} color={colors.green800} style={styles.grow}>
+                <CircleCheck size={18} color={colors.text} />
+                <AppText size={fontSize.md} style={styles.grow}>
                   Será registrada no diário ao concluir a anamnese.
                 </AppText>
               </View>
@@ -192,7 +192,7 @@ function LastApplication({ answers, set, today }: Omit<Props, "errors" | "inject
                 }}
                 style={styles.textButton}
               >
-                <AppText size={fontSize.xs} weight={600} color={colors.green700}>
+                <AppText size={fontSize.md}>
                   Não registrar
                 </AppText>
               </Pressable>
@@ -209,7 +209,7 @@ function LastApplication({ answers, set, today }: Omit<Props, "errors" | "inject
               }}
               style={({ pressed }) => [styles.confirm, isBlocked && styles.confirmBlocked, pressed && !isBlocked && styles.pressed]}
             >
-              <AppText heading size={fontSize.sm} weight={700} color={isBlocked ? colors.muted : colors.green700}>
+              <AppText heading size={fontSize.md} color={isBlocked ? colors.muted : colors.onAction}>
                 Confirmar para registrar
               </AppText>
             </Pressable>
@@ -222,14 +222,14 @@ function LastApplication({ answers, set, today }: Omit<Props, "errors" | "inject
 
 const useStyles = makeStyles((colors) => ({
   root: { gap: 16 },
-  readOnly: { gap: 2, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.surface2 },
-  last: { gap: 6 },
-  panel: { gap: 16, marginTop: 8, paddingVertical: 14, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.borderSoft, backgroundColor: colors.surface3 },
+  readOnly: { gap: 2 },
+  last: { gap: 6, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.borderSoft },
+  panel: { gap: 16, marginTop: 8 },
   confirmed: { gap: 2 },
   confirmedRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   grow: { flex: 1, minWidth: 0 },
   textButton: { alignSelf: "flex-start", minHeight: MIN_TOUCH, justifyContent: "center", paddingHorizontal: 2 },
-  confirm: { alignSelf: "flex-start", minHeight: MIN_TOUCH, justifyContent: "center", paddingHorizontal: 18, borderRadius: 999, borderWidth: 1, borderColor: colors.green600, backgroundColor: colors.surface },
-  confirmBlocked: { borderColor: colors.border, backgroundColor: colors.surface2 },
+  confirm: { alignSelf: "flex-start", minHeight: MIN_TOUCH, justifyContent: "center", paddingHorizontal: 18, borderRadius: 12, backgroundColor: colors.action },
+  confirmBlocked: { backgroundColor: colors.surface2 },
   pressed: { transform: [{ scale: 0.97 }] },
 }));

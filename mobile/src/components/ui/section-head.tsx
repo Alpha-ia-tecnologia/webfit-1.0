@@ -20,13 +20,13 @@ export function SectionHead({ title, subtitle, count, right }: Props) {
     <View style={styles.head}>
       <View style={styles.copy}>
         <View style={styles.titleRow}>
-          <AppText heading size={fontSize.base} weight={800} accessibilityRole="header">
+          <AppText heading size={fontSize["2xl"]} accessibilityRole="header">
             {title}
           </AppText>
           {count !== undefined && <CountPill count={count} />}
         </View>
         {subtitle ? (
-          <AppText size={fontSize.xs} color={colors.muted}>
+          <AppText size={fontSize.base} color={colors.muted}>
             {subtitle}
           </AppText>
         ) : null}

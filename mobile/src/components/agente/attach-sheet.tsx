@@ -1,11 +1,11 @@
-import { Camera, FileText, Images, Plus, Refrigerator, ScanSearch } from "lucide-react-native";
+import { Camera, FileText, Images, Plus, Refrigerator, ScanSearch } from "@/components/ui/icons";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { AppText, Button, Sheet } from "@/components/ui";
 import { MEAL_PHOTO_MAX_BYTES, pickPhoto } from "@/lib/storage";
 import { useApp } from "@/state/app-context";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, shadows } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 
 type Props = {
   /** Foto do prato já reduzida (data URL): abre Registrar refeição com a análise automática. */
@@ -52,14 +52,14 @@ export function AttachButton({ onAttachPhoto, onOpenExams, onOpenPantry, onAnaly
         onPress={() => setOpen(true)}
         style={({ pressed }) => [styles.button, pressed && styles.pressed]}
       >
-        <Plus size={20} color={colors.text2} />
+        <Plus size={22} color={colors.text} />
       </Pressable>
       <Sheet visible={isOpen} title="Mais opções" onClose={() => setOpen(false)}>
         <View style={styles.group}>
-          <AppText heading size={fontSize.md} weight={700} accessibilityRole="header">
+          <AppText heading size={fontSize.lg} accessibilityRole="header">
             Foto do prato
           </AppText>
-          <AppText size={fontSize.sm} color={colors.muted} lineHeight={20}>
+          <AppText size={fontSize.base} color={colors.muted}>
             Abre Registrar refeição com a foto. Com o agente conectado, ele sugere os itens para você conferir.
           </AppText>
           <View style={styles.sources}>
@@ -84,17 +84,8 @@ export function AttachButton({ onAttachPhoto, onOpenExams, onOpenPantry, onAnaly
   );
 }
 
-const useStyles = makeStyles((colors) => ({
-  button: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-    // Conceito 05: "+" redondo na superfície, com a sombra de cartão, ao lado do campo.
-    backgroundColor: colors.surface,
-    boxShadow: shadows.card,
-  },
+const useStyles = makeStyles(() => ({
+  button: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
   pressed: { transform: [{ scale: 0.94 }] },
   group: { gap: 10 },
   sources: { flexDirection: "row", flexWrap: "wrap", gap: 10 },

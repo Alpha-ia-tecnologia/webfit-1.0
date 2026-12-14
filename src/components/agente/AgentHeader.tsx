@@ -1,154 +1,53 @@
-import { Brain, ChevronDown, Sparkles } from "lucide-react";
-import { fmtNumber, plural } from "../../lib/format";
-import { arcLength, circumference } from "../../lib/charts";
+import { circumference } from "../../lib/charts";
+import type { DayRing } from "../../lib/agent-day";
+import { Phosphor } from "../icons";
 
-/** Avatar do agente no cabeçalho do app (antes do título): gradiente, brilho e o ponto de status. */
-export function AgentAvatar({ isLive }: { isLive: boolean }) {
+/** Avatar do agente no cabeçalho, com o ponto que diz se ele está no ar; tocar mostra o que ele leva em conta. */
+export function AgentAvatar({ isLive, status, onOpen }: { isLive: boolean; status: string; onOpen: () => void }) {
   return (
-    <span className="agent-avatar" aria-hidden="true">
-      <Sparkles size={20} />
-      <span className={`agent-avatar-dot${isLive ? "" : " is-off"}`} />
-    </span>
-  );
-}
-
-/** Botão do cabeçalho que abre "O que o agente considera" (no lugar do sino). */
-export function ContextButton({ onOpen }: { onOpen: () => void }) {
-  return (
-    <button
-      type="button"
-      className="icon-btn"
-      aria-label="O que o agente considera"
-      onClick={onOpen}
-    >
-      <Brain size={20} />
+    <button type="button" className="agent-avatar" aria-label={`O que o agente considera. ${status}`} onClick={onOpen}>
+      <Phosphor name="chatCircle" size={24} />
+      <span className={`agent-avatar-dot${isLive ? "" : " is-off"}`} aria-hidden="true" />
     </button>
   );
 }
 
-function MiniRing({ value, max }: { value: number; max: number | null }) {
-  const r = 8;
-  const length = circumference(r);
-  const ratio = max ? Math.min(1, Math.max(0, value / max)) : 0;
+/** Ler as respostas em voz alta: nasce desligado e fica assim neste aparelho até a pessoa trocar. */
+export function VoiceToggle({ isOn, onToggle }: { isOn: boolean; onToggle: () => void }) {
   return (
-    <svg
-      className="mini-ring"
-      width="22"
-      height="22"
-      viewBox="0 0 22 22"
-      aria-hidden="true"
-    >
-      <circle cx="11" cy="11" r={r} className="mini-ring-track" />
-      <circle
-        cx="11"
-        cy="11"
-        r={r}
-        className="mini-ring-fill"
-        strokeDasharray={length}
-        strokeDashoffset={length - arcLength(r, ratio * 100)}
-        transform="rotate(-90 11 11)"
-      />
-    </svg>
+    <button type="button" className="agent-voice" aria-label="Ouvir as respostas" aria-pressed={isOn} onClick={onToggle}>
+      <Phosphor name={isOn ? "speakerHigh" : "speakerSlash"} size={24} />
+    </button>
   );
 }
 
-interface DayTotals {
-  calories: number;
-  water: number;
-  protein: number;
-  meals: number;
-}
-interface DayGoals {
-  calories: number | null;
-  water: number | null;
-  protein: number | null;
-}
+const SIZE = 48;
+const RADIUS = 21;
+const LENGTH = circumference(RADIUS);
 
-const liters = (ml: number) => fmtNumber(ml / 1000, 2);
-
-/**
- * Pílula do contexto de hoje com 3 mini anéis ("1.210 kcal", "1,75 L", "82 g prot."): o número
- * em destaque e a unidade menor. Abre o detalhe com as metas. Nunca fica vermelha.
- */
-export function ContextPill({
-  totals,
-  goals,
-  hideCalories,
-  mealsPerDay,
-}: {
-  totals: DayTotals;
-  goals: DayGoals;
-  hideCalories: boolean;
-  mealsPerDay: number;
-}) {
-  const energy = hideCalories
-    ? {
-        label: "Refeições",
-        value: totals.meals,
-        max: mealsPerDay,
-        amount: fmtNumber(totals.meals),
-        unit: plural(totals.meals, "refeição", "refeições").replace(/^\S+\s/, ""),
-        detail: `de ${fmtNumber(mealsPerDay)} no dia`,
-      }
-    : {
-        label: "Energia",
-        value: totals.calories,
-        max: goals.calories,
-        amount: fmtNumber(totals.calories),
-        unit: "kcal",
-        detail: goals.calories
-          ? `de ${fmtNumber(goals.calories)} kcal`
-          : "sem meta",
-      };
-  const items = [
-    { key: "energia", tone: "food", ...energy },
-    {
-      key: "agua",
-      tone: "water",
-      label: "Água",
-      value: totals.water,
-      max: goals.water,
-      amount: liters(totals.water),
-      unit: "L",
-      detail: goals.water ? `de ${liters(goals.water)} L` : "sem meta",
-    },
-    {
-      key: "proteina",
-      tone: "protein",
-      label: "Proteína",
-      value: totals.protein,
-      max: goals.protein,
-      amount: `${fmtNumber(totals.protein)} g`,
-      unit: "prot.",
-      detail: goals.protein ? `de ${fmtNumber(goals.protein)} g` : "sem meta",
-    },
-  ];
+/** Como o dia vai, em três anéis no cabeçalho; tocar diz o número. Passar da meta nunca muda a cor. */
+export function DayRings({ rings, onRing }: { rings: readonly DayRing[]; onRing: (label: string) => void }) {
   return (
-    <details className="context-pill">
-      <summary>
-        <span className="sr-only">Contexto de hoje: </span>
-        {items.map((item) => (
-          <span key={item.key} className={`context-ring ${item.tone}`}>
-            <MiniRing value={item.value} max={item.max} />
-            <strong>{item.amount}</strong>
-            <span className="context-unit">{item.unit}</span>
-          </span>
-        ))}
-        <ChevronDown size={18} className="chevron" aria-hidden="true" />
-      </summary>
-      <dl className="context-grid">
-        {items.map((item) => (
-          <div key={item.key} className={`context-mini ${item.tone}`}>
-            <dt>{item.label}</dt>
-            <dd>
-              <strong>
-                {item.amount} {item.unit}
-              </strong>
-              <small>{item.detail}</small>
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </details>
+    <div className="agent-rings" role="group" aria-label="Seu dia">
+      {rings.map(({ metric, icon, percent, label }) => (
+        <button key={metric} type="button" data-metric={metric} aria-label={label} onClick={() => onRing(label)}>
+          <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true" focusable="false">
+            <circle className="agent-ring-track" cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} />
+            {percent !== null && percent > 0 && (
+              <circle
+                className="agent-ring-arc"
+                cx={SIZE / 2}
+                cy={SIZE / 2}
+                r={RADIUS}
+                strokeDasharray={LENGTH}
+                strokeDashoffset={LENGTH * (1 - percent / 100)}
+                transform={`rotate(-90 ${SIZE / 2} ${SIZE / 2})`}
+              />
+            )}
+          </svg>
+          <Phosphor name={icon} size={22} />
+        </button>
+      ))}
+    </div>
   );
 }

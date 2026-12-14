@@ -10,6 +10,7 @@ import { localDate, shiftDate, withMeasurements } from "../../src/lib/domain";
 import { sectionIndexOf } from "../../src/lib/profile-summary";
 import { stateSchema, type AppState, type Measurement, type Profile } from "../../src/types";
 import { SETTINGS_TAB } from "../../src/lib/copy";
+import { goTab, openQuick } from "./home-nav";
 
 /**
  * Onda 4 · Lote 4 · ESPACO-13 "Ocultar números do corpo" (web, Meu espaço e registro): a
@@ -50,8 +51,12 @@ const hidden = (change: Partial<Profile> = {}) =>
 async function putState(page: Page, state: AppState) {
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open("webfit-personal-v1", 1);
-      req.onupgradeneeded = () => req.result.createObjectStore("state");
+      const req = indexedDB.open("webfit-personal-v1", 2);
+      req.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!req.result.objectStoreNames.contains("state")) req.result.createObjectStore("state");
+        if (!req.result.objectStoreNames.contains("files")) req.result.createObjectStore("files");
+      };
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const db = req.result;
@@ -74,7 +79,7 @@ async function savedState(page: Page): Promise<AppState> {
   return page.evaluate(
     () =>
       new Promise<AppState>((resolve, reject) => {
-        const req = indexedDB.open("webfit-personal-v1", 1);
+        const req = indexedDB.open("webfit-personal-v1", 2);
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
           const db = req.result;
@@ -115,15 +120,15 @@ const nav = (page: Page, name: string) =>
   page.getByRole("navigation").getByRole("button", { name, exact: true });
 
 async function openEspaco(page: Page, tab?: string) {
-  await nav(page, "Meu espaço").click();
+  await goTab(page, "Meu espaço");
   if (tab) await page.getByRole("button", { name: tab, exact: true }).click();
 }
 
 /** As etapas da anamnese ficam atrás da linha "Anamnese completa · 7 seções" do mosaico. */
+const answers = (page: Page) => page.getByRole("dialog", { name: "Suas respostas" });
 async function openSections(page: Page) {
-  const toggle = page.locator(".profile-hub").getByRole("button", { name: /^Anamnese completa/ });
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: /^Suas respostas/ }).click();
+  await expect(answers(page)).toBeVisible();
 }
 
 /** Simula o agente com uma resposta fixa e guarda os pedidos. */
@@ -140,7 +145,7 @@ async function mockAgent(page: Page, reply: unknown) {
   return requests;
 }
 
-test("interruptor salva a preferência; Minha saúde fica sem números do corpo", async ({ page }) => {
+test("interruptor salva a preferência; o Meu espaço fica sem números do corpo", async ({ page }) => {
   await page.setViewportSize(PHONE);
   await seed(page, privacyState());
   await openEspaco(page, SETTINGS_TAB.ariaLabel);
@@ -151,36 +156,35 @@ test("interruptor salva a preferência; Minha saúde fica sem números do corpo"
   await expect(toggle).toBeChecked();
   await expect.poll(async () => (await savedState(page)).profile?.hideBodyNumbers).toBe(true);
 
-  await page.getByRole("button", { name: "Minha saúde", exact: true }).click();
-  const body = page.getByTestId("body-card");
-  await expect(page.getByTestId("body-hidden")).toContainText(BODY_PRIVACY_COPY.hiddenTitle);
-  await expect(page.getByTestId("body-hidden")).toContainText("Medido hoje · Balança em casa");
-  await expect(body).not.toContainText(BODY_NUMBER);
-  await expect(page.getByTestId("body-weight")).toHaveCount(0);
-  await expect(body.getByRole("button", { name: "Registrar medidas na Evolução" })).toBeVisible();
+  await page.getByRole("button", { name: "Voltar para Meu espaço", exact: true }).click();
+  await expect(page.locator(".person")).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText(BODY_NUMBER);
+  // Medidas abre o formulário em branco, sem a silhueta nem o último valor.
+  await page.getByRole("button", { name: "Registrar medidas", exact: true }).click();
+  const measures = page.getByRole("dialog", { name: "Registrar medidas" });
+  await expect(measures).toBeVisible();
+  await expect(measures.locator('input[name="weight"]')).toHaveValue("");
+  await page.keyboard.press("Escape");
 
   // As respostas da etapa do corpo mostram "Oculto" no lugar do peso e da altura.
   await openSections(page);
-  await page
-    .locator(".profile-hub")
+  await answers(page)
     .getByRole("button", { name: WEIGHT_SECTION, exact: true })
     .click();
-  const sheet = page.getByRole("dialog");
+  const sheet = page.getByRole("dialog", { name: WEIGHT_SECTION });
   await expect(sheet).toBeVisible();
   expect(await sheet.getByText("Oculto", { exact: true }).count()).toBeGreaterThanOrEqual(2);
   await expect(sheet).not.toContainText(/\d[\d.,]*\s*(kg|cm)\b/);
   await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  const goals = page.locator(".goals-card");
-  await goals.getByRole("button", { name: "Como calculamos?", exact: true }).click();
-  await expect(goals).toContainText("Mifflin–St Jeor com seu peso, altura, idade e sexo");
-  await expect(goals).not.toContainText(/\bkg\b/);
-
-  // "Ajustar em Preferências" leva ao próprio interruptor.
-  await body.getByRole("button", { name: BODY_PRIVACY_COPY.adjust, exact: true }).click();
-  await expect(toggle).toBeVisible();
-  await expect(toggle).toBeFocused();
+  await page.getByRole("button", { name: "Como calculamos?", exact: true }).click();
+  const how = page.getByRole("dialog", { name: "Como calculamos?" });
+  await expect(how).toContainText("Mifflin–St Jeor com seu peso, altura, idade e sexo");
+  await expect(how).not.toContainText(/\bkg\b/);
+  await page.keyboard.press("Escape");
 
   await page.setViewportSize({ width: 360, height: 780 });
   expect(
@@ -192,7 +196,7 @@ test("peso rápido começa vazio, passos esperam o valor e o aviso não repete o
   page,
 }) => {
   await seed(page, hidden());
-  await page.getByRole("button", { name: "Registro rápido", exact: true }).first().click();
+  await openQuick(page);
   const grid = page.getByRole("dialog", { name: "Registro rápido" });
   await grid.getByRole("button", { name: "Peso", exact: true }).click();
   const input = page.getByRole("textbox", { name: "Peso em kg" });
@@ -287,11 +291,10 @@ test("anamnese: aviso antes do peso, sem IMC nem figura; a revisão também avis
   await seed(page, hidden({ waist: 84, hip: 100 }));
   await openEspaco(page);
   await openSections(page);
-  await page
-    .locator(".profile-hub")
+  await answers(page)
     .getByRole("button", { name: WEIGHT_SECTION, exact: true })
     .click();
-  await page.getByRole("dialog").getByRole("button", { name: "Editar esta seção" }).click();
+  await page.getByRole("dialog", { name: WEIGHT_SECTION }).getByRole("button", { name: "Editar esta seção" }).click();
   await expect(page.getByText("Editar seção", { exact: true })).toBeVisible();
   await expect(page.getByText(BODY_PRIVACY_COPY.anamneseNotice, { exact: true })).toBeVisible();
   await expect(page.getByTestId("anamnese-bmi")).toHaveCount(0);
@@ -310,7 +313,7 @@ test("anamnese: aviso antes do peso, sem IMC nem figura; a revisão também avis
   await expect(page.getByRole("heading", { name: "Olá, Pessoa.", exact: true })).toBeVisible();
   await openEspaco(page);
   await openSections(page);
-  await page.locator(".profile-hub").getByRole("button", { name: "Revisar tudo" }).click();
+  await answers(page).getByRole("button", { name: "Revisar tudo" }).click();
   await expect(
     page.getByRole("heading", { name: questionnaire[lastStep]!.title, exact: true }),
   ).toBeVisible();

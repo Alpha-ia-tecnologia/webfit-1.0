@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus } from "../icons";
 import { PHASE_SUFFIX, type CycleCardModel, type CycleTip } from "../../lib/cycle-tips";
 import { Modal } from "../UI";
 import { useCycleHabit } from "./useCycleHabit";
@@ -48,7 +48,7 @@ export function CycleSheet({ model, onClose }: { model: CycleCardModel; onClose:
           >
             <div className="cycle-phase-head">
               <h3 id={`${baseId}-${view.phase}`}>{view.label}</h3>
-              {view.isCurrent && <span className="status-pill neutral cycle-now">Agora</span>}
+              {view.isCurrent && <span className="status-pill cycle-now">Agora</span>}
             </div>
             <p className="cycle-phase-sub">{PHASE_SUFFIX}</p>
             <ul className="cycle-phase-tips">

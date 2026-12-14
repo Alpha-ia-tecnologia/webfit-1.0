@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, Share2 } from "lucide-react";
+import { Download, Share2 } from "../icons";
 import { useApp } from "../../lib/context";
 import { downloadBlob } from "../../lib/storage";
 import type { WeekShare } from "../../lib/week-share";

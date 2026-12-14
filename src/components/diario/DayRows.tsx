@@ -1,25 +1,32 @@
-import { useEffect, useId, useState } from "react";
-import { Droplet, Moon, Pencil, Plus, Syringe, Trash2 } from "lucide-react";
 import { MOOD_LABELS } from "../../lib/day";
-import { moodEmoji, waterLiters, waterTimes, wellbeingTitle } from "../../lib/diary-day";
+import { wellbeingTitle } from "../../lib/diary-day";
 import { fmtMl, fmtNumber } from "../../lib/format";
 import { injectionDetail, injectionTitle } from "../../lib/injection";
 import { SYMPTOM_LABELS, symptomText } from "../../lib/symptoms";
+import { QUICK_WATER_ML, waterOfGoal } from "../../lib/water-entry";
 import type { DiaryEntry, InjectionEntry } from "../../types";
-import { FoodGlyph } from "../meal/FoodGlyph";
-import { OverflowMenu } from "../OverflowMenu";
-import { SegmentMeter } from "../SegmentMeter";
+import { MoodFace } from "../hoje/MoodFace";
+import { Phosphor } from "../icons";
+import { DiaryLine } from "./DiaryLine";
 import { WaterGlasses } from "./WaterGlasses";
 import "../sintomas/Sintomas.css";
 
 const SYMPTOM_DOTS = [1, 2, 3] as const;
 
-/** Volume do "+" da linha de água. */
-export const WATER_QUICK_ML = 250;
+/** O copo do jogo americano em miniatura: abre a linha da água. */
+function CupArt() {
+  return (
+    <svg className="cup-art" viewBox="0 0 48 48" aria-hidden="true">
+      <circle className="cup-art-rim" cx="24" cy="24" r="17.5" />
+      <circle className="cup-art-water" cx="24" cy="24" r="13" />
+      <path className="cup-art-shine" d="M15.5 22c1-3.5 3.600-5.600 7-6" />
+    </svg>
+  );
+}
 
 /**
- * A água do dia num cartão (conceito 03): gota, os horários, "1,75 / 2,5 L", 10 copos e "+ 250 ml".
- * Tocar no cabeçalho abre os registros, cada um com o "⋯" (Editar, Excluir).
+ * A água do dia: 10 copos, o total e o "+", que registra 250 ml. Tocar na linha mostra cada registro e "Outro volume";
+ * sem nenhum registro, abre a folha.
  */
 export function WaterLine({
   totalMl,
@@ -27,6 +34,7 @@ export function WaterLine({
   entries,
   highlightId,
   onAdd,
+  onOther,
   onEdit,
   onRemove,
 }: {
@@ -34,185 +42,158 @@ export function WaterLine({
   goalMl: number | null;
   entries: DiaryEntry[];
   highlightId: string | null;
-  onAdd: () => void;
+  /** Um copo em um toque; ausente com restrição hídrica. */
+  onAdd?: () => void;
+  onOther: () => void;
   onEdit: (entry: DiaryEntry) => void;
   onRemove: (id: string) => void;
 }) {
-  const [isOpen, setOpen] = useState(false);
-  const listId = useId();
-  const isExpanded = isOpen && entries.length > 0;
-  const times = waterTimes(entries);
-  // Um resultado da busca que é de água abre a lista para mostrar o registro.
-  useEffect(() => {
-    if (highlightId && entries.some((e) => e.id === highlightId)) setOpen(true);
-  }, [highlightId, entries]);
   return (
-    <article className="diary-card diary-water">
-      <div className="diary-water-head">
-        <FoodGlyph icon={Droplet} size={40} tone="sky" bordered />
-        <div className="diary-water-copy">
-          <h3>Água</h3>
-          {times && <p className="diary-row-time">{times}</p>}
-        </div>
-        <p className="diary-water-value">
-          <strong data-testid="diary-water-total">{waterLiters(totalMl)}</strong>
-          <small>{goalMl !== null && goalMl > 0 ? ` / ${waterLiters(goalMl)} L` : " L"}</small>
-        </p>
-        {/* O cabeçalho inteiro abre a lista dos registros (o botão cobre a linha, por cima do texto). */}
-        {entries.length > 0 && (
-          <button
-            type="button"
-            className="diary-water-toggle"
-            aria-expanded={isExpanded}
-            aria-controls={isExpanded ? listId : undefined}
-            aria-label={`Registros de água (${entries.length})`}
-            onClick={() => setOpen(!isOpen)}
-          />
-        )}
-      </div>
-      <div className="diary-water-row">
-        <WaterGlasses totalMl={totalMl} goalMl={goalMl} />
+    <DiaryLine
+      className="diary-water"
+      isHeading
+      spoken={`Água, ${waterOfGoal(totalMl, goalMl)}`}
+      lead={<CupArt />}
+      name={<WaterGlasses totalMl={totalMl} goalMl={goalMl} />}
+      end={
+        <span className="table-line-kcal">
+          <span data-testid="diary-water-total">{fmtNumber(totalMl)}</span>
+          <small> ml</small>
+        </span>
+      }
+      aside={
         <button
           type="button"
-          className="diary-water-add"
-          aria-label={`Adicionar ${WATER_QUICK_ML} ml de água`}
-          onClick={onAdd}
+          className="diary-plus"
+          aria-label={onAdd ? `Adicionar ${QUICK_WATER_ML} ml de água` : "Registrar água"}
+          onClick={onAdd ?? onOther}
         >
-          <Plus size={16} strokeWidth={2.5} aria-hidden="true" />
-          {WATER_QUICK_ML} ml
+          <Phosphor name="plus" />
         </button>
-      </div>
-      {isExpanded && (
-        <ul id={listId} className="diary-water-list">
+      }
+      onSelect={entries.length ? undefined : onOther}
+      // Um resultado da busca que é de água abre a lista para mostrar o registro.
+      opensFor={highlightId !== null && entries.some((e) => e.id === highlightId)}
+      details={
+        <ul className="diary-water-list">
           {entries.map((e) => (
             <li key={e.id} className={highlightId === e.id ? "is-highlight" : ""} data-entry-id={e.id}>
-              <span className="diary-row-time">{e.time}</span>
+              <span className="diary-water-time">{e.time}</span>
               <span className="diary-water-amount">{fmtMl(e.amountMl ?? 0)}</span>
-              <OverflowMenu
-                variant="ghost"
-                label={`Mais ações: ${e.title} das ${e.time}`}
-                items={[
-                  { label: "Editar", icon: Pencil, onSelect: () => onEdit(e) },
-                  { label: "Excluir", icon: Trash2, onSelect: () => onRemove(e.id) },
-                ]}
-              />
+              <button type="button" aria-label={`Editar água das ${e.time}`} onClick={() => onEdit(e)}>
+                <Phosphor name="pencilSimple" size={22} />
+              </button>
+              <button type="button" aria-label={`Excluir água das ${e.time}`} onClick={() => onRemove(e.id)}>
+                <Phosphor name="trash" size={22} />
+              </button>
             </li>
           ))}
         </ul>
-      )}
-    </article>
+      }
+      actions={[{ label: "Outro volume", icon: "drop", ariaLabel: "Outro volume de água", onSelect: onOther }]}
+    />
   );
 }
 
-/**
- * Bem-estar numa linha (conceito 03): o rosto da nota, a anotação (ou "Bem"), a barra de 5 do humor,
- * o horário e o sono num chip na mesma linha; efeitos e marcadores seguem como chips. Editar e excluir no "⋯".
- */
+/** Bem-estar numa linha: o rosto da nota, a anotação (ou "Bem") e o sono; os efeitos e marcadores embaixo. */
 export function WellbeingRow({
   entry,
   isHighlighted,
   onEdit,
   onRemove,
+  onAdd,
 }: {
   entry: DiaryEntry;
   isHighlighted: boolean;
   onEdit: () => void;
   onRemove: () => void;
+  onAdd: () => void;
 }) {
-  const rating = entry.rating;
+  const { rating, symptoms = [], tags = [], sleepHours } = entry;
+  const title = wellbeingTitle(entry);
+  const mood = rating ? MOOD_LABELS[Math.min(5, Math.max(1, rating)) - 1] : "";
+  const sleep = sleepHours !== undefined ? `${fmtNumber(sleepHours, 1)} h de sono` : "";
+  const spoken = [title, mood === title ? "" : mood, entry.time, sleep, ...symptoms.map(symptomText), ...tags]
+    .filter(Boolean)
+    .join(", ");
   return (
-    <article
-      className={`diary-card diary-entry diary-mood-row ${isHighlighted ? "is-highlight" : ""}`}
-      data-entry-id={entry.id}
-    >
-      <FoodGlyph glyph={moodEmoji(rating)} size={40} tone="mind" />
-      <div className="diary-row-copy">
-        <p className="diary-row-title">{wellbeingTitle(entry)}</p>
-        <p className="diary-row-meta">
-          {rating ? (
-            <SegmentMeter
-              value={rating}
-              total={5}
-              tone="mind"
-              size="md"
-              className="diary-mood-meter"
-              label={`Humor ${rating} de 5, ${MOOD_LABELS[Math.min(5, Math.max(1, rating)) - 1]}`}
-            />
-          ) : null}
-          <span className="diary-row-time">{entry.time}</span>
-          {/* O sono na linha do horário: o título ("Acordei disposta") fica inteiro ao lado do "⋯". */}
-          {entry.sleepHours !== undefined && (
-            <span className="diary-sleep-chip">
-              <Moon size={14} aria-hidden="true" />
-              {fmtNumber(entry.sleepHours, 1)} h<span className="sr-only"> de sono</span>
-            </span>
-          )}
-          {/* Efeitos percebidos (SERINGA-07): rótulo e pontinhos à vista; o leitor de tela ouve "Náusea, intensidade forte". */}
-          {entry.symptoms?.map((s) => (
-            <span key={s.key} className="diary-chip is-symptom">
-              <span aria-hidden="true">{SYMPTOM_LABELS[s.key]}</span>
-              <span className="symptom-mini" aria-hidden="true">
-                {SYMPTOM_DOTS.map((level) => (
-                  <i key={level} className={level <= s.intensity ? "is-on" : ""} />
-                ))}
+    <DiaryLine
+      className="diary-mood"
+      isHeading
+      entryId={entry.id}
+      isHighlighted={isHighlighted}
+      spoken={spoken}
+      lead={rating ? <MoodFace rating={rating} size={32} /> : undefined}
+      name={title}
+      sub={
+        symptoms.length || tags.length ? (
+          <span className="diary-feelings">
+            {/* Efeitos percebidos (SERINGA-07): o nome e a intensidade em pontinhos. */}
+            {symptoms.map((s) => (
+              <span key={s.key} className="diary-symptom">
+                {SYMPTOM_LABELS[s.key]}
+                <span className="symptom-mini">
+                  {SYMPTOM_DOTS.map((level) => (
+                    <i key={level} className={level <= s.intensity ? "is-on" : ""} />
+                  ))}
+                </span>
               </span>
-              <span className="sr-only">{symptomText(s)}</span>
-            </span>
-          ))}
-          {entry.tags?.map((tag) => (
-            <span key={tag} className="diary-chip is-tag">
-              {tag}
-            </span>
-          ))}
+            ))}
+            {tags.map((tag) => (
+              <span key={tag}>{tag}</span>
+            ))}
+          </span>
+        ) : undefined
+      }
+      end={sleep ? <span className="table-line-time">{sleep}</span> : undefined}
+      details={
+        <p className="diary-facts">
+          <span>{entry.time}</span>
+          {mood && mood !== title && <span>{mood}</span>}
         </p>
-      </div>
-      <OverflowMenu
-        variant="ghost"
-        label={`Mais ações: ${entry.title} das ${entry.time}`}
-        items={[
-          { label: "Editar", icon: Pencil, onSelect: onEdit },
-          { label: "Excluir", icon: Trash2, onSelect: onRemove },
-        ]}
-      />
-    </article>
+      }
+      actions={[
+        { label: "Editar", icon: "pencilSimple", ariaLabel: `Editar bem-estar das ${entry.time}`, onSelect: onEdit },
+        { label: "Excluir", icon: "trash", ariaLabel: `Excluir bem-estar das ${entry.time}`, onSelect: onRemove },
+        { label: "Adicionar", icon: "plus", ariaLabel: "Adicionar outro registro de bem-estar", onSelect: onAdd },
+      ]}
+    />
   );
 }
 
-/** Aplicação de injetável registrada na calculadora de seringa e dose; editar e excluir no "⋯". */
+/** Aplicação registrada em "Calcular dose e registrar": o remédio, o local e o horário. */
 export function InjectionRow({
   entry,
   isHighlighted,
   onEdit,
   onRemove,
+  onAdd,
 }: {
   entry: InjectionEntry;
   isHighlighted: boolean;
   onEdit: () => void;
   onRemove: () => void;
+  onAdd: () => void;
 }) {
   const title = injectionTitle(entry);
+  const detail = injectionDetail(entry);
   return (
-    <article
-      className={`diary-card diary-entry diary-injection-row ${isHighlighted ? "is-highlight" : ""}`}
-      data-entry-id={entry.id}
-    >
-      <FoodGlyph icon={Syringe} size={40} tone="indigo" bordered />
-      <div className="diary-row-copy">
-        <h3 className="diary-row-title">{title}</h3>
-        <p className="diary-row-meta">
-          <span className="diary-row-time">{entry.time}</span>
-          <span className="diary-row-sub">{injectionDetail(entry)}</span>
-        </p>
-        {entry.notes && <p className="hint">{entry.notes}</p>}
-      </div>
-      <OverflowMenu
-        variant="ghost"
-        label={`Mais ações: aplicação ${title}`}
-        items={[
-          { label: "Editar", icon: Pencil, onSelect: onEdit },
-          { label: "Excluir", icon: Trash2, onSelect: onRemove },
-        ]}
-      />
-    </article>
+    <DiaryLine
+      className="diary-dose"
+      isHeading
+      entryId={entry.id}
+      isHighlighted={isHighlighted}
+      spoken={[title, detail, entry.time].join(", ")}
+      lead={<Phosphor name="syringe" size={28} />}
+      name={title}
+      sub={detail}
+      end={<span className="table-line-time">{entry.time}</span>}
+      details={entry.notes ? <p className="diary-facts">{entry.notes}</p> : undefined}
+      actions={[
+        { label: "Editar", icon: "pencilSimple", ariaLabel: `Editar aplicação ${title}`, onSelect: onEdit },
+        { label: "Excluir", icon: "trash", ariaLabel: `Excluir aplicação ${title}`, onSelect: onRemove },
+        { label: "Adicionar", icon: "plus", ariaLabel: "Registrar outra aplicação", onSelect: onAdd },
+      ]}
+    />
   );
 }

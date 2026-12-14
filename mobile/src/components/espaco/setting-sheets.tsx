@@ -5,14 +5,12 @@ import { Stepper } from "@/components/anamnese/stepper";
 import { TimePicker } from "@/components/anamnese/time-picker";
 import { AppText, Button, Sheet } from "@/components/ui";
 import { useApp } from "@/state/app-context";
-import { useThemeColors } from "@/theme/theme";
 import { fontSize } from "@/theme/tokens";
 
 const HYDRATION = STEPPER_FIELDS.hydrationInterval!;
 
 /** "Horário de silêncio": início e fim com os mesmos horários sugeridos da anamnese. */
 export function QuietHoursSheet({ onClose }: { onClose: () => void }) {
-  const colors = useThemeColors();
   const { state, commit } = useApp();
   const p = state.profile!;
   const [start, setStart] = useState(p.quietStart);
@@ -31,7 +29,7 @@ export function QuietHoursSheet({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       footer={<Button label={busy ? "Salvando…" : "Salvar"} busy={busy} wide onPress={() => void save()} />}
     >
-      <AppText size={fontSize.sm} color={colors.text2} lineHeight={20}>
+      <AppText size={fontSize.md}>
         Nesse intervalo o app não mostra lembretes.
       </AppText>
       <TimePicker label="Início do silêncio" value={start} presets={TIME_PRESETS.quietStart ?? []} onChange={setStart} />
@@ -42,7 +40,6 @@ export function QuietHoursSheet({ onClose }: { onClose: () => void }) {
 
 /** "Lembretes de água": intervalo em passos de 15 min; com restrição de líquidos, a orientação médica vale. */
 export function HydrationSheet({ onClose }: { onClose: () => void }) {
-  const colors = useThemeColors();
   const { state, commit } = useApp();
   const p = state.profile!;
   const [minutes, setMinutes] = useState(String(p.hydrationInterval));
@@ -67,7 +64,7 @@ export function HydrationSheet({ onClose }: { onClose: () => void }) {
     >
       <Stepper label="Intervalo entre lembretes" value={minutes} config={HYDRATION} onChange={setMinutes} />
       {p.fluidRestriction !== "nao" ? (
-        <AppText size={fontSize.sm} color={colors.text2} lineHeight={20}>
+        <AppText size={fontSize.md}>
           Com restrição de líquidos, siga a orientação do seu médico sobre quanto beber.
         </AppText>
       ) : null}

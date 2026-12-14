@@ -56,7 +56,7 @@ export function MiniPlate({ groups }: { groups: readonly PlateGroup[] }) {
         {groups.map((group) => (
           <View key={group} style={styles.item}>
             <View style={[styles.dot, { backgroundColor: color[group] }]} />
-            <AppText size={fontSize.xs} weight={600} color={colors.text2} lineHeight={16}>
+            <AppText size={fontSize.xs} lineHeight={16}>
               {PLATE_GROUP_LABEL[group]}
             </AppText>
           </View>

@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { BellOff } from "lucide-react";
+import { BellOff } from "../icons";
 import { TIME_PRESETS } from "../../data/anamneseOptions";
 import type { Question } from "../../data/questionnaire";
 import { isQuietLinked } from "../../lib/anamnese-flow";

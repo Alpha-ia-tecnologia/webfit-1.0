@@ -15,6 +15,7 @@ import {
   type RecipeSet,
 } from "../../src/types";
 import { DESPENSA_TITLE } from "../../src/lib/copy";
+import { openTool } from "./home-nav";
 
 /**
  * Onda 4 · Lote 1 "Cozinha": "Comi esta"/"Ajustar"/"Trocar" e a faixa "1 de 4" (AGENTE-09), a
@@ -58,8 +59,12 @@ async function seed(page: Page, state: AppState) {
   ).toBeVisible();
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open("webfit-personal-v1", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("state");
+      const request = indexedDB.open("webfit-personal-v1", 2);
+      request.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!request.result.objectStoreNames.contains("state")) request.result.createObjectStore("state");
+        if (!request.result.objectStoreNames.contains("files")) request.result.createObjectStore("files");
+      };
       request.onerror = () => reject(request.error);
       request.onsuccess = () => {
         const db = request.result;
@@ -84,7 +89,7 @@ async function saved(page: Page): Promise<AppState> {
   return page.evaluate(
     () =>
       new Promise<AppState>((resolve, reject) => {
-        const request = indexedDB.open("webfit-personal-v1", 1);
+        const request = indexedDB.open("webfit-personal-v1", 2);
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
           const db = request.result;
@@ -173,7 +178,7 @@ async function openDieta(page: Page) {
   await expect(page.getByRole("heading", { name: "Minha dieta", exact: true })).toBeVisible();
 }
 async function openDespensa(page: Page) {
-  await page.getByRole("button", { name: "Abrir despensa e receitas", exact: true }).click();
+  await openTool(page, "pantry");
   await expect(page.getByRole("heading", { name: DESPENSA_TITLE, exact: true, level: 1 })).toBeVisible();
 }
 
@@ -281,7 +286,8 @@ test("dieta: 'Trocar' usa as trocas revisadas e 'Pedir outra opção' só preenc
   await expect.poll(async () => (await saved(page)).diary.length).toBe(1);
   const state = await saved(page);
   expect(ids(state)).toEqual(["taco-91", "taco-561", "taco-410", "taco-78"]);
-  expect(grams(state)).toEqual([90, 100, 100, 30]);
+  // A batata entra na porção que vale o mesmo que os 100 g de arroz do plano.
+  expect(grams(state)).toEqual([240, 100, 100, 30]);
 
   // O café já passou: fica recolhido (sem cobrança); abrir mostra as ações.
   await page.getByRole("button", { name: "Café da manhã", exact: true }).click();
@@ -527,45 +533,17 @@ test("use primeiro: cartão na Despensa e no Hoje, 'Agora não' até amanhã e r
     { name: "Leite", location: "geladeira", expiresOn: shiftDate(today, -1) },
   ]);
   await seed(page, state);
-  const strip = page.getByTestId("use-first-hoje");
-  await expect(strip.getByRole("heading", { level: 3, name: "Use primeiro", exact: true })).toBeVisible();
-  await expect(strip.getByTestId("use-first-chip")).toHaveCount(2);
-  const [, mm, dd] = shiftDate(today, 2).split("-");
-  await expect(strip.getByTestId("use-first-chip").first().locator(".sr-only")).toHaveText(
-    `Iogurte, vence em 2 dias, ${dd}/${mm}`,
-  );
-  await expect(
-    page.getByText("3 alimentos disponíveis para suas receitas. 1 vencido fica de fora.", {
-      exact: true,
-    }),
-  ).toBeVisible();
-  const chipColors = await strip.getByTestId("use-first-chip").evaluateAll((els) => {
-    const probe = document.createElement("span");
-    document.body.append(probe);
-    const rose = ["50", "200", "400", "600", "700", "800"].map((step) => {
-      probe.style.color = `var(--wf-rose-${step})`;
-      return getComputedStyle(probe).color;
-    });
-    probe.remove();
-    return els.flatMap((el) => {
-      const style = getComputedStyle(el);
-      return [style.color, style.backgroundColor].filter((color) => rose.includes(color));
-    });
-  });
-  expect(chipColors).toEqual([]);
-
-  await page.getByRole("button", { name: "Agora não: ocultar Use primeiro até amanhã" }).click();
-  await expect(strip).toHaveCount(0);
-  await expect(toast(page)).toContainText("Use primeiro oculto até amanhã.");
-  await expect
-    .poll(async () => (await saved(page)).readNotifications)
-    .toContain(`${today}:despensa`);
-  await toast(page).getByRole("button", { name: "Desfazer" }).click();
-  await expect(page.getByTestId("use-first-hoje")).toBeVisible();
-
-  await page.getByRole("button", { name: "Receitas com eles", exact: true }).click();
+  // No Hoje, o ícone da despensa diz quantos vencem e leva direto ao "Use primeiro".
+  const pantry = page.getByRole("group", { name: "Atalhos" }).getByRole("button", { name: /^Despensa: 2 alimentos vencem logo/ });
+  await expect(pantry).toHaveText("2 vencem");
+  await pantry.click();
   const card = page.getByTestId("use-first-card");
   await expect(card.getByRole("heading", { name: "Use primeiro", exact: true })).toBeFocused();
+  await expect(card.getByTestId("use-first-chip")).toHaveCount(2);
+  const [, mm, dd] = shiftDate(today, 2).split("-");
+  await expect(card.getByTestId("use-first-chip").first().locator(".sr-only")).toHaveText(
+    `Iogurte, vence em 2 dias, ${dd}/${mm}`,
+  );
   await expect(page.locator('[data-testid="pantry-row"] h3')).toHaveText([
     "Leite",
     "Iogurte",
@@ -618,7 +596,7 @@ test("lembrete das 10:00: 'Use primeiro' na central abre a Despensa", async ({ p
   await expect(row).toContainText("Use primeiro");
 });
 
-test("modo preparo: tela cheia navy, timer, tela acesa e descontar da despensa", async ({ page }) => {
+test("modo preparo: tela cheia, timer, tela acesa e descontar da despensa", async ({ page }) => {
   await page.addInitScript(() => {
     const win = window as unknown as { __wake: number; __wakeReleased: boolean };
     win.__wake = 0;
@@ -658,13 +636,13 @@ test("modo preparo: tela cheia navy, timer, tela acesa e descontar da despensa",
   await expect(dialog).toHaveClass(/is-cooking/);
   const colors = await dialog.evaluate((el) => {
     const probe = document.createElement("span");
-    probe.style.backgroundColor = "var(--wf-inverse)";
+    probe.style.backgroundColor = "var(--wf-bg)";
     document.body.append(probe);
-    const inverse = getComputedStyle(probe).backgroundColor;
+    const page = getComputedStyle(probe).backgroundColor;
     probe.remove();
-    return { dialog: getComputedStyle(el).backgroundColor, inverse };
+    return { dialog: getComputedStyle(el).backgroundColor, page };
   });
-  expect(colors.dialog).toBe(colors.inverse);
+  expect(colors.dialog).toBe(colors.page);
   const size = await dialog
     .locator(".recipe-step-text")
     .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
@@ -751,7 +729,7 @@ test("modo preparo sem Wake Lock: aviso discreto e nenhum erro", async ({ page }
   await dialog.getByRole("button", { name: "Começar modo preparo" }).click();
   const hint = dialog.getByText("Se a tela apagar, toque nela para continuar.", { exact: true });
   await expect(hint).toBeVisible();
-  expect(await hint.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBe(12);
+  expect(await hint.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(15);
   await expect(dialog.getByText("Tela acesa", { exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

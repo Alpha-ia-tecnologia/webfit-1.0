@@ -20,7 +20,7 @@ import { fontSize } from "@/theme/tokens";
 import { ChoiceChip, MorePill, useChoiceGrid, useIsNarrowGrid } from "./choice-chip";
 import { ChoiceSheet } from "./choice-sheet";
 import { CHOICE_ICON } from "./icons";
-import { QBlock, QHelpLine } from "./q-block";
+import { QBlock } from "./q-block";
 import type { AboutSlot } from "./stage-about";
 
 type Props = {
@@ -101,7 +101,6 @@ export function ChoiceChips({ label, prompt, hint, error, optional, value, confi
       emoji={option.emoji}
       icon={option.icon ? CHOICE_ICON[option.icon] : undefined}
       isOn={parsed.selected.includes(option.value)}
-      isNone={option.none}
       isExclusive={isExclusive}
       isPill={isPills}
       isMulti={isMulti}
@@ -122,7 +121,6 @@ export function ChoiceChips({ label, prompt, hint, error, optional, value, confi
   const pills = (
     <View style={styles.pills}>
       {exclusive.length > 0 && <View style={styles.exclusiveRow}>{exclusive.map((option) => chip(option, undefined, true))}</View>}
-      {exclusive.length > 0 && showCommon && <Divider text={config.divider ?? "ou escolha"} />}
       {showCommon && config.sections ? (
         <View style={styles.sections}>
           {choiceSections(config, visible).map((section, index) => (
@@ -176,7 +174,8 @@ export function ChoiceChips({ label, prompt, hint, error, optional, value, confi
       optional={optional}
       hint={hint}
       error={error}
-      help={<QHelpLine text={isMulti ? "Marque todos que se aplicam" : "Escolha uma"} about={about?.button} />}
+      help={isMulti ? "Pode marcar mais de uma" : undefined}
+      about={about?.button}
       panel={about?.panel}
     >
       {isPills ? (
@@ -218,29 +217,9 @@ export function ChoiceChips({ label, prompt, hint, error, optional, value, confi
 function SectionTitle({ text }: { text: string }) {
   const colors = useThemeColors();
   return (
-    <AppText size={fontSize.xs} weight={700} lineHeight={17} color={colors.muted} style={{ letterSpacing: 0.24 }}>
+    <AppText size={fontSize.sm} color={colors.muted}>
       {text}
     </AppText>
-  );
-}
-
-/** "ou escolha" (ou o texto da pergunta) entre as excludentes e as opções comuns (.choice-divider); decorativo. */
-function Divider({ text }: { text: string }) {
-  const styles = useStyles();
-  const colors = useThemeColors();
-  return (
-    <View
-      style={styles.divider}
-      aria-hidden
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <View style={styles.line} />
-      <AppText size={fontSize.xs} weight={600} color={colors.muted}>
-        {text}
-      </AppText>
-      <View style={styles.line} />
-    </View>
   );
 }
 
@@ -249,9 +228,7 @@ const useStyles = makeStyles((colors) => ({
   // .choice-sections / .choice-section: grupos com título, 14 px entre eles e 8 px até as pílulas.
   sections: { gap: 14 },
   section: { gap: 8 },
-  // Excludentes lado a lado (crescem e centralizam o texto), 10 px entre elas.
-  exclusiveRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  divider: { flexDirection: "row", alignItems: "center", gap: 16, marginVertical: 2 },
-  line: { flex: 1, height: 1, backgroundColor: colors.border },
+  // Excludentes lado a lado (crescem e centralizam o texto).
+  exclusiveRow: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   expand: { alignSelf: "flex-start", minHeight: 40 },
 }));

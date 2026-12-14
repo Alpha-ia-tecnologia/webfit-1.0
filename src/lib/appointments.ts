@@ -91,30 +91,6 @@ export function appointmentWhen(a: Pick<Appointment, "date" | "time">, today: st
   return diff === -1 ? "Ontem" : `Há ${-diff} dias`;
 }
 
-/** "hoje", "amanhã", "em 5 dias"; antes de hoje: "ontem", "há 3 dias" (selo do cartão Próxima consulta). */
-export function daysUntilLabel(date: string, today: string): string {
-  const diff = dayNumber(date) - dayNumber(today);
-  if (diff === 0) return "hoje";
-  if (diff === 1) return "amanhã";
-  if (diff > 1) return `em ${diff} dias`;
-  return diff === -1 ? "ontem" : `há ${-diff} dias`;
-}
-
-/**
- * Nome e função do profissional como digitados numa linha só: "Dra. Ana Souza (nutricionista)" →
- * { name: "Dra. Ana Souza", role: "Nutricionista" }. Sem parênteses no fim, role é null.
- */
-export function professionalParts(text: string): { name: string; role: string | null } {
-  const trimmed = text.trim();
-  const match = /^(.*\S)\s*\(([^()]+)\)$/.exec(trimmed);
-  if (!match) return { name: trimmed, role: null };
-  const role = match[2]!.trim();
-  return {
-    name: match[1]!.trim(),
-    role: role ? `${role[0]!.toLocaleUpperCase("pt-BR")}${role.slice(1)}` : null,
-  };
-}
-
 const ICS_LINE_MAX = 73;
 const CRLF = "\r\n";
 

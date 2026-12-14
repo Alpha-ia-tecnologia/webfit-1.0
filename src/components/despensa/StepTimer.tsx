@@ -1,4 +1,4 @@
-import { Pause, Play, RotateCcw } from "lucide-react";
+import { Pause, Play, RotateCcw } from "../icons";
 import { arcDash } from "../../lib/charts";
 import { COOK_COPY, type TimerView } from "../../lib/cook-timer";
 

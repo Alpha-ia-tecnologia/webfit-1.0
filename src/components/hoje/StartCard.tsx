@@ -1,101 +1,83 @@
-import { useId } from "react";
-import { Droplets, Heart, Utensils } from "lucide-react";
-import { dayPeriod, mealWord, type DayPeriodKey } from "../../lib/diary-day";
-
-/** Ilustração do período do dia: nascer do sol, sol a pino ou lua (SVG local, sem imagem externa). */
-function PeriodArt({ period }: { period: DayPeriodKey }) {
-  const clipId = useId();
-  const rays = period === "tarde" ? 8 : 5;
-  if (period === "noite")
-    return (
-      <svg className="start-art" viewBox="0 0 72 72" aria-hidden="true">
-        <circle cx="36" cy="36" r="30" fill="var(--wf-indigo-50)" />
-        <path d="M44 20a17 17 0 1 0 8 26A14 14 0 0 1 44 20Z" fill="var(--wf-indigo-500)" />
-        <circle cx="22" cy="22" r="1.8" fill="var(--wf-indigo-500)" />
-        <circle cx="54" cy="16" r="1.4" fill="var(--wf-indigo-500)" />
-        <circle cx="18" cy="44" r="1.2" fill="var(--wf-indigo-500)" />
-      </svg>
-    );
-  const cy = period === "manha" ? 44 : 36;
-  return (
-    <svg className="start-art" viewBox="0 0 72 72" aria-hidden="true">
-      <circle cx="36" cy="36" r="30" fill="var(--wf-amber-50)" />
-      <defs>
-        <clipPath id={clipId}>
-          <rect x="0" y="0" width="72" height={period === "manha" ? 46 : 72} />
-        </clipPath>
-      </defs>
-      {Array.from({ length: rays }, (_, i) => {
-        const angle = period === "manha" ? Math.PI + (i + 1) * (Math.PI / (rays + 1)) : (i * 2 * Math.PI) / rays;
-        const x1 = 36 + Math.cos(angle) * 18;
-        const y1 = cy + Math.sin(angle) * 18;
-        const x2 = 36 + Math.cos(angle) * 24;
-        const y2 = cy + Math.sin(angle) * 24;
-        return (
-          <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--wf-amber-500)" strokeWidth="3" strokeLinecap="round" />
-        );
-      })}
-      <circle cx="36" cy={cy} r="13" fill="var(--wf-amber-500)" clipPath={`url(#${clipId})`} />
-      {period === "manha" && (
-        <path d="M12 47h48" stroke="var(--wf-amber-200)" strokeWidth="3" strokeLinecap="round" />
-      )}
-    </svg>
-  );
-}
+import { useState } from "react";
+import type { InsightChip, InsightSheetAction, InsightSheetModel } from "../../lib/day";
+import { mealWord } from "../../lib/diary-day";
+import { InsightSheet } from "../signals/InsightSheet";
+import { Modal } from "../UI";
+import { Balloon, type Voice } from "./Balloon";
+import { SayNotes } from "./SayLine";
 
 /**
- * "Comece seu dia" (HOJE-X3), no lugar do próximo passo enquanto o dia está em branco: um convite
- * neutro, sem cobrança, com três registros de um toque.
+ * A fala enquanto o dia está em branco (HOJE-X3): o cumprimento e o primeiro passo, sem cobrança. Tocar no balão
+ * abre três registros de um toque e os recados do dia, se houver.
  */
 export function StartCard({
-  time,
+  voice,
+  onSpoken,
   mealCategory,
   quickWaterMl,
+  chips,
   onMeal,
   onWater,
   onMood,
+  onSheetAction,
+  onDismiss,
 }: {
-  time: string;
+  /** O cumprimento com o primeiro passo do dia. */
+  voice: Voice;
+  onSpoken: () => void;
   mealCategory: string;
   /** Volume do toque único; null com restrição hídrica (abre o formulário de volume). */
   quickWaterMl: number | null;
+  /** Recado do agente, alerta, sinais e ajuste da meta. */
+  chips: InsightChip[];
   onMeal: () => void;
   onWater: () => void;
   onMood: () => void;
+  onSheetAction: (action: InsightSheetAction) => void;
+  onDismiss: (key: string) => void;
 }) {
-  const { key, greeting } = dayPeriod(time);
+  const [isOpen, setOpen] = useState(false);
+  const [note, setNote] = useState<InsightSheetModel | null>(null);
+  const close = () => {
+    setNote(null);
+    setOpen(false);
+  };
+  const then = (run: () => void) => () => {
+    close();
+    run();
+  };
   return (
-    <section className={`card start-card ${key} stagger-2`} aria-labelledby="start-title">
-      <div className="start-head">
-        <PeriodArt period={key} />
-        <div>
-          <p className="start-kicker">{greeting}</p>
-          <h2 id="start-title">Comece seu dia</h2>
-          <p className="muted">Um toque registra; dá para ajustar depois.</p>
-        </div>
-      </div>
-      <div className="start-tiles">
-        <button type="button" className="start-tile food" aria-label={`Registrar ${mealWord(mealCategory)}`} onClick={onMeal}>
-          <Utensils size={18} aria-hidden="true" />
-          <strong>{mealCategory}</strong>
-          <span aria-hidden="true">registrar</span>
-        </button>
-        <button
-          type="button"
-          className="start-tile water"
-          aria-label={quickWaterMl ? `Registrar ${quickWaterMl} ml de água` : "Água: informar volume"}
-          onClick={onWater}
-        >
-          <Droplets size={18} aria-hidden="true" />
-          <strong>{quickWaterMl ? `+${quickWaterMl} ml` : "Água"}</strong>
-          <span aria-hidden="true">{quickWaterMl ? "copo de água" : "informar volume"}</span>
-        </button>
-        <button type="button" className="start-tile mind" aria-label="Registrar bem-estar" onClick={onMood}>
-          <Heart size={18} aria-hidden="true" />
-          <strong>Bem-estar</strong>
-          <span aria-hidden="true">como você está</span>
-        </button>
-      </div>
+    <section className="start-card" data-testid="start-card" aria-labelledby="start-title">
+      <Balloon id="start-title" voice={voice} onSpoken={onSpoken} onOpen={() => setOpen(true)} />
+      {isOpen && (
+        <Modal title="Comece seu dia" className="say-sheet" onClose={close}>
+          <div className="say-body" data-testid="say-sheet">
+            <SayNotes chips={chips} onOpen={setNote} />
+          </div>
+          <div className="say-actions">
+            <button type="button" className="btn" onClick={then(onMeal)}>
+              Registrar {mealWord(mealCategory)}
+            </button>
+            <button type="button" className="btn-secondary" onClick={then(onWater)}>
+              {quickWaterMl ? `Registrar ${quickWaterMl} ml de água` : "Registrar água"}
+            </button>
+            <button type="button" className="btn-secondary" onClick={then(onMood)}>
+              Registrar bem-estar
+            </button>
+          </div>
+        </Modal>
+      )}
+      {note && (
+        <InsightSheet
+          sheet={note}
+          onAction={(chosen) => then(() => onSheetAction(chosen))()}
+          onDismiss={(key) => {
+            setNote(null);
+            onDismiss(key);
+          }}
+          onClose={() => setNote(null)}
+        />
+      )}
     </section>
   );
 }

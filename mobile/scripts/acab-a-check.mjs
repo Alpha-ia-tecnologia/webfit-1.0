@@ -1,9 +1,9 @@
-// Verificação do lote "acabamento A" (espelho do web no app) no export web, a 390 px: anel do Hoje que
-// alterna restantes/consumidas, "Seu dia" com calorias ocultas e a rosca P/C/G do Diário, folha de água
-// (±50 ml, volumes comuns, "Alterar data e horário"), folha de bem-estar (rostos em rádio, sono, marcadores,
-// gravados no SQLite e mostrados no Diário), "Editar Hoje" (subir, ocultar, Desfazer, persistência e os
-// atalhos do topo com seções ocultas), gráfico da água com a linha da meta e o check, celebração ao bater a
-// meta, aria-selected na barra de abas e nenhum erro de página ou console. Fotografa as telas.
+// Verificação do lote "acabamento A" (espelho do web no app) no export web, a 390 px: a mesa do Hoje (o miolo do prato
+// troca o assunto, o alimento abre a porção, o copo soma 250 ml ou enche enquanto se segura), calorias ocultas e a
+// rosca P/C/G do Diário, folha de água (copo, ±50 ml, volumes comuns e o relógio com data e horário), folha de
+// bem-estar (rostos em rádio, sono, marcadores, gravados no SQLite e mostrados no Diário), "Editar Hoje" (subir,
+// ocultar, Desfazer, persistência e ordens antigas), celebração ao bater a meta, aria-selected na barra de abas e
+// nenhum erro de página ou console. Fotografa as telas.
 // Uso (na pasta mobile):
 //   node node_modules/expo/bin/cli export --platform web --output-dir dist/acab-a
 //   node --import tsx scripts/acab-a-check.mjs dist/acab-a [pasta-das-fotos]
@@ -16,6 +16,7 @@ import { chromium, expect as baseExpect } from "@playwright/test";
 import { localDate, mealTotals, shiftDate } from "../../src/lib/domain.ts";
 import { diarySchema } from "../../src/types.ts";
 import { stateFixture } from "../../tests/fixtures.ts";
+import { closeRest, goTab, openQuick, openRest, openWeek } from "./home-nav.mjs";
 
 const target = path.resolve(process.argv[2] ?? "dist/acab-a");
 const shots = path.resolve(process.argv[3] ?? path.join(target, "..", "acab-a-shots"));
@@ -79,8 +80,6 @@ const meal = (id, time, category, items) =>
 const water = (id, time, amountMl, date = today) => entry({ id, date, time, type: "agua", title: "Água", amountMl });
 
 /** Café e almoço hoje, 750 ml de água, nenhum bem-estar e um combinado ainda por fazer. */
-/** Bem-estar e Água ficam ocultos por padrão no Hoje: as seções que testam os dois cartões os deixam à vista. */
-const VISIBLE_MOOD_WATER = "mood,water";
 function baseState(change = {}, { waterMl = [250, 500] } = {}) {
   const state = stateFixture();
   const diary = [
@@ -159,7 +158,7 @@ async function open(state, { route = "/", ready } = {}) {
   await page.goto(url + "/__blank");
   await writeSqlite(page, [...readFileSync(seedFile)]);
   await page.goto(url + route);
-  await expect(ready ? ready(page) : hojeWeek(page)).toBeVisible({ timeout: 30000 });
+  await expect(ready ? ready(page) : hojeReady(page)).toBeVisible({ timeout: 30000 });
   await page.waitForTimeout(600);
   return { page, context, errors };
 }
@@ -187,7 +186,8 @@ async function readState(page, name) {
 /** Nenhum "kcal"/"caloria" no texto visível nem nos nomes acessíveis. */
 async function noKcal(page, where) {
   const found = await page.evaluate(() => {
-    const text = document.body.innerText;
+    // "Calorias ocultas" é o que o leitor de tela ouve no lugar do total do Hoje.
+    const text = document.body.innerText.replace("Calorias ocultas", "");
     const labels = [...document.querySelectorAll("[aria-label]")].map((el) => el.getAttribute("aria-label")).join(" | ");
     const hit = (s) => {
       const m = /kcal|caloria/i.exec(s);
@@ -197,15 +197,28 @@ async function noKcal(page, where) {
   });
   if (found) throw Error(`${where}: calorias à vista ("${found}")`);
 }
-const hojeWeek = (page) => page.getByRole("group", { name: "Esta semana" });
-const diaryReady = (page) => page.getByRole("heading", { name: "Meu diário", exact: true });
-const fab = (page) => page.getByRole("button", { name: "Registro rápido", exact: true });
+const hojeReady = (page) => page.getByTestId("one-stage");
+const diaryReady = (page) => page.getByRole("heading", { name: "Diário", exact: true });
 const sheetTitle = (page, title) => page.getByRole("heading", { name: title, exact: true });
 const toastWith = (page, message) => page.getByText(message, { exact: true }).locator("xpath=..");
-const ring = (page) => page.getByTestId("calories-total");
-const moodPrompt = (page) => page.getByRole("heading", { name: "Como você está?", exact: true });
-/** Topo (y) de um elemento na página, para comparar a ordem das seções. */
-const top = async (locator) => (await locator.boundingBox())?.y ?? Number.NaN;
+/** O miolo do prato: cada toque troca o assunto. */
+const plate = (page) => page.getByTestId("plate-center");
+const cup = (page) => page.getByTestId("day-cup");
+const tool = (page, key) => page.getByTestId(`tool-${key}`);
+/** Os atalhos à vista, na ordem da tela. */
+const toolOrder = (page) =>
+  page.getByTestId("home-tools").getByRole("button").evaluateAll((els) => els.map((el) => el.dataset.testid.replace("tool-", "")).join());
+const expectWater = (page, total) => expect(page.getByTestId("water-total")).toHaveText(total);
+/** Segura o copo pelo tempo pedido e solta; devolve o que o copo mostrava. */
+async function pour(page, ms) {
+  const box = await cup(page).boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(ms);
+  const bubble = /\+\d+/.exec(await cup(page).innerText())?.[0] ?? null;
+  await page.mouse.up();
+  return bubble;
+}
 async function closeSheet(page, title) {
   const heading = sheetTitle(page, title);
   await heading.locator("xpath=..").getByRole("button", { name: "Fechar", exact: true }).click();
@@ -218,38 +231,66 @@ async function shoot(page, file, locator) {
   else await page.screenshot({ path: path.join(shots, file) });
 }
 
-// ---------- Hoje: anel, abas, água, celebração e bem-estar ----------
+// ---------- Hoje: prato, abas, copo, celebração e bem-estar ----------
 {
-  const { page, context, errors } = await open(baseState({ homeLayout: VISIBLE_MOOD_WATER }));
-  await check("anel: botão que alterna restantes ↔ consumidas (nome acessível acompanha)", async () => {
-    await expect(ring(page)).toHaveAttribute("role", "button");
-    await expect(ring(page)).toHaveAttribute("aria-label", /kcal, \d+% da meta\. Mostrar kcal consumidas$/);
-    await expect(ring(page).getByText("kcal restantes", { exact: true })).toBeVisible();
-    await ring(page).click();
-    await expect(ring(page).getByText("kcal consumidas", { exact: true })).toBeVisible();
-    await expect(ring(page)).toHaveAttribute("aria-label", /\. Mostrar kcal restantes$/);
-    await shoot(page, "390-anel-consumidas.png", page.getByTestId("calories-total"));
-    await ring(page).click();
-    await expect(ring(page).getByText("kcal restantes", { exact: true })).toBeVisible();
+  const { page, context, errors } = await open(baseState());
+  await check("prato: o miolo diz quanto falta, e cada toque troca o assunto", async () => {
+    await expect(plate(page)).toHaveAttribute("aria-label", /^[\d.]+ kcal de [\d.]+, \d+% da meta\. Trocar o que o prato mostra$/);
+    await expect(plate(page)).toHaveText(/^faltam[\d.]+kcal$/);
+    await shoot(page, "390-prato.png", page.getByTestId("one-stage"));
+    for (const word of [/g de proteína$/, /g de carboidrato$/, /g de gordura$/, /kcal$/]) {
+      await plate(page).click();
+      await expect(plate(page)).toHaveText(word);
+    }
   });
-  await check('anel: "Como calculamos" aparece com o anel de energia', async () => {
-    await expect(page.getByRole("button", { name: "Como calculamos", exact: true })).toBeVisible();
+  await check("prato: um alimento em volta entra no prato, a borda muda a porção e o botão do meio anota; Desfazer devolve", async () => {
+    const orb = page.getByTestId("orb").first();
+    const name = await orb.getAttribute("aria-label");
+    await orb.click();
+    const food = page.getByTestId("plate-food");
+    await expect(food).toHaveCount(1);
+    const before = await food.getAttribute("aria-label");
+    if (!before.startsWith(name)) throw Error(before);
+    await page.waitForTimeout(700);
+    const knob = page.getByRole("slider", { name: /^Porção de / });
+    await knob.focus();
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowUp");
+    await expect(food).not.toHaveAttribute("aria-label", before);
+    await shoot(page, "390-porcao.png");
+    const points = page.getByTestId("day-thread").getByRole("button").and(page.locator(':not([data-testid="thread-undo"])'));
+    const count = await points.count();
+    await page.getByRole("button", { name: /^Anotar / }).click();
+    await expect(points).toHaveCount(count + 1);
+    await expect(plate(page)).toBeVisible();
+    await page.getByTestId("thread-undo").click();
+    await expect(points).toHaveCount(count);
+  });
+  await check("fio do dia: tocar num ponto conta o registro e deixa editar", async () => {
+    const point = page.getByTestId("day-thread").getByRole("button").first();
+    const text = await point.getAttribute("aria-label");
+    await point.click();
+    await expect(page.getByTestId("table-talk")).toContainText(text);
+    await expect(page.getByRole("button", { name: "Editar este registro", exact: true })).toBeVisible();
+    await point.click();
+    await expect(page.getByTestId("table-talk")).toHaveCount(0);
+  });
+  await check("formas do prato: semana, meta e de volta à mesa", async () => {
+    await page.getByRole("button", { name: "Minha meta", exact: true }).click();
+    await expect(page.getByTestId("goal-plate")).toBeVisible();
+    await page.getByRole("button", { name: "Como calculamos", exact: true }).click();
+    await expect(sheetTitle(page, "Como calculamos")).toBeVisible();
+    await closeSheet(page, "Como calculamos");
+    await openWeek(page);
+    await shoot(page, "390-semana-em-pratos.png");
+    await page.getByRole("button", { name: "Voltar à mesa", exact: true }).click();
+    await expect(plate(page)).toBeVisible();
   });
   await shoot(page, "390-hoje-topo.png");
-  await check('abas: a aba ativa expõe aria-selected="true" (as outras "false")', async () => {
-    await expect(page.getByRole("tab", { name: "Hoje", exact: true })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tab", { name: "Diário", exact: true })).toHaveAttribute("aria-selected", "false");
-  });
-  await check('água: gráfico de 72 px com a linha tracejada da meta e a legenda "Meta 2 L"', async () => {
-    await expect(page.getByTestId("water-goal-line")).toHaveCount(1);
-    await expect(page.getByText("Meta 2 L", { exact: true })).toBeVisible();
-    await expect(page.getByTestId("water-chart")).toHaveAttribute("aria-label", /; meta de 2 L por dia, atingida em 0 dias$/);
-    const plot = await page.getByTestId("water-goal-line").locator("xpath=..").boundingBox();
-    if (Math.round(plot.height) !== 72) throw Error(`altura do gráfico ${plot.height}`);
-  });
-  await check("folha de água: número grande, −/+ 50 ml, volume comum pressionado", async () => {
-    await page.getByRole("button", { name: "Registrar água", exact: true }).click();
+  await check("folha de água: copo, número grande, −/+ 50 ml, volume comum pressionado", async () => {
+    await openQuick(page);
+    await page.getByRole("button", { name: "Água", exact: true }).click();
     await expect(sheetTitle(page, "Registrar água")).toBeVisible();
+    await expect(page.getByTestId("water-glass")).toBeVisible();
     const volume = page.getByLabel("Volume (ml)", { exact: true });
     await expect(volume).toHaveValue("250");
     await page.getByRole("button", { name: "Aumentar 50 ml", exact: true }).click();
@@ -263,64 +304,66 @@ async function shoot(page, file, locator) {
     await expect(page.getByRole("button", { name: "500 ml", exact: true })).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("button", { name: "200 ml", exact: true })).toHaveAttribute("aria-pressed", "false");
     const fontSize = await volume.evaluate((el) => getComputedStyle(el).fontSize);
-    if (fontSize !== "44px") throw Error(`fonte ${fontSize}`);
+    if (fontSize !== "64px") throw Error(`fonte ${fontSize}`);
     for (const name of ["Diminuir 50 ml", "Aumentar 50 ml"]) {
       const box = await page.getByRole("button", { name, exact: true }).boundingBox();
-      if (Math.round(box.width) !== 48 || Math.round(box.height) !== 48) throw Error(`${name} ${box.width}×${box.height}`);
+      if (Math.round(box.width) !== 44 || Math.round(box.height) !== 48) throw Error(`${name} ${box.width}×${box.height}`);
     }
   });
-  await check('folha de água: "Hoje · agora" e "Alterar data e horário" revela Data e Horário', async () => {
-    await expect(page.getByText("Hoje · agora", { exact: true })).toBeVisible();
+  await check("folha de água: o relógio abre Data e Horário e o lápis, a observação", async () => {
     await expect(page.getByRole("button", { name: /^Data: / })).toHaveCount(0);
-    const toggle = page.getByRole("button", { name: "Alterar data e horário", exact: true });
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await toggle.click();
-    await expect(page.getByRole("button", { name: "Recolher data e horário", exact: true })).toHaveAttribute("aria-expanded", "true");
+    const clock = page.getByRole("button", { name: "Data e horário: Hoje · agora", exact: true });
+    await expect(clock).toHaveAttribute("aria-expanded", "false");
+    await clock.click();
+    await expect(clock).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByRole("button", { name: /^Data: \d{2}\/\d{2}\/\d{4}$/ })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Horário: \d{2}:\d{2}$/ })).toBeVisible();
+    await page.getByRole("button", { name: "Observações", exact: true }).click();
+    await expect(page.getByRole("textbox", { name: "Observações", exact: true })).toBeVisible();
   });
   await shoot(page, "390-folha-agua.png");
-  await check('folha de água: "Salvar registro" soma 500 ml ao total ("Registro salvo.")', async () => {
-    await page.getByRole("button", { name: "Salvar registro", exact: true }).click();
+  await check('folha de água: "Salvar" soma 500 ml ao total ("Registro salvo.")', async () => {
+    await page.getByRole("button", { name: "Salvar", exact: true }).click();
     await expect(sheetTitle(page, "Registrar água")).toHaveCount(0);
     await expect(page.getByText("Registro salvo.", { exact: true })).toBeVisible();
-    await expect(page.getByTestId("water-total")).toHaveText("1,25 L");
+    await expectWater(page, "1.250 de 2.000 ml");
   });
-  await check('celebração: cruzar a meta de água acende o brilho no cartão e "meta alcançada"', async () => {
-    const card = page.getByTestId("water-card");
-    await card.scrollIntoViewIfNeeded();
-    await expect(card.getByTestId("celebration-glow")).toHaveCount(0);
-    await page.getByRole("button", { name: "Garrafa +500 ml", exact: true }).click();
-    await expect(page.getByTestId("water-total")).toHaveText("1,75 L");
-    await expect(card.getByTestId("celebration-glow")).toHaveCount(0);
-    await page.getByRole("button", { name: "Garrafa +500 ml", exact: true }).click();
-    await expect(card.getByTestId("celebration-glow")).toHaveCount(1);
-    await expect(card.getByText("de 2 L · meta alcançada", { exact: true })).toBeVisible();
-    // O brilho fica por fora do cartão: a foto leva uma margem e o cartão sobe para longe do aviso.
-    await card.evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await check("copo: um toque soma 250 ml; segurar enche e soltar registra o que o copo mostrava", async () => {
+    await expect(cup(page)).toHaveAttribute("aria-label", "Água: 1.250 de 2.000 ml. Adicionar 250 ml; segurar enche");
+    await cup(page).click();
+    await expectWater(page, "1.500 de 2.000 ml");
+    const bubble = await pour(page, 900);
+    if (!bubble) throw Error("o copo não mostrou o volume");
+    await expect(cup(page)).not.toContainText("+");
+    await expect(page.getByTestId("water-total")).toHaveText(/^1\.[67]\d0 de 2\.000 ml$/);
+    await page.getByTestId("thread-undo").click();
+    await expectWater(page, "1.500 de 2.000 ml");
+  });
+  await check("celebração: cruzar a meta de água acende o brilho no copo", async () => {
+    const glow = page.getByTestId("one-stage").getByTestId("celebration-glow");
+    await cup(page).click();
+    await expectWater(page, "1.750 de 2.000 ml");
+    await expect(glow).toHaveCount(0);
+    await cup(page).click();
+    await expect(glow).toHaveCount(1);
+    await expectWater(page, "2.000 de 2.000 ml");
     await page.waitForTimeout(350);
-    const box = await card.boundingBox();
-    await page.screenshot({
-      path: path.join(shots, "390-agua-celebra.png"),
-      clip: { x: Math.max(0, box.x - 14), y: Math.max(0, box.y - 14), width: box.width + 28, height: box.height + 28 },
-    });
-    await expect(card.getByTestId("celebration-glow")).toHaveCount(0, { timeout: 4000 });
+    await page.getByTestId("one-stage").screenshot({ path: path.join(shots, "390-agua-celebra.png") });
+    await expect(glow).toHaveCount(0, { timeout: 4000 });
   });
-  await check("gráfico: dia que bateu a meta ganha o check (e o nome acessível conta 1 dia)", async () => {
-    await expect(page.getByTestId("water-met-check")).toHaveCount(1);
-    await expect(page.getByTestId("water-chart")).toHaveAttribute("aria-label", /atingida em 1 dia$/);
-    await shoot(page, "390-agua-grafico.png", page.getByTestId("water-chart"));
-  });
-  await check("celebração: marcar o último combinado acende o brilho em Combinados", async () => {
-    const card = page.getByTestId("habits-card");
-    await card.scrollIntoViewIfNeeded();
+  await check("celebração: marcar o último combinado acende o brilho nos círculos", async () => {
+    await openRest(page);
+    const deals = page.getByTestId("deals");
+    await deals.scrollIntoViewIfNeeded();
     // Nome acessível como no web: título, horário e a semana ("…, às 13:00, 0 de 3 dias nesta semana").
-    await page.getByRole("checkbox", { name: /^Caminhar depois do almoço, / }).click();
-    await expect(card.getByTestId("celebration-glow")).toHaveCount(1);
-    await expect(card.getByText("Tudo feito hoje", { exact: true })).toBeVisible();
+    const habit = page.getByRole("checkbox", { name: /^Caminhar depois do almoço, / });
+    await habit.click();
+    await expect(deals.getByTestId("celebration-glow")).toHaveCount(1);
+    await expect(habit).toHaveAttribute("aria-checked", "true");
+    await closeRest(page);
   });
   await check("folha de bem-estar: rostos em radiogroup, sono em chips, \"Outro valor\" e marcadores", async () => {
-    await fab(page).click();
+    await openQuick(page);
     await page.getByRole("button", { name: "Bem-estar", exact: true }).click();
     await expect(sheetTitle(page, "Registrar bem-estar")).toBeVisible();
     const group = page.getByRole("radiogroup", { name: "Como você se sente?" });
@@ -343,28 +386,23 @@ async function shoot(page, file, locator) {
     if (face.height < 44) throw Error(`rosto com ${face.height} px de altura`);
   });
   await shoot(page, "390-folha-bem-estar.png");
-  await check('folha de bem-estar: salvar mostra o rosto, o sono e até 2 marcadores no cartão do Hoje', async () => {
+  await check("folha de bem-estar: salvar fecha a folha e avisa", async () => {
     await page.getByRole("button", { name: "Salvar registro", exact: true }).click();
     await expect(sheetTitle(page, "Registrar bem-estar")).toHaveCount(0);
     await expect(page.getByText("Registro salvo.", { exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Muito bem", exact: true })).toBeVisible();
-    await expect(page.getByText("Sono 8 h", { exact: true })).toBeVisible();
-    for (const tag of ["Calma", "Disposição"]) await expect(page.getByText(tag, { exact: true })).toBeVisible();
   });
-  await shoot(page, "390-hoje-bem-estar.png", page.getByRole("heading", { name: "Muito bem", exact: true }).locator("xpath=../.."));
-  await check('diário: linha "Muito bem" (conceito 03) com o rosto 😄, a barra 5 de 5, o sono e marcadores em rosa', async () => {
-    await page.getByRole("tab", { name: "Diário", exact: true }).click();
+  await check('diário: linha "Muito bem" com o sono e os marcadores; aberta, traz o horário e as ações', async () => {
+    await goTab(page, "Diário");
     await expect(diaryReady(page)).toBeVisible();
     await expect(page.getByRole("tab", { name: "Diário", exact: true })).toHaveAttribute("aria-selected", "true");
-    const row = page.getByTestId(/^diary-entry-/).filter({ has: page.getByRole("img", { name: "Humor 5 de 5, Muito bem", exact: true }) });
+    const line = page.getByRole("button", { name: /^Muito bem, \d{2}:\d{2}, 8 h de sono, Calma, Disposição$/ });
+    const row = page.getByTestId(/^diary-entry-/).filter({ has: line });
     await expect(row.getByText("Muito bem", { exact: true })).toBeVisible();
     await expect(row.getByText("8 h de sono", { exact: true })).toBeVisible();
-    await expect(row.getByText("😄", { exact: true })).toBeVisible();
-    const chip = row.getByText("Calma", { exact: true });
-    await expect(chip).toBeVisible();
-    await expect(row.getByText("Disposição", { exact: true })).toBeVisible();
-    const bg = await chip.locator("xpath=..").evaluate((el) => getComputedStyle(el).backgroundColor);
-    if (bg !== "rgb(253, 242, 248)") throw Error(`fundo do marcador ${bg}`);
+    for (const tag of ["Calma", "Disposição"]) await expect(row.getByText(tag, { exact: true })).toBeVisible();
+    await line.click();
+    await expect(row.getByRole("button", { name: /^Editar bem-estar das / })).toBeVisible();
+    await expect(row.getByRole("button", { name: /^Excluir bem-estar das / })).toBeVisible();
     await row.scrollIntoViewIfNeeded();
     await shoot(page, "390-diario-bem-estar.png", row);
   });
@@ -377,28 +415,26 @@ async function shoot(page, file, locator) {
     if (!mood || mood.rating !== 5 || mood.sleepHours !== 8 || mood.tags?.join("|") !== "Calma|Disposição")
       throw Error(JSON.stringify(mood));
     const total = state.diary.filter((e) => e.type === "agua" && e.date === today).reduce((sum, e) => sum + e.amountMl, 0);
-    if (total !== 2250) throw Error(`água ${total}`);
+    if (total !== 2000) throw Error(`água ${total}`);
   });
   await context.close();
 }
 
-// ---------- Calorias ocultas: "Seu dia" e a rosca P/C/G ----------
+// ---------- Calorias ocultas: o prato sem kcal e a rosca P/C/G ----------
 {
   const { page, context, errors } = await open(baseState({ hideCalories: true }));
-  await check('calorias ocultas: anel "Seu dia" (imagem) com refeições, água e combinados', async () => {
-    await expect(ring(page)).toHaveAttribute("role", "img");
-    await expect(ring(page)).toHaveAttribute("aria-label", /^Seu dia: 2 de 3 refeições, água em \d+% e combinados em 0%$/);
-    await expect(ring(page).getByText("Seu dia", { exact: true })).toBeVisible();
-    await expect(ring(page).getByText("2 de 3 refeições", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Como calculamos" })).toHaveCount(0);
-    await shoot(page, "390-anel-seu-dia.png", ring(page));
+  await check("calorias ocultas: o prato começa nas refeições, sem o cálculo", async () => {
+    await expect(page.getByTestId("calories-total")).toHaveText("Calorias ocultas");
+    await expect(plate(page)).toHaveAttribute("aria-label", /^2 refeições de \d\. Trocar o que o prato mostra$/);
+    await expect(page.getByRole("button", { name: /Como calculamos/ })).toHaveCount(0);
+    await shoot(page, "390-prato-seu-dia.png", page.getByTestId("one-stage"));
   });
   await check("calorias ocultas: nenhum kcal no Hoje (texto e nomes acessíveis)", async () => {
     await noKcal(page, "hoje");
   });
   await shoot(page, "390-hoje-seu-dia.png");
   await check('calorias ocultas: Diário com a rosca "Distribuição dos macros no dia" e sem kcal', async () => {
-    await page.getByRole("tab", { name: "Diário", exact: true }).click();
+    await goTab(page, "Diário");
     await expect(diaryReady(page)).toBeVisible();
     await expect(
       page.getByRole("img", { name: /^Distribuição dos macros no dia: Proteína \d+%, Carboidratos \d+%, Gorduras \d+%$/ }),
@@ -415,91 +451,93 @@ async function shoot(page, file, locator) {
 }
 
 // ---------- Editar Hoje ----------
-const EDITED = "water,-mood,meals,habits,diet,pantry,injection";
 {
-  const { page, context, errors } = await open(baseState({ homeLayout: VISIBLE_MOOD_WATER }));
+  const { page, context, errors } = await open(baseState({ homeLayout: "mood,habits" }));
   const editHome = async () => {
+    if (!(await page.getByTestId("home-tools").isVisible())) await openRest(page);
     await page.getByRole("button", { name: "Editar Hoje", exact: true }).click();
     await expect(sheetTitle(page, "Editar Hoje")).toBeVisible();
   };
-  const moveWaterAndHideMood = async () => {
-    await page.getByRole("button", { name: "Subir Água", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Subir Água", exact: true })).toBeDisabled();
+  const movePantryAndHideMood = async () => {
+    await page.getByRole("button", { name: "Subir Despensa", exact: true }).click();
     await page.getByRole("switch", { name: "Mostrar Bem-estar", exact: true }).click();
     await expect(page.getByRole("switch", { name: "Mostrar Bem-estar", exact: true })).not.toBeChecked();
   };
-  await check("editar hoje: ordem salva com Bem-estar e Água à vista (Bem-estar, Água, Refeições)", async () => {
-    await expect(moodPrompt(page)).toBeVisible();
-    const [mood, waterCard, meals] = [await top(moodPrompt(page)), await top(page.getByTestId("water-card")), await top(page.getByTestId("meals-timeline"))];
-    if (!(mood < waterCard && waterCard < meals)) throw Error(`${mood} ${waterCard} ${meals}`);
+  await openRest(page);
+  const firstOrder = await toolOrder(page);
+  await check("editar hoje: com o Bem-estar primeiro, os atalhos vêm antes dos combinados", async () => {
+    if (!firstOrder.startsWith("mood,") || !firstOrder.endsWith("diet,pantry")) throw Error(firstOrder);
+    const [deals, tools] = [await page.getByTestId("deals").boundingBox(), await page.getByTestId("home-tools").boundingBox()];
+    if (!(tools.y < deals.y)) throw Error(`${tools.y} ${deals.y}`);
   });
-  await check("editar hoje: folha com interruptores e subir/descer (pontas desativadas, sem medicação sem caneta)", async () => {
+  await check("editar hoje: só os combinados e os atalhos, com subir/descer (pontas desativadas, sem caneta neste perfil)", async () => {
     await editHome();
-    await expect(page.getByRole("switch")).toHaveCount(6);
-    await expect(page.getByRole("switch", { name: "Mostrar Medicação injetável" })).toHaveCount(0);
+    await expect(page.getByText("A ordem da gaveta do Hoje.", { exact: true })).toBeVisible();
+    await expect(page.getByRole("switch")).toHaveCount(5);
+    for (const label of ["Refeições de hoje", "Água", "Medicação injetável"])
+      await expect(page.getByRole("switch", { name: `Mostrar ${label}`, exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Subir Bem-estar", exact: true })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Descer Despensa", exact: true })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Descer Bem-estar", exact: true })).toBeEnabled();
-    await moveWaterAndHideMood();
+    await movePantryAndHideMood();
   });
   await shoot(page, "390-editar-hoje.png");
-  await check('editar hoje: "Salvar" reordena (Água primeiro) e oculta o Bem-estar', async () => {
+  await check('editar hoje: "Salvar" reordena os atalhos e oculta o Bem-estar', async () => {
     await page.getByRole("button", { name: "Salvar", exact: true }).click();
     await expect(sheetTitle(page, "Editar Hoje")).toHaveCount(0);
     await expect(page.getByText("Hoje reorganizado.", { exact: true })).toBeVisible();
-    await expect(moodPrompt(page)).toHaveCount(0);
-    const [waterCard, meals] = [await top(page.getByTestId("water-card")), await top(page.getByTestId("meals-timeline"))];
-    if (!(waterCard < meals)) throw Error(`${waterCard} ${meals}`);
+    await openRest(page);
+    await expect(tool(page, "mood")).toHaveCount(0);
+    const order = await toolOrder(page);
+    if (!order.endsWith("pantry,diet")) throw Error(order);
+    await closeRest(page);
   });
   await check('editar hoje: "Desfazer" devolve a ordem anterior', async () => {
     await toastWith(page, "Hoje reorganizado.").getByRole("button", { name: "Desfazer", exact: true }).click();
     await expect(page.getByText("Ordem anterior restaurada.", { exact: true })).toBeVisible();
-    await expect(moodPrompt(page)).toBeVisible();
-    if (!((await top(moodPrompt(page))) < (await top(page.getByTestId("water-card"))))) throw Error("Bem-estar fora do topo");
+    await openRest(page);
+    await expect(tool(page, "mood")).toBeVisible();
+    const order = await toolOrder(page);
+    if (order !== firstOrder) throw Error(order);
   });
-  await check('editar hoje: "Ordem padrão" volta à ordem original (Refeições primeiro; Bem-estar e Água ocultos)', async () => {
+  await check('editar hoje: "Ordem padrão" volta à ordem original (Combinados primeiro; Bem-estar oculto)', async () => {
     await editHome();
-    await moveWaterAndHideMood();
     await page.getByRole("button", { name: "Ordem padrão", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Subir Refeições de hoje", exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Subir Combinados", exact: true })).toBeDisabled();
     await expect(page.getByRole("switch", { name: "Mostrar Bem-estar", exact: true })).not.toBeChecked();
-    await expect(page.getByRole("switch", { name: "Mostrar Água", exact: true })).not.toBeChecked();
-    // Fechar sem salvar descarta o rascunho; a ordem salva (Bem-estar, Água…) continua.
+    // Fechar sem salvar descarta o rascunho; a ordem salva continua.
     await closeSheet(page, "Editar Hoje");
+    await openRest(page);
+    await expect(tool(page, "mood")).toBeVisible();
     await editHome();
-    await moveWaterAndHideMood();
+    await movePantryAndHideMood();
     await page.getByRole("button", { name: "Salvar", exact: true }).click();
     await expect(page.getByText("Hoje reorganizado.", { exact: true })).toBeVisible();
   });
   await check("editar hoje: sem erros de página nem de console", async () => {
     if (errors.length) throw Error(errors.join(" | "));
   });
-  await check(`editar hoje: profile.homeLayout gravado ("${EDITED}") e mantido ao reabrir`, async () => {
+  await check("editar hoje: profile.homeLayout gravado e mantido ao reabrir", async () => {
     const state = await readState(page, "layout");
-    if (state.profile.homeLayout !== EDITED) throw Error(state.profile.homeLayout);
+    if (!/^-mood,habits,.*pantry,diet/.test(state.profile.homeLayout)) throw Error(state.profile.homeLayout);
     await page.goto(url);
-    await expect(hojeWeek(page)).toBeVisible({ timeout: 30000 });
-    await expect(moodPrompt(page)).toHaveCount(0);
-    if (!((await top(page.getByTestId("water-card"))) < (await top(page.getByTestId("meals-timeline"))))) throw Error("ordem perdida");
+    await expect(hojeReady(page)).toBeVisible({ timeout: 30000 });
+    await openRest(page);
+    await expect(tool(page, "mood")).toHaveCount(0);
+    const order = await toolOrder(page);
+    if (!order.endsWith("pantry,diet")) throw Error(order);
   });
   await context.close();
 }
 {
-  const { page, context, errors } = await open(baseState({ homeLayout: "-water,-habits" }));
-  await check("seções ocultas: Água e Combinados somem do Hoje", async () => {
-    await expect(page.getByTestId("water-card")).toHaveCount(0);
-    await expect(page.getByTestId("habits-card")).toHaveCount(0);
+  const { page, context, errors } = await open(baseState({ homeLayout: "-water,-meals,-habits" }));
+  await check("ordens antigas: Água e Refeições ocultas continuam na mesa; Combinados somem", async () => {
+    await expect(cup(page)).toBeVisible();
+    await expect(plate(page)).toBeVisible();
+    await openRest(page);
+    await expect(page.getByTestId("deals")).toHaveCount(0);
   });
-  await check("atalho de água com a seção oculta abre a folha de água", async () => {
-    await page.getByRole("button", { name: /^Água: / }).click();
-    await expect(sheetTitle(page, "Registrar água")).toBeVisible();
-    await closeSheet(page, "Registrar água");
-  });
-  await check("atalho de combinados com a seção oculta avisa como mostrá-los", async () => {
-    await page.getByRole("button", { name: /^Combinados: / }).click();
-    await expect(page.getByText("Os combinados estão ocultos. Use “Editar Hoje” para mostrá-los.", { exact: true })).toBeVisible();
-  });
-  await check("seções ocultas: sem erros de página nem de console", async () => {
+  await check("ordens antigas: sem erros de página nem de console", async () => {
     if (errors.length) throw Error(errors.join(" | "));
   });
   await context.close();

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Plus, Search } from "lucide-react";
+import { Check, ChevronDown, Plus, Search } from "../icons";
 import {
   choiceLayout,
   choiceName,
@@ -17,6 +17,7 @@ import { CHOICE_ICON } from "./icons";
 import { OptionalTag } from "./OptionalTag";
 import type { AboutSlot } from "./StageAbout";
 import { Modal } from "../UI";
+import { EmojiArt } from "../EmojiArt";
 
 type Props = {
   id: string;
@@ -136,9 +137,7 @@ export function ChoiceChips({
           </span>
         )}
         {option.emoji && (
-          <span className="choice-emoji" aria-hidden="true">
-            {option.emoji}
-          </span>
+          <EmojiArt emoji={option.emoji} size={20} />
         )}
         <span className="choice-text">
           <span>{choiceText(option)}</span>
@@ -180,11 +179,6 @@ export function ChoiceChips({
         <div className="choice-pill-row is-exclusive">
           {exclusive.map(chip)}
         </div>
-      )}
-      {exclusive.length > 0 && showCommon && (
-        <p className="choice-divider" aria-hidden="true">
-          {config.divider ?? "ou escolha"}
-        </p>
       )}
       {showCommon && config.sections ? (
         <div className="choice-sections" ref={commonRow}>
@@ -268,16 +262,11 @@ export function ChoiceChips({
           {optional && <OptionalTag />}
         </span>
         <p className="q-help">
-          <span>{isMulti ? "Marque todos que se aplicam" : "Escolha uma"}</span>
-          {about && (
-            <>
-              <span className="q-help-dot" aria-hidden="true">
-                ·
-              </span>
-              {about.button}
-            </>
-          )}
+          <span className={isMulti ? undefined : "sr-only"}>
+            {isMulti ? "Pode marcar mais de uma" : "Escolha uma"}
+          </span>
         </p>
+        {about?.button}
       </div>
       {about?.panel}
       {isPills ? (

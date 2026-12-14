@@ -71,7 +71,7 @@ export interface InsightSheetModel {
 /** Chip do cartão Resumo (e da linha de chips do Hoje em branco), com ícone pelo tipo. */
 export interface InsightChip {
   kind: "water" | "habit" | "pantry" | "adjust" | "protein" | "alert" | "signal" | "comment";
-  /** Texto curto do chip: "faltam 750 ml", "chá às 21:30", "↑ +147 kcal hoje", "Água abaixo". */
+  /** Texto curto do chip: "faltam 750 ml", "chá às 21:30", "↑ +147 kcal hoje", "Pouca água nestes dias". */
   text: string;
   /** Texto completo (title e nome acessível): "Chá calmante e higiene do sono às 21:30". */
   full: string;

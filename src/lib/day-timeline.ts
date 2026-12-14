@@ -19,18 +19,21 @@ const HALF_HOUR = 30;
 /** Diferença (h) entre o sono informado e o derivado dos horários que vira chip de coerência. */
 const SLEEP_MISMATCH_HOURS = 1;
 
+export type SnackKey = "morningSnackTime" | "afternoonSnackTime";
 export type DayPointKey =
   | "wakeTime"
   | "breakfastTime"
   | "lunchTime"
   | "dinnerTime"
-  | "sleepTime";
+  | "sleepTime"
+  | SnackKey;
 export interface DayPoint {
   key: DayPointKey;
   label: string;
   short: string;
-  icon: "sun" | "coffee" | "utensils" | "soup" | "moon";
+  icon: "sun" | "coffee" | "apple" | "utensils" | "soup" | "moon";
 }
+/** Pontos que todo dia tem; os lanches entram quando a pessoa liga cada um (dayPoints). */
 export const DAY_POINTS: readonly DayPoint[] = [
   { key: "wakeTime", label: "Acordar", short: "Acordar", icon: "sun" },
   { key: "breakfastTime", label: "Café da manhã", short: "Café", icon: "coffee" },
@@ -38,11 +41,32 @@ export const DAY_POINTS: readonly DayPoint[] = [
   { key: "dinnerTime", label: "Jantar", short: "Jantar", icon: "soup" },
   { key: "sleepTime", label: "Dormir", short: "Dormir", icon: "moon" },
 ];
+export const SNACK_POINTS: readonly (DayPoint & { key: SnackKey })[] = [
+  { key: "morningSnackTime", label: "Lanche da manhã", short: "Lanche manhã", icon: "apple" },
+  { key: "afternoonSnackTime", label: "Lanche da tarde", short: "Lanche tarde", icon: "apple" },
+];
+/** A linha inteira, com os dois lanches nos seus lugares. */
+const ALL_POINTS: readonly DayPoint[] = [
+  DAY_POINTS[0],
+  DAY_POINTS[1],
+  SNACK_POINTS[0],
+  DAY_POINTS[2],
+  SNACK_POINTS[1],
+  DAY_POINTS[3],
+  DAY_POINTS[4],
+];
+const isSnackKey = (key: DayPointKey): key is SnackKey => SNACK_POINTS.some((p) => p.key === key);
+const isOn = (value: unknown) => String(value ?? "").trim() !== "";
+/** Os pontos deste dia: os cinco fixos e os lanches ligados, em ordem. */
+export const dayPoints = (a: Readonly<Partial<Record<DayPointKey, unknown>>>): DayPoint[] =>
+  ALL_POINTS.filter((point) => !isSnackKey(point.key) || isOn(a[point.key]));
 /** Posição de partida de um ponto ainda vazio (os padrões do rascunho e um dia comum). */
 const DEFAULT_TIMES: Record<DayPointKey, string> = {
   wakeTime: "07:00",
   breakfastTime: "08:00",
+  morningSnackTime: "10:00",
   lunchTime: "12:00",
+  afternoonSnackTime: "16:00",
   dinnerTime: "19:00",
   sleepTime: "23:00",
 };
@@ -86,6 +110,7 @@ export interface DayTimelineModel {
     key: DayPointKey;
     label: string;
     short: string;
+    icon: DayPoint["icon"];
     time: string;
     percent: number | null;
   }[];
@@ -124,13 +149,15 @@ const TICKS = Array.from({ length: DAY_SPAN / TICK_EVERY + 1 }, (_, i) => {
 });
 
 export function dayTimelineModel(a: Draft): DayTimelineModel {
-  const offsets = DAY_POINTS.map((p) => offsetOf(a, p.key));
-  const points = DAY_POINTS.map((p, i) => {
+  const line = dayPoints(a);
+  const offsets = line.map((p) => offsetOf(a, p.key));
+  const points = line.map((p, i) => {
     const offset = offsets[i];
     return {
       key: p.key,
       label: p.label,
       short: p.short,
+      icon: p.icon,
       time: offset === null ? "" : fromMinutes(DAY_START + offset),
       percent: inWindow(offset) ? percentOf(offset) : null,
     };
@@ -162,11 +189,11 @@ export function dayTimelineModel(a: Draft): DayTimelineModel {
 
 /** Limites (offsets, múltiplos de 15) de um ponto: a janela e MIN_GAP dos vizinhos preenchidos. */
 function pointLimits(a: Draft, key: DayPointKey): { low: number; high: number } {
-  const index = DAY_POINTS.findIndex((p) => p.key === key);
-  const before = DAY_POINTS.slice(0, index)
+  const index = ALL_POINTS.findIndex((p) => p.key === key);
+  const before = ALL_POINTS.slice(0, index)
     .map((p) => offsetOf(a, p.key))
     .filter(inWindow);
-  const after = DAY_POINTS.slice(index + 1)
+  const after = ALL_POINTS.slice(index + 1)
     .map((p) => offsetOf(a, p.key))
     .filter(inWindow);
   const low = before.length ? Math.max(...before) + MIN_GAP : 0;
@@ -199,6 +226,17 @@ export function moveDayPoint(
   const wanted = start + (Number.isFinite(deltaMinutes) ? deltaMinutes : 0);
   const snap = deltaMinutes >= 0 ? Math.floor : Math.ceil;
   return placePoint(a, key, snap(wanted / TIME_STEP) * TIME_STEP);
+}
+
+/**
+ * Horário com que um lanche é ligado: 10:00 ou 16:00 quando cabem entre as refeições vizinhas;
+ * senão, o meio do intervalo entre elas.
+ */
+export function snackStart(a: Draft, key: SnackKey): string {
+  const wanted = dayOffset(toMinutes(DEFAULT_TIMES[key]) as number);
+  const { low, high } = pointLimits(a, key);
+  if (low > high || (wanted >= low && wanted <= high)) return DEFAULT_TIMES[key];
+  return fromMinutes(DAY_START + Math.round((low + high) / 2 / TIME_STEP) * TIME_STEP);
 }
 
 /** Arrasto: posição na trilha (0–100 %) → horário com passo de 15 min e os mesmos limites. */

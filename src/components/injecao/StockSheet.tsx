@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "../icons";
 import { useApp } from "../../lib/context";
 import { localDate } from "../../lib/domain";
 import { STOCK_COPY, stockDefaults, stockDraft, type StockDraft } from "../../lib/treatment-stock";

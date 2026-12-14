@@ -1,6 +1,18 @@
-/** Padrão compartilhado entre cliente e servidor para localizar menções a calorias. */
-export const CALORIE_PATTERN =
-  /\b\d[\d.,]*(?:\s*mil)?(?:\s*[-–a]\s*\d[\d.,]*(?:\s*mil)?)?\s*(?:kcal|quilocalorias|calorias|cal)\b(?:\/dia)?/gi;
+/** Número com faixa opcional: "1.850", "1,5 mil", "1800 a 2000", "1800–2000". */
+const KCAL_AMOUNT = String.raw`\d[\d.,]*(?:\s*mil)?(?:\s*[-–a]\s*\d[\d.,]*(?:\s*mil)?)?`;
+/** Sinal colado ao número ("+147 kcal", "−200 kcal"); hífen só quando não liga palavras ("café-150"). */
+const KCAL_SIGN = String.raw`(?:[+±−]|(?<![\p{L}\d])-)?`;
+const KCAL_UNIT = String.raw`(?:kcal|quilocalorias|calorias|cal)\b`;
+/** A unidade antes do número: "Calorias: 1.850", "Energia (kcal): 520", "kcal 1850", "calorias de 1800 a 2000". */
+const KCAL_UNIT_FIRST = String.raw`(?<!\p{L})(?:kcal|quilocalorias|calorias?|valor\s+energ[ée]tico|energia\s*\((?:kcal|cal)\))(?!\p{L})\s*(?:\([^)\n]{0,12}\)\s*)?(?:[:=]\s*|(?:de|é|são|em\s+torno\s+de|cerca\s+de|aprox(?:imadamente|\.)?)\s+)?~?\s*${KCAL_SIGN}${KCAL_AMOUNT}(?:\s*(?:kcal|cal)\b)?(?:\/dia)?`;
+/** O número antes da unidade: "1800 kcal", "+147 kcal", "200 calorias/dia". */
+const KCAL_NUMBER_FIRST = String.raw`${KCAL_SIGN}\b${KCAL_AMOUNT}\s*${KCAL_UNIT}(?:\/dia)?`;
+
+/**
+ * Padrão compartilhado entre cliente e servidor para localizar menções a calorias, nas duas ordens. Com
+ * "Ocultar calorias", errar para mais (ocultar um número que não era caloria) é melhor que deixar passar.
+ */
+export const CALORIE_PATTERN = new RegExp(`${KCAL_UNIT_FIRST}|${KCAL_NUMBER_FIRST}`, "giu");
 
 /** Marcador que substitui as calorias; os renderizadores de texto rico o desenham como pílula. */
 export const HIDDEN_CALORIES = "[calorias ocultas]";
@@ -88,3 +100,6 @@ export function visibleText(text: string, hide: boolean, hideBody = false) {
 export function visiblePlainText(text: string, hide: boolean, hideBody = false) {
   return visibleText(text, hide, hideBody).split(HIDDEN_CALORIES).join("calorias ocultas");
 }
+
+/** A frase começa com maiúscula e o resto fica como foi escrito. */
+export const sentenceCase = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);

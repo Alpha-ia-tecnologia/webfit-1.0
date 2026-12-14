@@ -8,6 +8,7 @@ import { kitchenBasic } from "../src/lib/kitchen-basics";
 import {
   KITCHEN_BASIC_KEYS,
   RECIPE_LIMITS,
+  AGENT_RECIPE_MEALS,
   RECIPE_MEALS,
   recipeSetSchema,
   type KitchenBasicKey,
@@ -82,7 +83,7 @@ export function recipeJsonSchema(refs: RecipeRefs): Json {
   const basics = refs.basics.length ? refs.basics : KITCHEN_BASIC_KEYS;
   const card = closed({
     nome: str,
-    refeicao: choice(RECIPE_MEALS),
+    refeicao: choice(AGENT_RECIPE_MEALS),
     porcoes: { type: "integer" },
     tempoMin: { type: "integer" },
     compatibilidade: str,

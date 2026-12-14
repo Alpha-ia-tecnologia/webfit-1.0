@@ -1,4 +1,4 @@
-import { CircleCheck } from "lucide-react";
+import { CircleCheck } from "../icons";
 import { fmtMg, fmtMl, volumeMl } from "../../lib/injection";
 
 type Props = {

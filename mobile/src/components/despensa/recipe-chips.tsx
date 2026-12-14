@@ -1,13 +1,13 @@
-import { Clock, Thermometer, Timer, Users, Utensils, type LucideIcon } from "lucide-react-native";
+import { Clock, Thermometer, Timer, Users, Utensils, type AppIcon } from "@/components/ui/icons";
 import { View } from "react-native";
 import { recipeChips } from "@shared/lib/recipe-set";
 import type { RecipeCard } from "@shared/types";
 import { AppText } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 
 /** Ícones dos chips na ordem de recipeChips: refeição, tempo e rendimento. */
-const CHIP_ICONS: LucideIcon[] = [Utensils, Clock, Users];
+const CHIP_ICONS: AppIcon[] = [Utensils, Clock, Users];
 
 /** Chips "Almoço", "20 min", "2 porções" com os ícones de refeição, tempo e rendimento. */
 export function RecipeChips({ card }: { card: RecipeCard }) {
@@ -28,37 +28,26 @@ export function StepExtras({ extras }: { extras: string[] }) {
   return (
     <View style={styles.chips}>
       {extras.map((text) => (
-        <Chip key={text} icon={text.endsWith("°C") ? Thermometer : Timer} text={text} tinted />
+        <Chip key={text} icon={text.endsWith("°C") ? Thermometer : Timer} text={text} />
       ))}
     </View>
   );
 }
 
-function Chip({ icon: Icon, text, tinted = false }: { icon: LucideIcon; text: string; tinted?: boolean }) {
+function Chip({ icon: Icon, text }: { icon: AppIcon; text: string }) {
   const styles = useStyles();
   const colors = useThemeColors();
   return (
-    <View style={[styles.chip, tinted && styles.tinted]}>
-      <Icon size={13} color={colors.green700} />
-      <AppText size={fontSize.xs} weight={600} color={colors.text2}>
+    <View style={styles.chip}>
+      <Icon size={16} color={colors.muted} />
+      <AppText size={fontSize.base} color={colors.muted}>
         {text}
       </AppText>
     </View>
   );
 }
 
-const useStyles = makeStyles((colors) => ({
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-  },
-  tinted: { backgroundColor: colors.mint50, borderColor: colors.mint200 },
+const useStyles = makeStyles(() => ({
+  chips: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 4 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 5 },
 }));

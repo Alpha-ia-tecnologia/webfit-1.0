@@ -48,6 +48,37 @@ export const dietContextSchema = z.object({
     }),
 });
 
+/** Aninhamento muito além do que o app envia (o contexto real tem poucos níveis). */
+export const CONTEXT_MAX_DEPTH = 32;
+export const CONTEXT_MAX_CHARS = 160_000;
+
+/**
+ * Confere profundidade e tamanho sem recursão. Um JSON aninhado aos milhares de níveis cabe em
+ * poucos KB e faria JSON.stringify lançar RangeError durante a validação: aqui vira só "inválido".
+ */
+export function withinJsonLimits(
+  value: unknown,
+  maxChars = CONTEXT_MAX_CHARS,
+  maxDepth = CONTEXT_MAX_DEPTH,
+): boolean {
+  const stack: Array<[unknown, number]> = [[value, 0]];
+  // Cada valor ocupa ao menos 2 caracteres no JSON ("0,"): mais nós que isso já passa do limite.
+  let budget = Math.ceil(maxChars / 2);
+  while (stack.length) {
+    const [node, depth] = stack.pop()!;
+    if (--budget < 0) return false;
+    if (node === null || typeof node !== "object") continue;
+    if (depth >= maxDepth) return false;
+    for (const child of Array.isArray(node) ? node : Object.values(node))
+      stack.push([child, depth + 1]);
+  }
+  try {
+    return JSON.stringify(value).length <= maxChars;
+  } catch {
+    return false;
+  }
+}
+
 export const requestSchema = z
   .object({
     mode: z.enum([
@@ -65,10 +96,7 @@ export const requestSchema = z
     consent: z.literal(true),
     context: z
       .record(z.string(), z.unknown())
-      .refine(
-        (v) => JSON.stringify(v).length <= 160000,
-        "Contexto muito grande.",
-      ),
+      .refine((v) => withinJsonLimits(v), "Contexto muito grande."),
     history: z
       .array(
         z.object({

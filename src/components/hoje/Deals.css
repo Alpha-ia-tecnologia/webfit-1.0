@@ -1,0 +1,168 @@
+/* Combinados em círculos: o anel é a semana, o círculo cheio é o dia feito. */
+.deals {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px 8px;
+}
+.deal {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  padding: 0;
+  color: var(--wf-mesa-ink);
+  font-size: var(--wf-fs-base);
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+.deal > span:last-child:not(.deal-disc) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.deal-disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(76px, 100%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transition:
+    background 0.25s,
+    color 0.25s,
+    transform 0.15s var(--wf-ease);
+}
+.deal:active .deal-disc {
+  transform: scale(0.94);
+}
+.deal-disc > svg {
+  grid-area: 1 / 1;
+}
+.deal-track,
+.deal-arc {
+  fill: none;
+  stroke: var(--wf-mesa-line);
+  stroke-width: 3;
+}
+.deal-arc {
+  stroke: var(--wf-mesa-ink);
+  stroke-linecap: round;
+}
+.deal.is-done .deal-disc {
+  background: var(--wf-mesa-fill);
+  color: var(--wf-mesa-on-fill-soft);
+}
+.deal.is-done .deal-track {
+  stroke: transparent;
+}
+.deal.is-done .deal-disc > svg:last-child {
+  animation: deal-check 0.35s var(--wf-ease) both;
+}
+@keyframes deal-check {
+  from {
+    transform: scale(0.4);
+  }
+  60% {
+    transform: scale(1.14);
+  }
+}
+.deal:has(input:focus-visible) .deal-disc,
+button.deal:focus-visible .deal-disc {
+  outline: 3px solid var(--wf-focus-ring);
+  outline-offset: 2px;
+}
+button.deal:focus-visible {
+  outline: none;
+}
+/* Sugestão: apagada, com o "+", como o alimento que ainda não veio. */
+.deal.is-idea {
+  color: var(--wf-mesa-ink-2);
+}
+.deal.is-idea .deal-disc,
+.deal.is-more .deal-disc {
+  background: var(--wf-mesa-panel-2);
+}
+.deal-disc i {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--wf-mesa-fill);
+  color: var(--wf-mesa-on-fill-soft);
+}
+.deals.is-celebrating::after {
+  --glow: color-mix(in srgb, var(--wf-mesa-ink) 22%, transparent);
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 20px;
+  pointer-events: none;
+  animation: celebrate-glow 1.8s var(--wf-ease) both;
+}
+
+/* ---------- a folha ---------- */
+.deals-sheet form {
+  display: grid;
+  gap: 14px;
+}
+.deals-ideas {
+  display: grid;
+}
+.deals-ideas button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--wf-mesa-line);
+  color: var(--wf-mesa-ink);
+  font-size: var(--wf-fs-md);
+  text-align: left;
+}
+.deals-list {
+  margin: 22px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--wf-mesa-line);
+  list-style: none;
+}
+.deals-list li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  border-bottom: 1px solid var(--wf-mesa-line);
+  color: var(--wf-mesa-ink);
+  font-size: var(--wf-fs-md);
+  line-height: 1.25;
+}
+.deals-list small {
+  display: block;
+  font-size: var(--wf-fs-sm);
+  color: var(--wf-mesa-ink-2);
+}
+.deals-list button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  color: var(--wf-mesa-ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .deal-disc {
+    transition: none;
+  }
+  .deal.is-done .deal-disc > svg:last-child,
+  .deals.is-celebrating::after {
+    animation: none;
+  }
+}

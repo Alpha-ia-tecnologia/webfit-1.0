@@ -7,13 +7,13 @@ import {
   HeartPulse,
   ListChecks,
   ShieldCheck,
-  Sparkles,
+  MessageCircle,
   Sprout,
-} from "lucide-react";
+} from "../icons";
 import { HABIT_SUGGESTIONS } from "../../data/habit-suggestions";
 import { STARTER_GOALS } from "../../lib/starter";
-import { LogoMark } from "../Logo";
 import { RestoreBackup } from "../RestoreBackup";
+import { TableArt } from "../TableArt";
 import { Field } from "../UI";
 
 const GOAL_ICONS = {
@@ -24,9 +24,9 @@ const GOAL_ICONS = {
 } as const;
 
 const VALUES = [
-  { icon: ListChecks, text: "Água, refeições e combinados em poucos toques." },
-  { icon: Sparkles, text: "Um agente que usa sua rotina, só quando você autorizar." },
-  { icon: ShieldCheck, text: "Seus dados ficam neste navegador, sem conta." },
+  { icon: ListChecks, text: "Registre água e refeições em um toque" },
+  { icon: MessageCircle, text: "Um agente que conhece sua rotina, se você autorizar" },
+  { icon: ShieldCheck, text: "Seus dados ficam neste navegador, sem conta" },
 ] as const;
 
 const SCREENS = ["Boas-vindas", "Sobre você", "Primeiro passo"] as const;
@@ -45,23 +45,6 @@ type Props = {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onPersonalize: () => void;
 };
-
-/** Ilustração leve (SVG próprio, sem imagem externa): prato, gota d'água e um check. */
-function WelcomeArt() {
-  return (
-    <svg className="starter-art" viewBox="0 0 200 140" aria-hidden="true">
-      <circle cx="100" cy="72" r="62" fill="var(--wf-mint-50)" />
-      <ellipse cx="100" cy="92" rx="54" ry="14" fill="var(--wf-mint-100)" />
-      <path d="M52 80a48 26 0 0 0 96 0z" fill="var(--wf-white)" stroke="var(--wf-mint-200)" strokeWidth="3" />
-      <circle cx="84" cy="74" r="10" fill="var(--wf-emerald)" opacity="0.85" />
-      <circle cx="104" cy="70" r="8" fill="var(--wf-macro-carbs)" opacity="0.8" />
-      <circle cx="120" cy="76" r="7" fill="var(--wf-macro-fat)" opacity="0.85" />
-      <path d="M150 30c8 11 13 18 13 25a13 13 0 0 1-26 0c0-7 5-14 13-25z" fill="var(--wf-blue)" />
-      <circle cx="48" cy="38" r="15" fill="var(--wf-accent-fill)" />
-      <path d="m41 38 5 5 9-10" fill="none" stroke="var(--wf-white)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 /**
  * Primeiro acesso em 3 telas: valor, "sobre você" em cartões e o primeiro passo.
@@ -129,8 +112,7 @@ export function StarterFlow({
       </div>
       {screen === 0 && (
         <section className="starter-screen starter-welcome" aria-labelledby="starter-title-0">
-          <LogoMark size={44} />
-          <WelcomeArt />
+          <TableArt />
           <h1 id="starter-title-0" ref={heading} tabIndex={-1}>
             Sua rotina começa aqui
           </h1>
@@ -138,7 +120,7 @@ export function StarterFlow({
             {VALUES.map(({ icon: Icon, text }) => (
               <li key={text}>
                 <span aria-hidden="true">
-                  <Icon size={18} />
+                  <Icon size={26} />
                 </span>
                 {text}
               </li>
@@ -204,7 +186,7 @@ export function StarterFlow({
                         }}
                       />
                       <span className="starter-goal-icon" aria-hidden="true">
-                        <Icon size={20} />
+                        <Icon size={28} />
                       </span>
                       <span>{label}</span>
                     </label>

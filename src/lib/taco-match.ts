@@ -1,9 +1,9 @@
-import foodsJson from "../data/foods.json";
 import type { FoodItem, MealItem } from "../types";
 import type { PlannedItem } from "./agent-blocks";
 import { allergenIn, allergenTokens } from "./allergens";
 import { macroShare } from "./diary-day";
 import { mealTotals } from "./domain";
+import { CATALOG_FOODS } from "./food-catalog";
 import { foodCategoryOf } from "./food-categories";
 import { friendlyName, isTacoFood, normalize, searchFoods } from "./food-search";
 import {
@@ -23,12 +23,12 @@ import { addMealItem, MAX_ITEM_GRAMS } from "./meals";
 import type { PhotoItem, PlatePhoto } from "./plate-photo";
 
 /**
- * Ligação conservadora entre nomes sugeridos pelo agente e a Tabela TACO. Na dúvida não há
+ * Ligação conservadora entre nomes sugeridos pelo agente e o catálogo (TACO e complementos da TBCA). Na dúvida não há
  * correspondência: melhor pedir a busca do que registrar o alimento errado. Todo número de
- * nutrição da tela sai daqui (TACO), nunca do modelo.
+ * nutrição da tela sai daqui (da tabela), nunca do modelo.
  */
 
-export const TACO_FOODS: readonly FoodItem[] = (foodsJson as FoodItem[]).filter(isTacoFood);
+export { TACO_FOODS } from "./food-catalog";
 /** Parte mínima dos itens com correspondência para mostrar a estimativa de macros. */
 export const TACO_COVERAGE = 0.7;
 const CANDIDATES_PER_TERM = 3;
@@ -81,16 +81,41 @@ export function isFaithfulMatch(query: string, tacoName: string): boolean {
   });
 }
 
+/**
+ * O mesmo alimento com outro nome de cozinha. Só valem para o nome inteiro (a "torta de frango desfiado" fica
+ * sem correspondência), e só quando a busca direta não achou nada fiel.
+ */
+const KITCHEN_NAMES: readonly [RegExp, string][] = [
+  [/^ovos? de galinha (mexido|frito|cozido|cru)s?$/, "ovo $1"],
+  [/^(?:file de )?tilapia (?:assad[oa]|no forno)$/, "file de tilapia grelhado"],
+  [/^(?:peito de )?frango (?:cozido )?desfiado$/, "peito de frango cozido"],
+  [/^carne (?:bovina )?moida(?: bovina)?(?: magra)?(?: refogada| cozida)?$/, "carne moida"],
+  [/^ricota(?: fresca)?$/, "queijo ricota"],
+  [/^cenoura (?:crua ralada|ralada(?: crua)?)$/, "cenoura crua"],
+  [/^cafe (?:preto |coado )?(?:sem acucar|puro)$/, "cafe infusao"],
+];
+
+const kitchenName = (key: string): string | null => {
+  const found = KITCHEN_NAMES.find(([pattern]) => pattern.test(key));
+  return found ? key.replace(found[0], found[1]) : null;
+};
+
 const cache = new Map<string, FoodItem | null>();
 
-/** Alimento da TACO para um nome simples ("arroz branco cozido"), ou null quando não é fiel. */
-export function matchTaco(name: string, foods: readonly FoodItem[] = TACO_FOODS): FoodItem | null {
-  const cacheable = foods === TACO_FOODS;
-  const key = normalize(name.trim());
-  if (cacheable && cache.has(key)) return cache.get(key) ?? null;
+/** O primeiro da busca, se for mesmo o que o nome diz. */
+function faithfulTop(name: string, foods: readonly FoodItem[]): FoodItem | null {
   const { groups, partial } = searchFoods(foods, name, { limit: 1 });
   const top = groups[0]?.selected;
-  const food = !top || partial || !isFaithfulMatch(name, top.name) ? null : top;
+  return !top || partial || !isFaithfulMatch(name, top.name) ? null : top;
+}
+
+/** Alimento da TACO para um nome simples ("arroz branco cozido"), ou null quando não é fiel. */
+export function matchTaco(name: string, foods: readonly FoodItem[] = CATALOG_FOODS): FoodItem | null {
+  const cacheable = foods === CATALOG_FOODS;
+  const key = normalize(name.trim());
+  if (cacheable && cache.has(key)) return cache.get(key) ?? null;
+  const other = kitchenName(key);
+  const food = faithfulTop(name, foods) ?? (other ? faithfulTop(other, foods) : null);
   if (cacheable) cache.set(key, food);
   return food;
 }
@@ -98,7 +123,7 @@ export function matchTaco(name: string, foods: readonly FoodItem[] = TACO_FOODS)
 /** Até `limit` alimentos distintos: os 3 primeiros fiéis de cada termo, sem busca parcial. */
 export function tacoCandidates(
   terms: readonly string[],
-  foods: readonly FoodItem[] = TACO_FOODS,
+  foods: readonly FoodItem[] = CATALOG_FOODS,
   limit = DEFAULT_CANDIDATES,
 ): FoodItem[] {
   const found = terms.flatMap((term) => {
@@ -148,6 +173,16 @@ export interface MacroEstimate {
   protein: number | null;
   /** Algum item ficou de fora (cobertura < 1): a tela escreve "≈" antes dos números. */
   isPartial: boolean;
+  /** Tabela de onde vieram os números, para a legenda "Estimativa …". */
+  source: EstimateSource;
+}
+
+/** Tabelas usadas numa estimativa: quase sempre só a TACO. */
+export type EstimateSource = "TACO" | "TBCA" | "TACO e TBCA";
+function estimateSource(foods: readonly FoodItem[]): EstimateSource {
+  const tbca = foods.filter((food) => !isTacoFood(food)).length;
+  if (!tbca) return "TACO";
+  return tbca === foods.length ? "TBCA" : "TACO e TBCA";
 }
 
 type Matched = ResolvedItem & { food: FoodItem; item: PlannedItem & { gramas: number } };
@@ -162,8 +197,9 @@ export function macroEstimate(resolved: readonly ResolvedItem[]): MacroEstimate 
   const matched = resolved.filter(isMatched);
   const coverage = resolved.length ? matched.length / resolved.length : 0;
   const isPartial = coverage < 1;
+  const source = estimateSource(matched.map((r) => r.food));
   if (coverage < TACO_COVERAGE)
-    return { share: null, coverage, grams: null, kcal: null, protein: null, isPartial };
+    return { share: null, coverage, grams: null, kcal: null, protein: null, isPartial, source };
   const items = matched.map((r) => ({
     food: r.food,
     grams: Math.min(r.item.gramas, MAX_ITEM_GRAMS),
@@ -181,6 +217,7 @@ export function macroEstimate(resolved: readonly ResolvedItem[]): MacroEstimate 
     kcal: totals.calories,
     protein: grams.protein,
     isPartial,
+    source,
   };
 }
 
@@ -269,7 +306,7 @@ function itemAllergy(
 export function linkPhotoItems(
   draft: PlatePhoto,
   allergyDetails: string,
-  foods: readonly FoodItem[] = TACO_FOODS,
+  foods: readonly FoodItem[] = CATALOG_FOODS,
 ): LinkedPhotoItem[] {
   const tokens = allergenTokens(allergyDetails);
   return draft.items.map((item) => {
@@ -337,7 +374,7 @@ export function linkMealTextItems(
   draft: MealText,
   source: string,
   allergyDetails: string,
-  foods: readonly FoodItem[] = TACO_FOODS,
+  foods: readonly FoodItem[] = CATALOG_FOODS,
 ): LinkedMealTextItem[] {
   const tokens = allergenTokens(allergyDetails);
   return draft.items.map((item) => {

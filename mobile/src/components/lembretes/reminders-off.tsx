@@ -1,9 +1,9 @@
-import { Moon } from "lucide-react-native";
+import { Moon } from "@/components/ui/icons";
 import { View } from "react-native";
-import { REMINDER_COPY, REMINDER_TONE, type ReminderPreview } from "@shared/lib/reminder-center";
+import { REMINDER_COPY, type ReminderPreview } from "@shared/lib/reminder-center";
 import { AppText, Button, Card, EmptyArt } from "@/components/ui";
-import { makeStyles, useTheme } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize } from "@/theme/tokens";
 import { REMINDER_ICON } from "./reminder-icons";
 
 const HIDDEN = {
@@ -12,7 +12,7 @@ const HIDDEN = {
   importantForAccessibility: "no-hide-descendants",
 } as const;
 /** Largura do texto do estado ilustrado (max-width: 34ch do web). */
-const TEXT_WIDTH = 280;
+const TEXT_WIDTH = 300;
 
 type Props = {
   preview: ReminderPreview;
@@ -26,20 +26,19 @@ type Props = {
  */
 export function RemindersOff({ preview, onEnable, onAdjust }: Props) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const domainTone = themeDomainTone(scheme);
+  const colors = useThemeColors();
   return (
     <Card testID="reminders-off" style={styles.card}>
       <EmptyArt kind="notifications" />
-      <AppText heading accessibilityRole="header" size={fontSize.lg} weight={800} align="center">
+      <AppText heading accessibilityRole="header" size={fontSize["3xl"]} align="center">
         {REMINDER_COPY.offTitle}
       </AppText>
-      <AppText size={fontSize.sm} color={colors.text2} align="center" lineHeight={20} style={styles.text}>
+      <AppText size={fontSize.lg} color={colors.muted} align="center" style={styles.text}>
         {REMINDER_COPY.offText}
       </AppText>
       <Button label={REMINDER_COPY.enable} onPress={onEnable} style={styles.center} />
       <View style={styles.preview}>
-        <AppText heading accessibilityRole="header" size={fontSize.md} weight={700} align="center">
+        <AppText heading accessibilityRole="header" size={fontSize.xl} align="center">
           {REMINDER_COPY.previewTitle}
         </AppText>
         {preview.chips.length ? (
@@ -49,12 +48,10 @@ export function RemindersOff({ preview, onEnable, onAdjust }: Props) {
               return (
                 <View key={`${chip.time}-${chip.label}-${index}`} role="listitem" style={styles.chip}>
                   <View {...HIDDEN}>
-                    <Icon size={14} color={domainTone[REMINDER_TONE[chip.type]].fg} />
+                    <Icon size={18} color={colors.text} />
                   </View>
-                  <AppText size={fontSize.sm} color={colors.text2}>
-                    <AppText size={fontSize.sm} weight={700} color={colors.text}>
-                      {chip.time}
-                    </AppText>
+                  <AppText size={fontSize.md} color={colors.muted}>
+                    <AppText size={fontSize.md}>{chip.time}</AppText>
                     {` ${chip.label}`}
                   </AppText>
                 </View>
@@ -62,16 +59,16 @@ export function RemindersOff({ preview, onEnable, onAdjust }: Props) {
             })}
           </View>
         ) : (
-          <AppText size={fontSize.sm} color={colors.muted} align="center">
+          <AppText size={fontSize.md} color={colors.muted} align="center">
             {REMINDER_COPY.previewEmpty}
           </AppText>
         )}
         {preview.quiet ? (
           <View testID="reminders-quiet-chip" style={styles.quiet}>
             <View {...HIDDEN}>
-              <Moon size={14} color={domainTone.mind.fg} />
+              <Moon size={18} color={colors.text} />
             </View>
-            <AppText size={fontSize.sm} weight={600} color={colors.text2}>
+            <AppText size={fontSize.md} color={colors.muted}>
               {preview.quiet}
             </AppText>
           </View>
@@ -82,30 +79,20 @@ export function RemindersOff({ preview, onEnable, onAdjust }: Props) {
   );
 }
 
-const useStyles = makeStyles((colors, scheme) => ({
-  card: { alignItems: "center", paddingVertical: 24, gap: 10 },
+const useStyles = makeStyles((colors) => ({
+  card: { alignItems: "center", paddingTop: 28, paddingBottom: 16, gap: 10, borderTopWidth: 0 },
   text: { maxWidth: TEXT_WIDTH },
   center: { alignSelf: "center" },
-  preview: { alignSelf: "stretch", alignItems: "center", gap: 10, marginTop: 8 },
-  chips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 },
-  chip: {
-    flexDirection: "row",
+  preview: {
+    alignSelf: "stretch",
     alignItems: "center",
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface2,
+    gap: 10,
+    marginTop: 14,
+    paddingTop: 18,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
   },
-  quiet: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: themeDomainTone(scheme).mind.border,
-    backgroundColor: themeDomainTone(scheme).mind.bg,
-  },
+  chips: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: 16, rowGap: 6 },
+  chip: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 32 },
+  quiet: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 32 },
 }));

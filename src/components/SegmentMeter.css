@@ -28,7 +28,7 @@
 /* Ingrediente que falta: só o contorno âmbar (a pílula "Falta: …" diz o nome). */
 .segment-meter i.is-missing {
   background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--wf-amber-500);
+  box-shadow: inset 0 0 0 1.5px var(--wf-border);
 }
 .segment-meter.is-bar {
   height: var(--meter-height);
@@ -65,17 +65,17 @@
 }
 .progress-row-label {
   font-size: var(--wf-fs-md);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--wf-text);
 }
 .progress-row-value {
-  font-size: var(--wf-fs-base);
+  font-size: var(--wf-fs-md);
   color: var(--wf-text-muted);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .progress-row-value strong {
   font-size: var(--wf-fs-md);
-  font-weight: 800;
+  font-weight: 400;
   color: var(--wf-text);
 }

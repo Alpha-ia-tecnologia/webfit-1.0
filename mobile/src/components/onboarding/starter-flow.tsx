@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Switch, View, useWindowDimensions } from "react-native";
+import { View, useWindowDimensions } from "react-native";
 import {
   ArrowRight,
   CalendarCheck,
@@ -8,19 +8,18 @@ import {
   HeartPulse,
   ListChecks,
   ShieldCheck,
-  Sparkles,
+  MessageCircle,
   Sprout,
-} from "lucide-react-native";
+} from "@/components/ui/icons";
 import { HABIT_SUGGESTIONS } from "@shared/data/habit-suggestions";
 import { STARTER_GOALS } from "@shared/lib/starter";
-import { LogoMark } from "@/components/brand/logo";
 import { RestoreBackup } from "@/components/restore-backup";
-import { AppText, Button, Field, IconButton, TextField } from "@/components/ui";
+import { AppText, Button, Field, IconButton, TextField, Switch } from "@/components/ui";
 import { focusNode } from "@/lib/focus";
 import { makeStyles, useThemeColors } from "@/theme/theme";
 import { fontSize } from "@/theme/tokens";
 import { GoalCard, HabitChoice } from "./starter-options";
-import { WelcomeArt } from "./welcome-art";
+import { TableArt } from "./table-art";
 
 const GOAL_ICONS = {
   perder: Sprout,
@@ -31,9 +30,9 @@ const GOAL_ICONS = {
 
 // No app nativo os dados ficam no aparelho (o web diz "neste navegador").
 const VALUES = [
-  { icon: ListChecks, text: "Água, refeições e combinados em poucos toques." },
-  { icon: Sparkles, text: "Um agente que usa sua rotina, só quando você autorizar." },
-  { icon: ShieldCheck, text: "Seus dados ficam neste aparelho, sem conta." },
+  { icon: ListChecks, text: "Registre água e refeições em um toque" },
+  { icon: MessageCircle, text: "Um agente que conhece sua rotina, se você autorizar" },
+  { icon: ShieldCheck, text: "Seus dados ficam neste aparelho, sem conta" },
 ] as const;
 
 const SCREENS = ["Boas-vindas", "Sobre você", "Primeiro passo"] as const;
@@ -116,11 +115,10 @@ export function StarterFlow(props: Props) {
         </View>
         <View style={styles.slot} />
       </View>
-      <View style={[styles.screen, screen === 0 && styles.welcome]}>
-        {screen === 0 && <LogoMark size={44} />}
-        {screen === 0 && <WelcomeArt />}
+      <View style={styles.screen}>
+        {screen === 0 && <TableArt />}
         <View ref={heading} accessible accessibilityRole="header" tabIndex={-1} style={styles.title}>
-          <AppText heading size={fontSize["3xl"]} weight={800} tracking={-0.02} lineHeight={32} align={screen === 0 ? "center" : "left"}>
+          <AppText heading size={fontSize["4xl"]} lineHeight={fontSize["4xl"] * 1.15}>
             {TITLES[screen]}
           </AppText>
         </View>
@@ -128,7 +126,7 @@ export function StarterFlow(props: Props) {
         {screen === 1 && <AboutScreen {...props} stepError={stepError} onClearError={() => setStepError("")} onNext={next} />}
         {screen === 2 && <FirstStepScreen {...props} />}
         {screen === 2 && error ? (
-          <AppText size={fontSize.xs} color={colors.rose600} accessibilityRole="alert">
+          <AppText size={fontSize.md} color={colors.errorText} accessibilityRole="alert">
             {error}
           </AppText>
         ) : null}
@@ -136,8 +134,8 @@ export function StarterFlow(props: Props) {
           <Button
             label={busy ? "Salvando…" : "Começar com combinados"}
             size="lg"
-            pill
             wide
+            style={styles.cta}
             disabled={busy}
             onPress={onSubmit}
           />
@@ -156,18 +154,18 @@ function WelcomeScreen({ busy, onPersonalize, onNext }: Props & { onNext: () => 
         {VALUES.map(({ icon: Icon, text }) => (
           <View key={text} style={styles.value}>
             <View style={styles.valueIcon} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              <Icon size={18} color={colors.green700} />
+              <Icon size={26} color={colors.text} />
             </View>
-            <AppText size={fontSize.md} lineHeight={22} color={colors.text2} style={styles.grow}>
+            <AppText size={fontSize.lg} lineHeight={fontSize.lg * 1.35} style={styles.grow}>
               {text}
             </AppText>
           </View>
         ))}
       </View>
-      <Button label="Começar" iconRight={ArrowRight} size="lg" pill wide onPress={onNext} />
-      <Button label="Personalizar alimentação" variant="text" disabled={busy} style={styles.center} onPress={onPersonalize} />
+      <Button label="Começar" iconRight={ArrowRight} size="lg" wide onPress={onNext} style={styles.cta} />
+      <Button label="Personalizar alimentação" variant="text" disabled={busy} style={styles.start} onPress={onPersonalize} />
       <View style={styles.restore}>
-        <AppText size={fontSize.xs} color={colors.muted}>
+        <AppText size={fontSize.base} color={colors.muted}>
           Já usou o WebFit?
         </AppText>
         <RestoreBackup />
@@ -200,7 +198,7 @@ function AboutScreen({ name, onName, goal, onGoal, stepError, onClearError, onNe
         />
       </Field>
       <View style={styles.group}>
-        <AppText weight={600}>O que você quer melhorar?</AppText>
+        <AppText size={fontSize.base}>O que você quer melhorar?</AppText>
         <View style={styles.goals} accessibilityRole="radiogroup" accessibilityLabel="O que você quer melhorar?">
           {STARTER_GOALS.map(([value, label]) => (
             <GoalCard
@@ -218,11 +216,11 @@ function AboutScreen({ name, onName, goal, onGoal, stepError, onClearError, onNe
         </View>
       </View>
       {stepError ? (
-        <AppText size={fontSize.xs} color={colors.rose600} accessibilityRole="alert">
+        <AppText size={fontSize.md} color={colors.errorText} accessibilityRole="alert">
           {stepError}
         </AppText>
       ) : null}
-      <Button label="Continuar" iconRight={ArrowRight} size="lg" pill wide onPress={onNext} />
+      <Button label="Continuar" iconRight={ArrowRight} size="lg" wide onPress={onNext} style={styles.cta} />
     </>
   );
 }
@@ -233,7 +231,7 @@ function FirstStepScreen({ habitIndex, onHabit, consent, onConsent }: Props) {
   return (
     <>
       <View style={styles.group}>
-        <AppText weight={600}>Seu primeiro combinado (opcional)</AppText>
+        <AppText size={fontSize.base}>Seu primeiro combinado (opcional)</AppText>
         <View style={styles.habits} accessibilityRole="radiogroup" accessibilityLabel="Seu primeiro combinado (opcional)">
           {HABIT_SUGGESTIONS.map((suggestion, index) => (
             <HabitChoice
@@ -249,18 +247,16 @@ function FirstStepScreen({ habitIndex, onHabit, consent, onConsent }: Props) {
       </View>
       <View style={styles.privacy}>
         <View style={styles.consent}>
-          <AppText weight={600} lineHeight={20} style={styles.grow}>
+          <AppText size={fontSize.base} style={styles.grow}>
             {CONSENT_LABEL}
           </AppText>
           <Switch
             accessibilityLabel={CONSENT_LABEL}
             value={consent}
             onValueChange={onConsent}
-            trackColor={{ false: colors.border, true: colors.green500 }}
-            thumbColor={colors.white}
           />
         </View>
-        <AppText size={fontSize.xs} lineHeight={18} color={colors.muted}>
+        <AppText size={fontSize.base} color={colors.muted}>
           Sem conta nem sincronização entre aparelhos. Você pode exportar ou excluir seus dados quando quiser.
         </AppText>
       </View>
@@ -273,44 +269,28 @@ const useStyles = makeStyles((colors) => ({
   top: { flexDirection: "row", alignItems: "center" },
   slot: { width: SIDE_SLOT, height: SIDE_SLOT, justifyContent: "center" },
   dots: { flex: 1, flexDirection: "row", justifyContent: "center", gap: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.border },
-  dotOn: { backgroundColor: colors.green600 },
+  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.border },
+  dotOn: { backgroundColor: colors.text },
   dotCurrent: { width: 22 },
   screen: { gap: 16 },
-  welcome: { alignItems: "center" },
   title: { alignSelf: "stretch", outlineWidth: 0 },
   values: { alignSelf: "stretch", gap: 12, marginTop: 4, marginBottom: 8 },
   value: { flexDirection: "row", alignItems: "center", gap: 12 },
-  valueIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.mint50,
-  },
-  center: { alignSelf: "center" },
+  valueIcon: { width: 32, height: 32, alignItems: "center", justifyContent: "center" },
+  cta: { minHeight: 54 },
+  start: { alignSelf: "flex-start" },
   restore: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    justifyContent: "center",
     columnGap: 12,
     rowGap: 6,
     marginTop: 4,
   },
   group: { gap: 10 },
   goals: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  habits: { gap: 8 },
-  privacy: {
-    gap: 8,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
+  habits: {},
+  privacy: { gap: 8, paddingVertical: 14, borderTopWidth: 1, borderTopColor: colors.borderSoft },
   consent: { flexDirection: "row", alignItems: "center", gap: 14 },
   grow: { flex: 1, minWidth: 0 },
 }));

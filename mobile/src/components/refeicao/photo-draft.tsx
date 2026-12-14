@@ -1,4 +1,4 @@
-import { Check, Info } from "lucide-react-native";
+import { Check, Info } from "@/components/ui/icons";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import { friendlyName } from "@shared/lib/food-search";
@@ -9,14 +9,14 @@ import { AllergenBadge } from "@/components/dieta/planned-items";
 import { AppText, Button, Notice } from "@/components/ui";
 import { selectionHaptic } from "@/lib/haptics";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, type ThemeColors } from "@/theme/tokens";
+import { fontSize, type ThemeColors } from "@/theme/tokens";
 import { webAttrs } from "./web-a11y";
 
 /** Confiança em cor neutra ou positiva; baixa fica cinza (nunca vermelho). */
 const confidenceColors = (colors: ThemeColors): Record<PhotoItem["confidence"], string> => ({
-  high: colors.green600,
-  medium: colors.amber500,
-  low: colors.slate400,
+  high: colors.text,
+  medium: colors.sun,
+  low: colors.inkOff,
 });
 const MIN_TOUCH = 44;
 
@@ -34,8 +34,8 @@ export function CheckBox({ label, name, checked, disabled, onToggle }: { label: 
       onPress={onToggle}
       style={[styles.check, disabled && styles.disabled]}
     >
-      <View style={[styles.box, checked && styles.boxOn]}>{checked ? <Check size={15} color={colors.white} /> : null}</View>
-      <AppText heading size={fontSize.md} weight={700} style={styles.name}>
+      <View style={[styles.box, checked && styles.boxOn]}>{checked ? <Check size={16} color={colors.white} /> : null}</View>
+      <AppText heading size={fontSize.lg} style={styles.name}>
         {name}
       </AppText>
     </Pressable>
@@ -59,10 +59,10 @@ export function Candidate({ food, selected, onSelect }: { food: FoodItem; select
       {({ pressed }) => (
         <View style={[styles.radio, selected && styles.radioOn, pressed && styles.pressed]}>
           <View style={[styles.dot, selected && styles.dotOn]} />
-          <AppText size={fontSize.sm} weight={600} color={selected ? colors.green800 : colors.text2} style={styles.shrink}>
+          <AppText size={fontSize.md} color={selected ? colors.white : colors.text} style={styles.shrink}>
             {label}
             {prep ? (
-              <AppText size={fontSize.xs} color={colors.muted}>
+              <AppText size={fontSize.sm} color={selected ? colors.onFillSoft : colors.muted}>
                 {` · ${prep}`}
               </AppText>
             ) : null}
@@ -98,21 +98,21 @@ function DraftItem({ linked, checked, choice, onToggle, onChoose, onSearch }: It
       <View style={styles.tags}>
         <View style={styles.confidence}>
           <View style={[styles.confidenceDot, { backgroundColor: confidenceColors(colors)[item.confidence] }]} />
-          <AppText size={fontSize.xs} weight={600} color={colors.text2}>
+          <AppText size={fontSize.sm} color={colors.muted}>
             {CONFIDENCE_LABEL[item.confidence]}
           </AppText>
         </View>
         {allergy ? <AllergenBadge /> : null}
       </View>
       {candidates.length ? (
-        <View role="radiogroup" accessibilityLabel={`Alimento da TACO para ${item.name}`} style={styles.candidates}>
+        <View role="radiogroup" accessibilityLabel={`Alimento da tabela para ${item.name}`} style={styles.candidates}>
           {candidates.map((food) => (
             <Candidate key={food.id} food={food} selected={choice === food.id} onSelect={() => onChoose(food.id)} />
           ))}
         </View>
       ) : (
         <View style={styles.missing}>
-          <AppText size={fontSize.sm} color={colors.muted}>
+          <AppText size={fontSize.base} color={colors.muted}>
             Sem correspondência na TACO.
           </AppText>
           <Button label={`Buscar ${item.name}`} variant="text" onPress={() => onSearch(item.name)} />
@@ -168,12 +168,12 @@ export function PhotoDraft({ draft, allergyDetails, onAddFoods, onSearch }: Prop
     );
   return (
     <View testID="photo-draft" style={styles.root}>
-      <AppText heading size={fontSize.md} weight={800} accessibilityRole="header">
+      <AppText heading size={fontSize.xl} accessibilityRole="header">
         Itens na foto
       </AppText>
       {draft.items.length ? (
         <>
-          <AppText size={fontSize.xs} color={colors.muted} lineHeight={18}>
+          <AppText size={fontSize.base} color={colors.muted}>
             Confira cada item. Eles entram na medida caseira padrão e você ajusta as porções no prato.
           </AppText>
           <View role="list" aria-label="Itens na foto" style={styles.list}>
@@ -191,7 +191,7 @@ export function PhotoDraft({ draft, allergyDetails, onAddFoods, onSearch }: Prop
           </View>
         </>
       ) : (
-        <AppText size={fontSize.sm} color={colors.text2}>
+        <AppText size={fontSize.md}>
           Nenhum alimento identificado com segurança. Busque os itens abaixo.
         </AppText>
       )}
@@ -199,13 +199,13 @@ export function PhotoDraft({ draft, allergyDetails, onAddFoods, onSearch }: Prop
         <Notice tone="attention">
           <View style={styles.doubts}>
             <View style={styles.doubtsHead}>
-              <Info size={15} color={colors.amber700} />
-              <AppText size={fontSize.sm} weight={700} color={colors.amber700}>
+              <Info size={18} color={colors.text} />
+              <AppText size={fontSize.md}>
                 Incertezas
               </AppText>
             </View>
             {draft.uncertainties.map((doubt) => (
-              <AppText key={doubt} size={fontSize.sm} lineHeight={20} color={colors.amber900}>
+              <AppText key={doubt} size={fontSize.md}>
                 {`• ${doubt}`}
               </AppText>
             ))}
@@ -226,28 +226,21 @@ export function PhotoDraft({ draft, allergyDetails, onAddFoods, onSearch }: Prop
 
 const useStyles = makeStyles((colors) => ({
   root: { gap: 12 },
-  list: { gap: 12 },
-  item: {
-    gap: 6,
-    padding: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    backgroundColor: colors.surface3,
-  },
+  list: { gap: 0 },
+  item: { gap: 6, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
   check: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: MIN_TOUCH, alignSelf: "stretch" },
   disabled: { opacity: 0.6 },
   box: {
     width: 22,
     height: 22,
     borderRadius: 6,
-    borderWidth: 2,
-    borderColor: colors.slate400,
-    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.inkOff,
+    backgroundColor: "transparent",
     alignItems: "center",
     justifyContent: "center",
   },
-  boxOn: { backgroundColor: colors.green600, borderColor: colors.green600 },
+  boxOn: { backgroundColor: colors.fill, borderColor: colors.fill },
   name: { flex: 1, minWidth: 0 },
   tags: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, paddingLeft: 32 },
   confidence: { flexDirection: "row", alignItems: "center", gap: 6 },
@@ -258,18 +251,16 @@ const useStyles = makeStyles((colors) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    minHeight: 34,
+    minHeight: 40,
     paddingVertical: 6,
     paddingHorizontal: 12,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderRadius: 12,
+    backgroundColor: colors.surface2,
   },
-  radioOn: { borderColor: colors.green600, backgroundColor: colors.mint50 },
+  radioOn: { backgroundColor: colors.fill },
   pressed: { transform: [{ scale: 0.97 }] },
-  dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: colors.slate400 },
-  dotOn: { borderColor: colors.green600, backgroundColor: colors.green600 },
+  dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 1.5, borderColor: colors.inkOff },
+  dotOn: { borderColor: colors.white, backgroundColor: "transparent", borderWidth: 4 },
   shrink: { flexShrink: 1 },
   missing: { gap: 2, paddingLeft: 32 },
   doubts: { gap: 4 },

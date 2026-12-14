@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "../icons";
 import { doseBand, doseRuler, type MedicationKey } from "../../lib/injection";
 
 type Props = { medKey: MedicationKey; mg: number };

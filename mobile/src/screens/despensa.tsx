@@ -1,5 +1,5 @@
 import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
-import { Plus, Search } from "lucide-react-native";
+import { Plus, Search } from "@/components/ui/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, type LayoutChangeEvent, type ScrollView, type View } from "react-native";
 import { COOK_COPY } from "@shared/lib/cook-timer";
@@ -82,7 +82,7 @@ const CANCELLED = "Solicitação cancelada. Você pode tentar novamente.";
 const qtyText = (quantity: number | null) => (quantity === null ? "" : String(quantity));
 
 /**
- * Despensa (conceito 06): "Use primeiro" no topo, atalhos da lista e da foto, receitas em carrossel e os alimentos por
+ * Despensa: "Use primeiro" no topo, atalhos da lista e da foto, receitas em carrossel e os alimentos por
  * local. Adicionar (e revisar), a lista de compras e os básicos das receitas abrem em folhas. O contêiner guarda o
  * estado e as ações (AGENTE-04, AGENTE-06, AGENTE-10, IA-X4); cada andamento e erro aparece onde a ação começou.
  */
@@ -390,7 +390,7 @@ export function DespensaScreen() {
           expanded={isSearching}
           onPress={isSearching ? closeSearch : () => setSearching(true)}
         />
-        <IconButton icon={Plus} variant="header" tone="primary" accessibilityLabel={ADD_PANTRY_TITLE} onPress={() => setAdding(true)} />
+        <IconButton icon={Plus} variant="header" accessibilityLabel={ADD_PANTRY_TITLE} onPress={() => setAdding(true)} />
       </>
     ),
   };

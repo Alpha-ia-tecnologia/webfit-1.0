@@ -1,5 +1,6 @@
 import { useApp } from "../lib/context";
 import { localDate, localTime, uid } from "../lib/domain";
+import { withMealItems } from "../lib/day-plate";
 import { fmtRelDate } from "../lib/format";
 import { cloneMealItems, defaultMealCategory, mealEntry } from "../lib/meals";
 import { diarySchema, type DiaryEntry, type InjectionEntry, type MealItem } from "../types";
@@ -65,6 +66,26 @@ export function useDiaryActions() {
     );
   };
 
+  /** Troca os alimentos de uma refeição (a porção no anel, um que saiu); sem nenhum, o registro sai. */
+  const changeMealItems = (id: string, items: MealItem[], message: string) => {
+    let before: DiaryEntry | null = null;
+    return commit(
+      (s) => {
+        before = s.diary.find((item) => item.id === id) ?? null;
+        return withMealItems(s, id, items, new Date().toISOString());
+      },
+      message,
+      {
+        label: "Desfazer",
+        onAction: () =>
+          void commit(
+            (s) => (before ? { ...s, diary: [...s.diary.filter((item) => item.id !== id), before] } : s),
+            "Refeição como estava.",
+          ),
+      },
+    );
+  };
+
   const removeInjection = (id: string) => {
     let removed: InjectionEntry | null = null;
     void commit(
@@ -119,5 +140,5 @@ export function useDiaryActions() {
     );
   };
 
-  return { addWater, logMood, removeEntry, removeInjection, repeatMeal };
+  return { addWater, changeMealItems, logMood, removeEntry, removeInjection, repeatMeal };
 }

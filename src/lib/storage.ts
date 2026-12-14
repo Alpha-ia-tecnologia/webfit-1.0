@@ -2,11 +2,20 @@ import { reviewAiConsent } from "./consent";
 import { LABEL_PHOTO_ERRORS } from "./label-read";
 import { stateSchema, type AppState } from "../types";
 import { LAST_BACKUP_KEY } from "./space";
+import { keyValueSyncBaseStore } from "./server-sync";
+import { attachmentRefs, joinAttachments, splitAttachments } from "./attachments";
 const DB = "webfit-personal-v1";
+/** v2: anexos (fotos de refeição, arquivos de exame) num depósito próprio, fora do registro (attachments.ts). */
+const DB_VERSION = 2;
+const STORES = ["state", "files"];
 async function open() {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const r = indexedDB.open(DB, 1);
-    r.onupgradeneeded = () => r.result.createObjectStore("state");
+    const r = indexedDB.open(DB, DB_VERSION);
+    r.onupgradeneeded = () => {
+      // Registros antigos, com os anexos dentro, continuam válidos: a próxima gravação os separa.
+      if (!r.result.objectStoreNames.contains("state")) r.result.createObjectStore("state");
+      if (!r.result.objectStoreNames.contains("files")) r.result.createObjectStore("files");
+    };
     r.onsuccess = () => {
       r.result.onversionchange = () => r.result.close();
       resolve(r.result);
@@ -21,14 +30,25 @@ export async function loadState(): Promise<AppState | null> {
   const raw = await readRaw();
   return raw === undefined ? null : reviewAiConsent(stateSchema.parse(raw));
 }
+/** O estado salvo, remontado com os anexos (também é o que a tela de recuperação exporta). */
 export async function readRaw(): Promise<unknown> {
   const db = await open();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction("state", "readonly");
+    const tx = db.transaction(STORES, "readonly");
     const r = tx.objectStore("state").get("current");
+    const files = new Map<string, string>();
+    r.onsuccess = () => {
+      const store = tx.objectStore("files");
+      for (const ref of attachmentRefs(r.result)) {
+        const f = store.get(ref);
+        f.onsuccess = () => {
+          if (typeof f.result === "string") files.set(ref, f.result);
+        };
+      }
+    };
     tx.oncomplete = () => {
       db.close();
-      resolve(r.result);
+      resolve(r.result === undefined ? undefined : joinAttachments(r.result, (ref) => files.get(ref)));
     };
     tx.onabort = tx.onerror = () => {
       db.close();
@@ -36,40 +56,56 @@ export async function readRaw(): Promise<unknown> {
     };
   });
 }
+/**
+ * Grava o estado (registro + anexos novos) e apaga os anexos que nenhum registro usa mais, tudo na mesma
+ * transação: ou fica a versão nova inteira, ou a anterior. `accept` decide pelo registro salvo até agora.
+ */
+function writeState(state: AppState, accept: (old: AppState | undefined) => boolean): Promise<void> {
+  const { record, files } = splitAttachments(state);
+  return open().then(
+    (db) =>
+      new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORES, "readwrite");
+        const store = tx.objectStore("state");
+        const fileStore = tx.objectStore("files");
+        const r = store.get("current");
+        let conflict = false;
+        r.onsuccess = () => {
+          if (!accept(r.result as AppState | undefined)) {
+            conflict = true;
+            tx.abort();
+            return;
+          }
+          store.put(record, "current");
+          const keys = fileStore.getAllKeys();
+          keys.onsuccess = () => {
+            const existing = new Set(keys.result.map(String));
+            for (const [key, dataUrl] of files) if (!existing.has(key)) fileStore.put(dataUrl, key);
+            for (const key of existing) if (!files.has(key)) fileStore.delete(key);
+          };
+        };
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onabort = tx.onerror = () => {
+          db.close();
+          reject(
+            new Error(
+              conflict
+                ? "Os dados foram alterados em outra aba. Recarregue esta página antes de continuar."
+                : "Não foi possível salvar. Verifique o espaço disponível no navegador; seus dados anteriores foram preservados.",
+            ),
+          );
+        };
+      }),
+  );
+}
 export async function saveState(state: AppState) {
   const parsed = stateSchema.parse(state);
-  const db = await open();
-  return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction("state", "readwrite");
-    const store = tx.objectStore("state");
-    const r = store.get("current");
-    let conflict = false;
-    r.onsuccess = () => {
-      const old = r.result as AppState | undefined;
-      if (
-        old
-          ? old.userId !== parsed.userId || old.revision !== parsed.revision - 1
-          : parsed.revision !== 1
-      ) {
-        conflict = true;
-        tx.abort();
-      } else store.put(parsed, "current");
-    };
-    tx.oncomplete = () => {
-      db.close();
-      resolve();
-    };
-    tx.onabort = tx.onerror = () => {
-      db.close();
-      reject(
-        new Error(
-          conflict
-            ? "Os dados foram alterados em outra aba. Recarregue esta página antes de continuar."
-            : "Não foi possível salvar. Verifique o espaço disponível no navegador; seus dados anteriores foram preservados.",
-        ),
-      );
-    };
-  });
+  return writeState(parsed, (old) =>
+    old ? old.userId === parsed.userId && old.revision === parsed.revision - 1 : parsed.revision === 1,
+  );
 }
 /**
  * Troca o estado inteiro por outro de dono ou revisão diferentes (entrar na conta: adotar os dados do
@@ -77,41 +113,15 @@ export async function saveState(state: AppState) {
  */
 export async function replaceState(next: AppState, expected: Pick<AppState, "userId" | "revision">) {
   const parsed = stateSchema.parse(next);
-  const db = await open();
-  return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction("state", "readwrite");
-    const store = tx.objectStore("state");
-    const r = store.get("current");
-    let conflict = false;
-    r.onsuccess = () => {
-      const old = r.result as AppState | undefined;
-      // Sem nada salvo (primeiro acesso), vale a troca; com algo salvo, precisa ser o que a tela mostra.
-      if (old && (old.userId !== expected.userId || old.revision !== expected.revision)) {
-        conflict = true;
-        tx.abort();
-      } else store.put(parsed, "current");
-    };
-    tx.oncomplete = () => {
-      db.close();
-      resolve();
-    };
-    tx.onabort = tx.onerror = () => {
-      db.close();
-      reject(
-        new Error(
-          conflict
-            ? "Os dados foram alterados em outra aba. Recarregue esta página antes de continuar."
-            : "Não foi possível salvar. Verifique o espaço disponível no navegador; seus dados anteriores foram preservados.",
-        ),
-      );
-    };
-  });
+  // Sem nada salvo (primeiro acesso), vale a troca; com algo salvo, precisa ser o que a tela mostra.
+  return writeState(parsed, (old) => !old || (old.userId === expected.userId && old.revision === expected.revision));
 }
 export async function clearState() {
   const db = await open();
   return new Promise<void>((resolve, reject) => {
-    const tx = db.transaction("state", "readwrite");
+    const tx = db.transaction(STORES, "readwrite");
     tx.objectStore("state").clear();
+    tx.objectStore("files").clear();
     tx.oncomplete = () => {
       db.close();
       resolve();
@@ -128,6 +138,12 @@ export function downloadJson(value: unknown, name: string) {
     name,
   );
 }
+/** Base da cópia no servidor neste navegador (server-sync.ts), fora dos dados salvos. */
+export const syncBaseStore = keyValueSyncBaseStore({
+  get: (key) => localStorage.getItem(key),
+  set: (key, value) => localStorage.setItem(key, value),
+  remove: (key) => localStorage.removeItem(key),
+});
 /** Data do último backup exportado neste navegador (conveniência local, fora dos dados salvos). */
 export function readLastBackup(): string | null {
   try {

@@ -14,8 +14,8 @@ import {
   planAnchor,
   planDayStatus,
   planForDay,
-  planMealAction,
   planMealStates,
+  plannedAction,
   planWeek,
   shoppingTileText,
   swapStatus,
@@ -84,12 +84,12 @@ test("opções do item: original sempre primeiro, trocas sem alergênico declara
   assert.deepEqual(itemOptions(bread, allergenTokens("Alergia a trigo")), ["arroz branco cozido"]);
 });
 
-test("variação da refeição: troca sem medida nem gramas, lista as outras opções e mantém o resto", () => {
+test("variação da refeição: troca com porção que vale o mesmo, lista as outras opções e mantém o resto", () => {
   const { meal, swaps } = variantMeal(almoco, 1, []);
   assert.deepEqual(meal.itens[0], {
     alimento: "arroz integral cozido",
-    medidaCaseira: "",
-    gramas: null,
+    medidaCaseira: "4 colheres de sopa",
+    gramas: 100,
     trocas: ["arroz branco cozido", "batata cozida"],
   });
   assert.equal(meal.itens[1]!.alimento, "lentilha cozida");
@@ -185,16 +185,16 @@ test("refeições do plano registradas hoje: regra de contagem por categoria e h
 });
 
 test("'Comi esta': registra direto só com todos os itens na TACO e sem alergênico", () => {
-  const lunch = planMealAction(almoco, { allergyDetails: "" });
+  const lunch = plannedAction("Almoço", almoco.itens, { allergyDetails: "" });
   assert.equal(lunch.category, "Almoço");
   assert.deepEqual(logged(lunch), ["taco-3:100", "taco-561:100", "taco-410:100", "taco-78:30"]);
 
-  const breakfast = planMealAction(cafe, { allergyDetails: "" });
+  const breakfast = plannedAction("Café da manhã", cafe.itens, { allergyDetails: "" });
   assert.equal(breakfast.kind, "review");
   assert.match(breakfast.kind === "review" ? breakfast.preset.note : "", /Não encontrados na TACO: café com leite/);
   assert.equal(breakfast.kind === "review" ? breakfast.preset.category : "", "Café da manhã");
 
-  const allergic = planMealAction(almoco, { allergyDetails: "Tenho alergia a frango" });
+  const allergic = plannedAction("Almoço", almoco.itens, { allergyDetails: "Tenho alergia a frango" });
   assert.equal(allergic.kind, "review");
   assert.match(
     allergic.kind === "review" ? allergic.preset.note : "",
@@ -202,9 +202,10 @@ test("'Comi esta': registra direto só com todos os itens na TACO e sem alergên
   );
   assert.ok(allergic.kind === "review" && allergic.preset.items.every((i) => i.food.id !== "taco-410"));
 
-  const swapped = planMealAction(variantMeal(almoco, 2, []).meal, { allergyDetails: "" });
-  assert.deepEqual(logged(swapped), ["taco-91:90", "taco-561:100", "taco-410:100", "taco-78:30"]);
-  assert.equal(planMealAction(jantar, { allergyDetails: "" }).kind, "review");
+  const swapped = plannedAction("Almoço", variantMeal(almoco, 2, []).meal.itens, { allergyDetails: "" });
+  // Batata cozida no lugar de 100 g de arroz: as mesmas calorias, em colheres inteiras.
+  assert.deepEqual(logged(swapped), ["taco-91:240", "taco-561:100", "taco-410:100", "taco-78:30"]);
+  assert.equal(plannedAction("Jantar", jantar.itens, { allergyDetails: "" }).kind, "review");
 });
 
 test("textos: estado das trocas, registro e prévia de outro dia", () => {
@@ -239,7 +240,7 @@ test("sem mutação e sem números ou incentivos de peso, calorias ou metas nos 
     planForDay(plan, { anchor: T, date, allergyDetails: "", extra: { 1: 2 } }),
   );
   const status = planDayStatus(plan, diary, T);
-  plan.refeicoes.forEach((meal) => planMealAction(meal, { allergyDetails: "Tenho alergia a frango" }));
+  plan.refeicoes.forEach((meal) => plannedAction("Almoço", meal.itens, { allergyDetails: "Tenho alergia a frango" }));
   assert.equal(JSON.stringify(plan), before);
   assert.equal(JSON.stringify(diary), diaryBefore);
 

@@ -49,14 +49,14 @@ nano caddy.env
 ```
 
 Em `.env.production`, preencha `WEBFIT_PUBLIC_URL`, `DATABASE_URL` (porta em que o banco atende na VPS) e
-as chaves de IA (as mesmas do `.env.local` do computador). Em `caddy.env`, só o domínio (`WEBFIT_DOMAIN`):
+a chave de IA (`ANTHROPIC_API_KEY`; o perfil de `ant auth login` do computador não vale na VPS). Em `caddy.env`, só o domínio (`WEBFIT_DOMAIN`):
 o Caddy não recebe a senha do banco nem as chaves. `WEBFIT_AI_DAILY_LIMIT` é o número de pedidos ao
 agente por conta e por dia; o dono do servidor não tem limite.
 
 ## 4. Banco de dados
 
-As migrações `0001`–`0016` (contas inclusas) **já estão aplicadas** no banco `nutri` usado no
-desenvolvimento. Se for outro banco, aplique-as com um usuário administrador:
+Aplique as migrações pendentes com um usuário administrador (`npm run db:status` mostra quais faltam; o
+servidor não sobe com migração pendente). Em atualizações, rode antes de subir a versão nova:
 
 ```sh
 read -rsp "URL do banco com o usuário administrador (não aparece na tela): " ADMIN_DB_URL; echo
@@ -203,16 +203,52 @@ Se a versão trouxer migração nova, rode o `db:migrate` do passo 4 antes.
 
 ## 10. Segurança do banco
 
-Hoje o banco aceita conexões pela internet na porta 5442 **sem SSL** (`sslmode=disable`): a senha e os
-dados trafegam sem criptografia. Depois de publicar, o app usa o banco pela própria VPS e a porta pode ser
-fechada para fora:
+O banco não pode ficar aberto para a internet. Com o PostgreSQL em contêiner publicado como
+`0.0.0.0:5442->5432`, a senha e os dados de saúde trafegam sem criptografia (`sslmode=disable`) para
+qualquer um que alcance a porta.
+
+**`ufw deny 5442` não resolve.** O Docker grava as próprias regras no iptables antes das do ufw: uma
+porta publicada pelo Docker continua aberta mesmo com o ufw negando. A correção é publicar a porta só no
+endereço local da VPS. O app (`network_mode: host`) continua usando `localhost:5442` sem mudança.
+
+1. Faça um backup antes (seção 8) e veja como a porta está publicada hoje:
+
+   ```sh
+   docker ps --format '{{.Names}}  {{.Ports}}'
+   ```
+
+   `0.0.0.0:5442->5432/tcp` (ou `:::5442`) significa aberto para a internet.
+
+2. Republique só em `127.0.0.1`, mantendo o mesmo volume de dados:
+   - **Criado por compose:** no `docker-compose.yml` do banco, troque `"5442:5432"` por
+     `"127.0.0.1:5442:5432"` e rode `docker compose up -d` naquela pasta.
+   - **Criado por `docker run`:** veja o volume com
+     `docker inspect -f '{{json .Mounts}}' NOME_DO_CONTEINER`, pare e remova o contêiner
+     (`docker stop` e `docker rm`; o volume nomeado continua) e crie de novo com a mesma imagem, o mesmo
+     volume e `-p 127.0.0.1:5442:5432`.
+
+3. Confira: `docker ps` deve mostrar `127.0.0.1:5442->5432/tcp`. Do seu computador, fora da VPS,
+   `nc -vz IP_DA_VPS 5442` precisa falhar. Se a hospedagem tiver firewall próprio (grupo de segurança,
+   painel), feche a 5442 lá também.
+
+4. Troque as senhas. Elas já trafegaram sem criptografia:
+
+   ```sh
+   docker exec -it NOME_DO_CONTEINER psql -U postgres -c '\password postgres'
+   docker exec -it NOME_DO_CONTEINER psql -U postgres -c '\password webfit_app'
+   ```
+
+   Atualize o `DATABASE_URL` em `deploy/.env.production` e reinicie o app (`docker compose up -d`).
+
+**Acesso do computador (desenvolvimento):** use um túnel SSH, que criptografa o caminho:
 
 ```sh
-sudo ufw deny 5442/tcp     # ou a regra equivalente do firewall da sua hospedagem
+ssh -N -L 5442:127.0.0.1:5442 usuario@IP_DA_VPS
 ```
 
-Se ainda precisar acessar o banco do computador (desenvolvimento), use um túnel SSH em vez da porta aberta:
-`ssh -L 5442:127.0.0.1:5442 usuario@IP_DA_VPS`. Troque também a senha do usuário administrador do banco.
+Com o túnel aberto, o `.env.local` aponta para `127.0.0.1:5442`; `sslmode=disable` passa a ser aceitável,
+porque o tráfego não sai do túnel. **Testes de banco** (`npm run test:db`) criam e apagam contas: rode-os
+só com `TEST_DATABASE_URL` apontando para um banco de testes, nunca o `nutri`.
 
 ## App de celular
 

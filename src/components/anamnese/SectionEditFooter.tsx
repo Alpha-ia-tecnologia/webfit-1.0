@@ -1,4 +1,4 @@
-import { Check } from "lucide-react";
+import { Check } from "../icons";
 import { useApp } from "../../lib/context";
 import { goalChangePreview, SECTION_EDIT_COPY } from "../../lib/profile-summary";
 import type { Draft } from "../../types";

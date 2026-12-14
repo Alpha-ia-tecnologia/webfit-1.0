@@ -47,7 +47,7 @@ export function DateWheels({ label, hint, error, value, minYear, maxYear, initia
       hint={hint}
       error={error}
       right={
-        <AppText size={fontSize.xs} weight={600} color={parsed ? colors.green700 : colors.muted}>
+        <AppText size={fontSize.sm} color={parsed ? colors.text : colors.muted}>
           {parsed ? longDate(value) : "Role para escolher"}
         </AppText>
       }

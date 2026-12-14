@@ -1,0 +1,199 @@
+/* As opções do agente sobre o pano: pratos que passam para o lado e a porção na borda do que está no meio. */
+.meal-turn {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.meal-turn .considered-chips {
+  margin-bottom: 10px;
+}
+.turn-cloth {
+  position: relative;
+  height: 292px;
+  overflow: hidden;
+}
+/* No celular o pano encosta nas bordas da tela. */
+@media (max-width: 800px) {
+  .turn-cloth {
+    margin-inline: -16px;
+  }
+}
+.turn-track {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  padding-inline: calc(50% - 130px);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.turn-track::-webkit-scrollbar {
+  display: none;
+}
+.turn-slide {
+  display: grid;
+  flex: 0 0 260px;
+  place-items: center;
+  scroll-snap-align: center;
+}
+.turn-plate {
+  display: grid;
+  place-items: center;
+  width: 204px;
+  height: 204px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--wf-mesa-plate);
+  color: var(--wf-mesa-plate-ink);
+  /* A beira do prato é um fio; a sombra é chapada, como no Hoje. */
+  box-shadow:
+    0 8px 0 var(--shade),
+    inset 0 0 0 20px var(--wf-mesa-plate),
+    inset 0 0 0 21px var(--wf-mesa-plate-track);
+}
+.turn-plate:focus-visible {
+  outline: 3px solid var(--wf-mesa-plate-ink);
+  outline-offset: -8px;
+}
+.turn-arts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 136px;
+}
+.turn-arts .food-art {
+  width: 56px;
+  height: 56px;
+  transform: scale(var(--grow));
+  transition: transform 0.2s var(--wf-ease);
+}
+.turn-plate[data-arts="1"] .food-art {
+  width: 92px;
+  height: 92px;
+}
+.turn-plate:is([data-arts="4"], [data-arts="5"]) .food-art {
+  width: 44px;
+  height: 44px;
+}
+/* O verso: o que tem no prato e quanto. */
+.turn-lines {
+  display: grid;
+  gap: 3px;
+  width: 142px;
+  font-size: var(--wf-fs-sm);
+  line-height: 1.2;
+}
+.turn-lines > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  white-space: nowrap;
+  color: var(--wf-mesa-plate-ink-2);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.turn-lines > span > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--wf-mesa-plate-ink);
+}
+/* O anel fica por cima do prato do meio: só a alça recebe o toque, o resto passa para a roda de pratos. */
+.turn-cloth > .dial {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 280px;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+.turn-cloth .dial-track {
+  stroke: color-mix(in srgb, var(--wf-mesa-plate) 60%, transparent);
+  stroke-width: 5;
+}
+.turn-cloth .dial-arc {
+  stroke-width: 5;
+}
+.turn-cloth .dial-knob {
+  pointer-events: auto;
+}
+.turn-name {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0 0;
+  font-size: var(--wf-fs-2xl);
+  line-height: 1.15;
+}
+.turn-name span {
+  flex-shrink: 0;
+  font-size: var(--wf-fs-lg);
+  color: var(--wf-mesa-ink-2);
+}
+.turn-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 8px 0 0;
+  padding: 0;
+  font-size: var(--wf-fs-lg);
+  list-style: none;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.turn-facts li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.turn-facts .turn-left {
+  margin-left: auto;
+  color: var(--wf-mesa-ink-2);
+}
+.turn-allergen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-size: var(--wf-fs-md);
+}
+.turn-allergen svg {
+  flex-shrink: 0;
+  color: var(--wf-mesa-tomato);
+}
+.turn-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+.turn-actions .btn {
+  flex: 1;
+  min-height: 48px;
+  font-size: var(--wf-fs-lg);
+}
+.turn-actions .btn[aria-disabled="true"],
+.turn-actions .btn[aria-disabled="true"]:hover {
+  background: var(--wf-mesa-wash);
+  color: var(--wf-mesa-ink);
+  filter: none;
+}
+.turn-actions > button:not(.btn) {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 14px;
+  background: var(--wf-mesa-panel-2);
+  color: var(--wf-mesa-ink);
+}
+.turn-actions > button:not(.btn):disabled {
+  color: var(--wf-mesa-ink-off);
+}
+@media (prefers-reduced-motion: reduce) {
+  .turn-arts .food-art {
+    transition: none;
+  }
+}

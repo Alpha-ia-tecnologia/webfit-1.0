@@ -1,4 +1,4 @@
-import { CircleCheck, EyeOff } from "lucide-react-native";
+import { CircleCheck, EyeOff } from "@/components/ui/icons";
 import { useEffect, useId, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
@@ -18,9 +18,10 @@ import type { Draft, Goals, Profile } from "@shared/types";
 import { webAttrs } from "@/components/refeicao/web-a11y";
 import { CareChips } from "@/components/espaco/care-chips";
 import { AppText, Button, IconTile, Pill } from "@/components/ui";
+import { SwitchMark } from "@/components/ui/switch";
 import { focusNode } from "@/lib/focus";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, shadows, themeDomainTone } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { PlanBody } from "./plan-energy";
 import { PlanDuo } from "./plan-duo";
 import { PlanTitle } from "./plan-title";
@@ -28,7 +29,6 @@ import { ProjectionCard } from "./projection-card";
 
 /** Depois da 4ª linha, uma pausa curta antes do plano. */
 const LOADER_TAIL_MS = 300;
-const SWITCH = { width: 46, height: 28, knob: 22, inset: 3 } as const;
 const HIDDEN = {
   "aria-hidden": true,
   accessibilityElementsHidden: true,
@@ -53,8 +53,7 @@ type Props = {
 /**
  * "Seu plano inicial, Nome" (ANAM-04, conceito 08): o que foi considerado, "Ocultar números de calorias"
  * antes de qualquer número, o corpo do plano (completo, prato ou de hábitos), água e dia lado a lado e a
- * projeção segura. Perfis sensíveis e menores recebem o plano de hábitos: sem números de peso ou energia
- * e sem projeção. O carregamento pode ser pulado e nunca bloqueia a conclusão. No app nativo não há confete.
+ * projeção segura. Perfis sensíveis e menores recebem a meta sem corte, sem projeção. O carregamento pode ser pulado e nunca bloqueia a conclusão. No app nativo não há confete.
  */
 export function PlanReveal({ profile, goals, variant, today, animate, pending, bodyHidden, onCancelPen, onToggleHideCalories }: Props) {
   const styles = useStyles();
@@ -98,14 +97,14 @@ export function PlanReveal({ profile, goals, variant, today, animate, pending, b
       <PlanTitle variant={variant} firstName={planFirstName(profile.name)} titleRef={title} />
       {isLoaderOn ? (
         <View testID="plan-loader" style={styles.loader}>
-          <AppText role="status" accessibilityLiveRegion="polite" heading size={fontSize.md} weight={700} color={colors.text}>
+          <AppText role="status" accessibilityLiveRegion="polite" heading size={fontSize.lg}>
             {PLAN_LOADER_TEXT}
           </AppText>
           <View role="list" aria-label="O que usamos" style={styles.loaderList}>
             {lines.slice(0, shown).map((line) => (
               <View key={line} role="listitem" style={styles.check}>
-                <CircleCheck size={16} color={colors.green600} />
-                <AppText size={fontSize.sm} lineHeight={18} color={colors.text2} style={styles.grow}>
+                <CircleCheck size={16} color={colors.text} />
+                <AppText size={fontSize.md} style={styles.grow}>
                   {line}
                 </AppText>
               </View>
@@ -125,12 +124,12 @@ export function PlanReveal({ profile, goals, variant, today, animate, pending, b
         <>
           {considered.length > 0 ? (
             <View role="list" aria-label="Considerado" style={styles.considered}>
-              <AppText {...HIDDEN} size={fontSize.sm} weight={600} color={colors.muted}>
+              <AppText {...HIDDEN} size={fontSize.md} color={colors.muted}>
                 Considerado:
               </AppText>
               {considered.map((item) => (
                 <View key={item.text} role="listitem" style={styles.consideredItem}>
-                  <Pill tone="neutral" variant="outline" emoji={item.emoji} style={styles.chip}>
+                  <Pill tone="neutral" emoji={item.emoji} style={styles.chip}>
                     {item.text}
                   </Pill>
                 </View>
@@ -153,7 +152,7 @@ export function PlanReveal({ profile, goals, variant, today, animate, pending, b
           ) : null}
           {pending ? (
             <View style={styles.pending}>
-              <AppText size={fontSize.sm} lineHeight={19} color={colors.text} style={styles.pendingText}>
+              <AppText size={fontSize.md} style={styles.pendingText}>
                 {`Ao concluir, registramos no diário: ${pending.text}`}
               </AppText>
               <Button label="Não registrar" variant="text" onPress={onCancelPen} />
@@ -192,62 +191,41 @@ function HideCaloriesRow({ checked, onToggle }: { checked: boolean; onToggle: ()
     >
       <IconTile tone="neutral" size="md" icon={EyeOff} />
       <View style={styles.hideText}>
-        <AppText size={fontSize.base} weight={600} lineHeight={22}>
+        <AppText size={fontSize.lg}>
           {HIDE_CALORIES_COPY.title}
         </AppText>
-        <AppText nativeID={hintId} size={fontSize.xs} lineHeight={19} color={colors.muted}>
+        <AppText nativeID={hintId} size={fontSize.sm} color={colors.muted}>
           {HIDE_CALORIES_COPY.hint}
         </AppText>
       </View>
-      <View {...HIDDEN} style={[styles.switchTrack, checked && styles.switchTrackOn]}>
-        <View style={[styles.switchKnob, checked && styles.switchKnobOn]} />
-      </View>
+      <SwitchMark value={checked} />
     </Pressable>
   );
 }
 
 const useStyles = makeStyles((colors, scheme) => ({
-  plan: { gap: 16 },
+  plan: { gap: 20 },
   loader: { gap: 10 },
   loaderList: { gap: 8, minHeight: 112 },
   check: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   grow: { flex: 1, minWidth: 0 },
   considered: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   consideredItem: { maxWidth: "100%" },
-  chip: { minHeight: 30, paddingHorizontal: 12 },
+  chip: {},
   // .plan-hide-row
   hideRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     minHeight: 56,
-    paddingVertical: 10,
-    paddingLeft: 10,
-    paddingRight: 14,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    boxShadow: shadows.card,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.borderSoft,
   },
   pressed: { opacity: 0.85 },
   hideText: { flex: 1, minWidth: 0 },
-  switchTrack: {
-    width: SWITCH.width,
-    height: SWITCH.height,
-    padding: SWITCH.inset,
-    borderRadius: radius.pill,
-    backgroundColor: colors.muted,
-  },
-  switchTrackOn: { backgroundColor: colors.green600 },
-  switchKnob: {
-    width: SWITCH.knob,
-    height: SWITCH.knob,
-    borderRadius: SWITCH.knob / 2,
-    backgroundColor: colors.white,
-    boxShadow: shadows.knob,
-  },
-  switchKnobOn: { transform: [{ translateX: SWITCH.width - SWITCH.knob - 2 * SWITCH.inset }] },
+
   // .plan-pending: tom da medicação
   pending: {
     flexDirection: "row",
@@ -255,12 +233,10 @@ const useStyles = makeStyles((colors, scheme) => ({
     alignItems: "center",
     columnGap: 12,
     rowGap: 4,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     borderRadius: 14,
-    borderWidth: 1,
-    borderColor: themeDomainTone(scheme).medication.border,
-    backgroundColor: themeDomainTone(scheme).medication.bg,
+    backgroundColor: colors.sunWash,
   },
   pendingText: { flexGrow: 1, flexShrink: 1, flexBasis: 200 },
 }));

@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp } from "lucide-react-native";
+import { ChevronDown, ChevronUp } from "@/components/ui/icons";
 import { useState } from "react";
 import { ScrollView, useWindowDimensions, View } from "react-native";
 import { recipeStatus } from "@shared/lib/pantry";
@@ -6,23 +6,23 @@ import { RECIPE_QUESTIONS_HINT, RECIPE_STALE_NOTICE, recipeGeneratedLabel } from
 import { bodyNumbers } from "@shared/lib/space";
 import { visiblePlainText } from "@shared/lib/text";
 import type { AppState, SavedRecipe } from "@shared/types";
-import { AppText, Button, Notice, RichText, StatusPill } from "@/components/ui";
+import { AppText, Button, Notice, RichText } from "@/components/ui";
 import { selectionHaptic } from "@/lib/haptics";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { RecipeCard } from "./recipe-card";
 
 /** Cartão do carrossel: 300 px, ou 78 % da tela quando ela é estreita (o web: min(300px, 78vw)). */
 const CARD_MAX = 300;
 const CARD_SHARE = 0.78;
-const CARD_GAP = 12;
+const CARD_GAP = 10;
 /** A faixa encosta na borda direita da tela (o padding da tela é de 16). */
 const SCREEN_PADDING = 16;
 
 type Props = { state: AppState; hide: boolean; today: string };
 
 /**
- * Receitas geradas (conceito 06): a última geração em carrossel; as anteriores ficam recolhidas em "Receitas
+ * Receitas geradas: a última geração em carrossel; as anteriores ficam recolhidas em "Receitas
  * anteriores (N)", cada uma com a data em que foi criada.
  */
 export function RecipeList({ state, hide, today }: Props) {
@@ -69,11 +69,11 @@ function Generation({ recipe, state, hide, today, isLatest = false }: Generation
       {!isLatest || isStale ? (
         <View style={styles.head}>
           {!isLatest ? (
-            <AppText size={fontSize.sm} weight={700} color={colors.text2}>
+            <AppText size={fontSize.md} color={colors.muted}>
               {recipeGeneratedLabel(recipe.createdAt)}
             </AppText>
           ) : null}
-          {isStale ? <StatusPill tone="neutral" label={status === "diet_changed" ? "Dieta alterada" : "Estoque alterado"} /> : null}
+          {isStale ? <AppText size={fontSize.md} color={colors.muted}>{status === "diet_changed" ? "Dieta alterada" : "Estoque alterado"}</AppText> : null}
         </View>
       ) : null}
       {isStale && (
@@ -124,23 +124,23 @@ function GenerationBody({ recipe, state, hide, today }: Omit<GenerationProps, "i
       )}
       {set.perguntas.length > 0 && (
         <View style={styles.questions}>
-          <AppText heading size={fontSize.md} weight={700} accessibilityRole="header">
+          <AppText heading size={fontSize.xl} accessibilityRole="header">
             Antes de sugerir receitas
           </AppText>
           <View role="list" style={styles.questionList}>
             {set.perguntas.map((question, i) => (
-              <AppText key={i} role="listitem" size={fontSize.base}>
+              <AppText key={i} role="listitem" size={fontSize.md}>
                 {`• ${visiblePlainText(question, hide)}`}
               </AppText>
             ))}
           </View>
-          <AppText size={fontSize.sm} color={colors.muted}>
+          <AppText size={fontSize.base} color={colors.muted}>
             {RECIPE_QUESTIONS_HINT}
           </AppText>
         </View>
       )}
       {recipe.meta.notes.map((note, i) => (
-        <AppText key={i} size={fontSize.xs} color={colors.muted}>
+        <AppText key={i} size={fontSize.sm} color={colors.muted}>
           {visiblePlainText(note, hide)}
         </AppText>
       ))}
@@ -170,16 +170,10 @@ const useStyles = makeStyles((colors) => ({
   list: { gap: 12 },
   generation: { gap: 12 },
   head: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8 },
-  /** O carrossel vai até a borda direita da tela; a sombra dos cartões não é cortada em cima nem embaixo. */
+  /** O carrossel vai até a borda direita da tela; os cartões têm a mesma altura. */
   carousel: { marginRight: -SCREEN_PADDING, flexGrow: 0 },
   carouselContent: { gap: CARD_GAP, paddingTop: 2, paddingBottom: 10, paddingRight: SCREEN_PADDING },
-  questions: {
-    gap: 8,
-    padding: 14,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
+  questions: { gap: 8 },
   questionList: { gap: 6 },
   toggle: { alignSelf: "flex-start" },
 }));

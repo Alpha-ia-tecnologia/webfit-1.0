@@ -26,19 +26,19 @@ export function KcalStat({ value, approx = false, layout = "stack", unit = "kcal
   const a11y = { accessible: true, accessibilityLabel: `${number} ${unit}`, testID } as const;
   if (layout === "inline")
     return (
-      <AppText {...a11y} heading size={fontSize.lg} weight={800} tracking={-0.02} style={styles.tabular} numberOfLines={1}>
+      <AppText {...a11y} heading size={fontSize.lg} style={styles.tabular} numberOfLines={1}>
         {number}
-        <AppText size={fontSize.sm} weight={600} tracking={0} color={colors.muted}>
+        <AppText size={fontSize.sm} color={colors.muted}>
           {` ${unit}`}
         </AppText>
       </AppText>
     );
   return (
     <View {...a11y} style={styles.stack}>
-      <AppText heading size={fontSize.xl} weight={800} tracking={-0.02} lineHeight={22} style={styles.tabular} numberOfLines={1}>
+      <AppText heading size={fontSize.xl} lineHeight={22} style={styles.tabular} numberOfLines={1}>
         {number}
       </AppText>
-      <AppText size={fontSize.xs} weight={600} color={colors.muted} lineHeight={14}>
+      <AppText size={fontSize.xs} color={colors.muted} lineHeight={14}>
         {unit}
       </AppText>
     </View>

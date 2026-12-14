@@ -1,120 +1,151 @@
-import { useLocalSearchParams } from "expo-router";
-import { Download, FileText, HeartPulse, SlidersHorizontal } from "lucide-react-native";
-import { useEffect, useRef, useState } from "react";
-import { Platform, View, type LayoutChangeEvent, type ScrollView } from "react-native";
+import { useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
+import { useCallback, useEffect, useRef, useState, type Ref } from "react";
+import { BackHandler, View } from "react-native";
 import { SETTINGS_TAB } from "@shared/lib/copy";
 import { localDate } from "@shared/lib/domain";
-import { ConsultaCard } from "@/components/espaco/consulta-card";
 import { DocumentsTab } from "@/components/espaco/documents-tab";
-import { HealthTab } from "@/components/espaco/health-tab";
-import { ProfileHero } from "@/components/espaco/profile-hero";
+import { GoalRing } from "@/components/espaco/goal-ring";
+import { PersonRow } from "@/components/espaco/person-row";
+import { ProfileAttention } from "@/components/espaco/profile-hub";
 import { SettingsTab } from "@/components/espaco/settings-tab";
+import { SpaceFacts } from "@/components/espaco/space-facts";
+import { SpaceTools, type DocumentsTool } from "@/components/espaco/space-tools";
+import { useGoalDraft } from "@/components/espaco/use-goal-draft";
+import { WaterGoal } from "@/components/espaco/water-goal";
 import { Screen } from "@/components/layout/screen";
-import { IconButton, SegmentedControl, type Segment } from "@/components/ui";
-import { isEspacoLinkTab } from "@/lib/espaco-link";
+import { IconButton } from "@/components/ui";
+import { Download, SlidersHorizontal } from "@/components/ui/icons";
+import { isEspacoLinkTab, type EspacoLinkTab } from "@/lib/espaco-link";
 import { focusNode } from "@/lib/focus";
 import { exportBackup, useLastBackup } from "@/lib/last-backup";
 import { useTimeouts } from "@/lib/timeouts";
 import { useApp } from "@/state/app-context";
-import { makeStyles } from "@/theme/theme";
 
-type Tab = "perfil" | "documentos" | "preferencias";
-/** Rótulo curto visível; o nome acessível completo contém o rótulo. */
-const TABS: readonly Segment<Tab>[] = [
-  { value: "perfil", label: "Saúde", accessibilityLabel: "Minha saúde", icon: HeartPulse },
-  {
-    value: "documentos",
-    label: "Exames",
-    accessibilityLabel: "Exames e consultas",
-    icon: FileText,
-  },
-  {
-    value: "preferencias",
-    label: SETTINGS_TAB.label,
-    accessibilityLabel: SETTINGS_TAB.ariaLabel,
-    icon: SlidersHorizontal,
-  },
-];
-/** Espera a aba "Saúde" e a lista das seções montarem antes de medir a linha "Anamnese completa". */
-const OPEN_SECTIONS_MS = 250;
-/** Folga acima da linha ao rolar até ela (o cabeçalho de vidro fica por cima do topo do conteúdo). */
-const SCROLL_MARGIN = 120;
+const TITLE = "Meu espaço";
+/** As partes que abrem por cima da frente da tela, com o próprio título no cabeçalho. */
+const PART_TITLE: Record<EspacoLinkTab, string> = {
+  documentos: "Exames e consultas",
+  preferencias: SETTINGS_TAB.ariaLabel,
+};
+/** Espera a outra parte montar antes de levar o foco a ela. */
+const FOCUS_MS = 120;
+type Opener = DocumentsTool | "ajustes";
 
-/**
- * Meu espaço (conceito 11; ScreenEspaco do web): um hub "Eu". Topo com identidade e anel da anamnese, a próxima
- * consulta acima das abas (não pula ao trocar de aba) e "Exportar meus dados" como ícone no cabeçalho.
- */
-export function EspacoScreen() {
-  const styles = useStyles();
-  const { state, notify } = useApp();
-  const { tab: requestedTab, pedido } = useLocalSearchParams<{ tab?: string; pedido?: string }>();
-  // Atalhos de outras telas abrem uma aba: preferências (conexão) ou exames ("+ → Exame" do chat).
-  // `pedido` muda a cada atalho (espacoHref): o mesmo ?tab de antes troca a aba de novo, mesmo que a
-  // pessoa tenha mudado de aba à mão com a tela montada.
-  const [tab, setTab] = useState<Tab>(isEspacoLinkTab(requestedTab) ? requestedTab : "perfil");
-  const [isHubOpen, setHubOpen] = useState(false);
-  const scrollRef = useRef<ScrollView>(null);
-  const panelRef = useRef<View>(null);
-  const panelY = useRef(0);
-  const hubToggleRef = useRef<View>(null);
-  const later = useTimeouts();
-  useEffect(() => {
-    if (isEspacoLinkTab(requestedTab)) setTab(requestedTab);
-  }, [requestedTab, pedido]);
-  const lastBackup = useLastBackup();
-  const exportData = () =>
-    void exportBackup(state, `webfit-jornada-${localDate()}.json`).catch((e: Error) => notify(e.message, "warning"));
-  // O chip "Anamnese 100%" abre as 7 seções no mosaico e leva a tela (e o foco) até a linha que as recolhe.
-  const openSections = () => {
-    setTab("perfil");
-    setHubOpen(true);
-    later(() => {
-      const toggle = hubToggleRef.current;
-      const panel = panelRef.current;
-      if (!toggle || !panel) return;
-      toggle.measureLayout(panel, (_x, y) =>
-        scrollRef.current?.scrollTo({ y: Math.max(0, panelY.current + y - SCROLL_MARGIN), animated: Platform.OS !== "web" }),
-      );
-      focusNode(toggle);
-    }, OPEN_SECTIONS_MS);
-  };
-
+/** A frente: a pessoa, as metas que se puxam, o que o app sabe dela em ícones e os atalhos. */
+function SpaceFace({ onDocuments, toolRef }: { onDocuments: (from: DocumentsTool) => void; toolRef: (key: string) => Ref<View> }) {
+  const { draft, change, save } = useGoalDraft();
+  const onSave = () => void save();
   return (
-    <Screen
-      header={{
-        variant: "large",
-        title: "Meu espaço",
-        actions: <IconButton icon={Download} variant="header" accessibilityLabel="Exportar meus dados" onPress={exportData} />,
-      }}
-      withTabBar
-      scrollRef={scrollRef}
-    >
-      <ProfileHero onOpenSections={openSections} />
-      <ConsultaCard onShowAppointments={() => setTab("documentos")} />
-      <SegmentedControl label="Seções do Meu espaço" segments={TABS} value={tab} onChange={setTab} showIcons />
-      <View
-        ref={panelRef}
-        style={styles.panel}
-        onLayout={(e: LayoutChangeEvent) => {
-          panelY.current = e.nativeEvent.layout.y;
-        }}
-      >
-        {tab === "perfil" && (
-          <HealthTab
-            onOpenPreferences={() => setTab("preferencias")}
-            isHubOpen={isHubOpen}
-            onHubToggle={() => setHubOpen((open) => !open)}
-            hubToggleRef={hubToggleRef}
-          />
-        )}
-        {tab === "documentos" && <DocumentsTab />}
-        {tab === "preferencias" && <SettingsTab lastBackup={lastBackup} onExport={exportData} />}
-      </View>
-    </Screen>
+    <View testID="space-face">
+      <PersonRow />
+      <ProfileAttention />
+      <GoalRing draft={draft} onChange={change} onSave={onSave} />
+      <WaterGoal draft={draft} onChange={change} onSave={onSave} />
+      <SpaceFacts />
+      <SpaceTools onDocuments={onDocuments} toolRef={toolRef} />
+    </View>
   );
 }
 
-const useStyles = makeStyles(() => ({
-  // As seções da aba mantêm o espaçamento do conteúdo da tela (o gap de 14 do Screen).
-  panel: { gap: 14 },
-}));
+/**
+ * Meu espaço (ScreenEspaco do web): a frente ao toque; exames e ajustes abrem por cima, com voltar no cabeçalho. O
+ * voltar do Android e o toque na aba Espaço também devolvem a frente.
+ */
+export function EspacoScreen() {
+  const { state, notify } = useApp();
+  const navigation = useNavigation();
+  const { tab: requestedPart, pedido } = useLocalSearchParams<{ tab?: string; pedido?: string }>();
+  // Atalhos de outras telas abrem uma parte. `pedido` muda a cada atalho (espacoHref): o mesmo ?tab de antes abre de
+  // novo, mesmo que a pessoa já tenha voltado à frente com a tela montada.
+  const [part, setPart] = useState<EspacoLinkTab | null>(isEspacoLinkTab(requestedPart) ? requestedPart : null);
+  const back = useRef<View>(null);
+  const tools = useRef<Record<string, View | null>>({});
+  const opener = useRef<Opener | null>(null);
+  const later = useTimeouts();
+  const lastBackup = useLastBackup();
+  useEffect(() => {
+    if (isEspacoLinkTab(requestedPart)) setPart(requestedPart);
+    else if (requestedPart === "perfil") setPart(null);
+  }, [requestedPart, pedido]);
+  const open = (next: EspacoLinkTab, from: Opener) => {
+    opener.current = from;
+    setPart(next);
+    later(() => focusNode(back.current), FOCUS_MS);
+  };
+  const close = useCallback(() => {
+    const key = opener.current;
+    opener.current = null;
+    setPart(null);
+    if (key) later(() => focusNode(tools.current[key] ?? null), FOCUS_MS);
+  }, [later]);
+  useEffect(() => {
+    const showFace = () => setPart(null);
+    const onTab = navigation.addListener("tabPress" as never, showFace);
+    // Trocar de aba deixa a frente pronta para a volta; a anamnese, aberta por cima, não mexe na parte aberta.
+    const onBlur = navigation.addListener("blur" as never, () => {
+      const tabs = navigation.getState();
+      if (tabs && tabs.routes[tabs.index]?.name !== "espaco") showFace();
+    });
+    return () => {
+      onTab();
+      onBlur();
+    };
+  }, [navigation]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!part) return undefined;
+      const press = BackHandler.addEventListener("hardwareBackPress", () => {
+        close();
+        return true;
+      });
+      return () => press.remove();
+    }, [part, close]),
+  );
+  const toolRef = (key: string) => (node: View | null) => {
+    tools.current[key] = node;
+  };
+  const exportData = () =>
+    void exportBackup(state, `webfit-jornada-${localDate()}.json`).catch((e: Error) => notify(e.message, "warning"));
+
+  if (!part)
+    return (
+      <Screen
+        key="frente"
+        header={{
+          variant: "large",
+          title: TITLE,
+          actions: (
+            <IconButton
+              ref={toolRef("ajustes")}
+              icon={SlidersHorizontal}
+              variant="header"
+              accessibilityLabel={SETTINGS_TAB.ariaLabel}
+              onPress={() => open("preferencias", "ajustes")}
+            />
+          ),
+        }}
+        withTabBar
+      >
+        <SpaceFace onDocuments={(from) => open("documentos", from)} toolRef={toolRef} />
+      </Screen>
+    );
+  // A chave troca a rolagem junto: cada parte começa do alto.
+  return (
+    <Screen
+      key={part}
+      header={{
+        variant: "default",
+        align: "start",
+        title: PART_TITLE[part],
+        back: { label: `Voltar para ${TITLE}`, onPress: close, ref: back },
+        actions:
+          part === "preferencias" ? (
+            <IconButton icon={Download} variant="header" accessibilityLabel="Exportar meus dados" onPress={exportData} />
+          ) : undefined,
+      }}
+      withTabBar
+    >
+      {part === "documentos" ? <DocumentsTab /> : <SettingsTab lastBackup={lastBackup} onExport={exportData} />}
+    </Screen>
+  );
+}

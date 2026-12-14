@@ -6,6 +6,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { requestSchema, mediaPart } from "./agent";
+import { claudeEffort, createClaudeGenerate } from "./anthropic";
 import { scanPantry } from "./pantry";
 import { slidingWindow } from "./rate-limit";
 import { registerSync, type SyncIdentity } from "./sync";
@@ -14,6 +15,7 @@ import { registerAuth } from "./auth/routes";
 import { registerAdmin } from "./auth/admin-routes";
 import { consumeAiRequest, purgeExpired, type Account } from "./auth/repo";
 import { createPool } from "./db/client";
+import { checkMigrations, type MigrationCheck } from "./db/migrations-check";
 import type pg from "pg";
 import {
   createDeepSeekGenerate,
@@ -61,18 +63,32 @@ function lanAddresses(): string[] {
 }
 /** Chaves de exemplo (MY_...) não contam como configuração. */
 const configured = (key: string | undefined) => !!key && !key.startsWith("MY_");
-/** Provedores disponíveis (nunca expõe chaves): DeepSeek é o principal, OpenAI a reserva. */
-const providers = () => ({
+/**
+ * Provedores disponíveis (nunca expõe chaves). Com a Anthropic configurada, só ela recebe os pedidos;
+ * sem ela, valem os anteriores: DeepSeek como principal e OpenAI de reserva.
+ */
+const providers = () => {
+  if (configured(process.env.ANTHROPIC_API_KEY) || !!process.env.ANTHROPIC_PROFILE)
+    return { anthropic: true, deepseek: false, openai: false };
+  return { anthropic: false, ...otherProviders() };
+};
+const otherProviders = () => ({
   deepseek: configured(process.env.DEEPSEEK_API_KEY),
   openai: configured(process.env.OPENAI_API_KEY) && !!process.env.OPENAI_MODEL,
 });
 const ready = () => {
   const available = providers();
-  return available.deepseek || available.openai;
+  return available.anthropic || available.deepseek || available.openai;
 };
-/** Só DeepSeek, só OpenAI, ou DeepSeek com a OpenAI como reserva por pedido. */
+/** Claude quando configurado; senão só DeepSeek, só OpenAI, ou DeepSeek com a OpenAI como reserva por pedido. */
 function buildGenerate(): Generate {
   const available = providers();
+  if (available.anthropic)
+    return createClaudeGenerate({
+      apiKey: configured(process.env.ANTHROPIC_API_KEY) ? process.env.ANTHROPIC_API_KEY : undefined,
+      model: process.env.ANTHROPIC_MODEL || undefined,
+      effort: claudeEffort(process.env.ANTHROPIC_EFFORT),
+    });
   const deepseek = available.deepseek
     ? createDeepSeekGenerate({
         apiKey: process.env.DEEPSEEK_API_KEY!,
@@ -187,9 +203,16 @@ registerSync(app, {
     return found ? { accountId: found.account.id } : null;
   },
 });
-// Online, o agente exige conta antes de ler o corpo (até 8 MB com fotos e laudos).
+// O corpo do agente (até 8 MB com fotos e laudos) só é lido depois do acesso conferido: online a conta,
+// no modo local o token. Contas, painel e cópia têm leitores próprios; nenhuma outra rota lê corpo.
 if (auth) app.use("/api/agent", auth.requireAccount);
-app.use("/api", express.json({ limit: "8mb" }));
+else
+  app.use("/api/agent", (req, res, next) =>
+    authorized(req)
+      ? next()
+      : res.status(403).json({ error: "Acesso inválido. Recarregue o aplicativo." }),
+  );
+app.use("/api/agent", express.json({ limit: "8mb" }));
 /** Pedidos ao agente em andamento e no último minuto, por conta (online) ou deste servidor (local). */
 const activeByKey = new Map<string, number>();
 const timesByKey = new Map<string, number[]>();
@@ -287,19 +310,21 @@ async function streamAgent(
   }
 }
 app.post("/api/agent", async (req, res) => {
-  // Online, requireAccount já conferiu a sessão (res.locals.account); no modo local vale o token.
+  // O acesso já foi conferido antes da leitura do corpo: conta da sessão (res.locals.account) ou token local.
   const account = res.locals.account as Account | undefined;
-  if (!online && !authorized(req))
-    return res
-      .status(403)
-      .json({ error: "Acesso inválido. Recarregue o aplicativo." });
   const key = account?.id ?? "local";
   if (!ready())
     return res.status(503).json({
       error:
         "O agente ainda não está conectado. Configure o serviço e tente novamente.",
     });
-  const parsed = requestSchema.safeParse(req.body);
+  // Qualquer exceção da validação vira 400: nada aqui pode derrubar o processo.
+  let parsed: ReturnType<typeof requestSchema.safeParse>;
+  try {
+    parsed = requestSchema.safeParse(req.body);
+  } catch {
+    parsed = { success: false } as typeof parsed;
+  }
   if (!parsed.success)
     return res
       .status(400)
@@ -325,38 +350,37 @@ app.post("/api/agent", async (req, res) => {
     return res
       .status(429)
       .json({ error: "Aguarde um momento antes de enviar outra solicitação." });
-  if (account) {
-    try {
-      if (!(await withinDailyLimit(account)))
-        return res.status(429).json({
-          error: `Você usou os ${online!.aiDailyLimit} pedidos ao agente de hoje. O limite volta amanhã; seus registros continuam disponíveis.`,
-          quota: true,
-        });
-    } catch {
-      return res.status(503).json({ error: "O serviço está indisponível agora. Tente de novo em instantes." });
-    }
-  }
+  // A vaga é reservada antes de qualquer await: pedidos em paralelo não passam todos pela checagem.
   startRequest(key);
   const closed = new AbortController();
   const abort = () => {
     if (!res.writableEnded) closed.abort();
   };
   res.on("close", abort);
-  const deadline = AbortSignal.timeout(TOTAL_BUDGET_MS + 5000);
-  const { mode } = parsed.data;
-  const isScan = mode === "pantry_photo" || mode === "shopping_photo";
-  if (!isScan && req.get("accept")?.includes(NDJSON_TYPE)) {
-    try {
-      await streamAgent(res, parsed.data, closed.signal, deadline);
-    } finally {
-      endRequest(key);
-      res.off("close", abort);
-    }
-    return;
-  }
   try {
-    const reply = isScan
-      ? await scanPantry(
+    if (account) {
+      let allowed: boolean;
+      try {
+        allowed = await withinDailyLimit(account);
+      } catch {
+        return res.status(503).json({ error: "O serviço está indisponível agora. Tente de novo em instantes." });
+      }
+      if (!allowed)
+        return res.status(429).json({
+          error: `Você usou os ${online!.aiDailyLimit} pedidos ao agente de hoje. O limite volta amanhã; seus registros continuam disponíveis.`,
+          quota: true,
+        });
+    }
+    const deadline = AbortSignal.timeout(TOTAL_BUDGET_MS + 5000);
+    const { mode } = parsed.data;
+    const isScan = mode === "pantry_photo" || mode === "shopping_photo";
+    if (!isScan && req.get("accept")?.includes(NDJSON_TYPE)) {
+      await streamAgent(res, parsed.data, closed.signal, deadline);
+      return;
+    }
+    try {
+      const reply = isScan
+        ? await scanPantry(
             buildGenerate(),
             mode,
             parsed.data.file!,
@@ -366,9 +390,15 @@ app.post("/api/agent", async (req, res) => {
         : await runAgent(parsed.data, agentGraph(), {
             signal: AbortSignal.any([closed.signal, deadline]),
           });
-    if (!closed.signal.aborted) res.json(reply);
+      if (!closed.signal.aborted) res.json(reply);
+    } catch (error) {
+      if (!closed.signal.aborted) respondError(res, error, deadline);
+    }
   } catch (error) {
-    if (!closed.signal.aborted) respondError(res, error, deadline);
+    // Rede de segurança: falha inesperada vira resposta, nunca rejeição solta no Express 4.
+    console.error(`[agent] falha inesperada: ${error instanceof Error ? error.name : "erro"}`);
+    if (!res.headersSent) res.status(500).json({ error: "Não foi possível obter uma resposta do agente. Tente novamente." });
+    else if (!res.writableEnded) res.end();
   } finally {
     endRequest(key);
     res.off("close", abort);
@@ -420,16 +450,44 @@ app.use(
     _req: express.Request,
     res: express.Response,
     _next: express.NextFunction,
-  ) =>
-    res
-      .status(
-        (error as { type?: string }).type === "entity.too.large" ? 413 : 400,
-      )
-      .json({
-        error:
-          "Não foi possível processar a solicitação. Confira o tamanho e o formato dos dados.",
-      }),
+  ) => {
+    // Erros de leitura do corpo (JSON inválido, grande demais) trazem status 4xx; o resto é falha nossa
+    // (banco fora do ar, exceção inesperada) e não deve parecer culpa de quem enviou.
+    const { type, status } = error as { type?: string; status?: unknown };
+    const clientError =
+      type === "entity.too.large" ? 413 : typeof status === "number" && status >= 400 && status < 500 ? status : 0;
+    if (!clientError)
+      console.error(`[http] falha inesperada: ${error instanceof Error ? error.name : "erro"}`);
+    if (res.headersSent) return;
+    res.status(clientError || 500).json({
+      error: clientError
+        ? "Não foi possível processar a solicitação. Confira o tamanho e o formato dos dados."
+        : "O serviço está indisponível agora. Tente de novo em instantes.",
+    });
+  },
 );
+// Uma promessa rejeitada sem tratamento não derruba o servidor (no Node atual, derrubaria): fica registrada
+// só pelo tipo, nunca com dados do pedido.
+process.on("unhandledRejection", (reason) => {
+  console.error(`[processo] rejeição sem tratamento: ${reason instanceof Error ? reason.name : typeof reason}`);
+});
+// Online, o banco é obrigatório: com migração pendente, o servidor não começa (cada gravação falharia com
+// "banco indisponível"). Banco fora do ar ou sem permissão de leitura só avisa: os pedidos respondem 503.
+if (online) {
+  const check: MigrationCheck = await getPool()
+    .connect()
+    .then(
+      (client) => checkMigrations(client).finally(() => client.release()),
+      (error: unknown) => ({ kind: "unknown", reason: error instanceof Error ? error.name : "erro" }) as const,
+    );
+  if (check.kind === "pending") {
+    console.error(
+      `Migrações pendentes no banco: ${check.files.join(", ")}. Rode "npm run db:migrate" (guia de publicação, passo 4) e inicie de novo.`,
+    );
+    process.exit(1);
+  }
+  if (check.kind === "unknown") console.warn(`Não foi possível conferir as migrações do banco (${check.reason}).`);
+}
 // Online: só 127.0.0.1 por padrão (o proxy HTTPS na mesma máquina é a única entrada); sem isso, a porta
 // 3000 ficaria aberta em HTTP e o X-Forwarded-For poderia ser forjado. HOST muda isso conscientemente.
 const listenHost = online ? process.env.HOST || "127.0.0.1" : lan ? "0.0.0.0" : "127.0.0.1";

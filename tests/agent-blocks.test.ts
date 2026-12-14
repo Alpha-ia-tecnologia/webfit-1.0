@@ -13,7 +13,6 @@ import {
   layoutSections,
   matchesPattern,
   mealPrep,
-  optionSummary,
   renderChatSections,
   renderChatText,
   safeEmoji,
@@ -416,16 +415,7 @@ test("weekCardLayout: título curto, combinados e sugestões vão para o cartão
   assert.deepEqual(weekCardLayout(plain), { ...plain, week: null });
 });
 
-test("optionSummary e mealPrep: resumo de uma linha e o fim do botão Registrar", () => {
-  const option = {
-    itens: [
-      { alimento: "Tortilha integral", medidaCaseira: "1", gramas: 40 },
-      { alimento: "Frango", medidaCaseira: "1", gramas: 100 },
-      { alimento: "Folhas Verdes", medidaCaseira: "1", gramas: 30 },
-      { alimento: "Iogurte", medidaCaseira: "1", gramas: 40 },
-    ],
-  };
-  assert.equal(optionSummary(option), "Tortilha integral, frango, folhas verdes");
+test("mealPrep: o fim do botão Registrar", () => {
   assert.equal(mealPrep("Jantar"), "no jantar");
   assert.equal(mealPrep("Ceia"), "na ceia");
   assert.equal(mealPrep("Café da manhã"), "no café da manhã");

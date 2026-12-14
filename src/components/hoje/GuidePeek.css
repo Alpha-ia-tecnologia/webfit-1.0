@@ -1,0 +1,88 @@
+/* Sai do ícone do agente na barra: em cima dela no celular, ao lado do menu no computador. */
+.guide-peek {
+  /* O meio da terceira das cinco abas: a barra tem 8 px à esquerda e, à direita, o "+" de 52 px e 14 px de folga. */
+  --tab: calc((100vw - 80px) / 2 + 8px);
+  position: fixed;
+  z-index: 34;
+  right: 16px;
+  bottom: calc(82px + env(safe-area-inset-bottom));
+  left: 16px;
+  display: flex;
+  justify-content: center;
+  transform-origin: calc(var(--tab) - 16px) calc(100% + 12px);
+  animation: balloon-in 0.32s var(--wf-ease) both;
+  pointer-events: none;
+}
+.guide-peek::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 1px);
+  left: calc(var(--tab) - 26px);
+  width: 22px;
+  height: 14px;
+  background: var(--wf-mesa-ink);
+  clip-path: path("M0 0 H22 C14 2 9 7 5 14 C6 8 4 3 0 0 Z");
+}
+.guide-peek > div {
+  display: flex;
+  align-items: center;
+  border-radius: 20px;
+  background: var(--wf-mesa-ink);
+  color: var(--wf-mesa-page);
+  font-size: var(--wf-fs-lg);
+  line-height: 1.25;
+  pointer-events: auto;
+}
+.guide-peek-say {
+  position: relative;
+  min-height: 52px;
+  padding: 12px 4px 12px 18px;
+  border-radius: 20px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.guide-peek-close {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 20px;
+  color: inherit;
+}
+.guide-peek .talk-dots i {
+  background: currentColor;
+}
+.guide-peek button:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: -5px;
+}
+@media (min-width: 801px) {
+  .guide-peek {
+    top: 197px;
+    right: auto;
+    bottom: auto;
+    left: 216px;
+    max-width: 340px;
+    transform-origin: -12px 24px;
+  }
+  .guide-peek::after {
+    top: 18px;
+    left: -13px;
+    width: 14px;
+    height: 18px;
+    clip-path: path("M14 0 V18 C12 12 7 7 0 5 C6 6 12 4 14 0 Z");
+  }
+}
+@media (min-width: 1101px) {
+  .guide-peek {
+    top: 201px;
+    left: 252px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-peek {
+    animation: none;
+  }
+}

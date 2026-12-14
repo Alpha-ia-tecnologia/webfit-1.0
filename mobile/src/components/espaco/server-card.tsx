@@ -1,4 +1,4 @@
-import { Wifi } from "lucide-react-native";
+import { Wifi } from "@/components/ui/icons";
 import { useState } from "react";
 import { View } from "react-native";
 import { DISCOVERY_DECLINED } from "@shared/lib/server-discovery";
@@ -60,13 +60,13 @@ export function ServerCard({ embedded = false }: { embedded?: boolean } = {}) {
     <>
       {embedded ? null : (
         <View style={styles.headRow}>
-          <Wifi size={18} color={colors.green700} />
-          <AppText heading size={fontSize.lg} weight={700} style={styles.grow} accessibilityRole="header">
+          <Wifi size={18} color={colors.text} />
+          <AppText heading size={fontSize["2xl"]} style={styles.grow} accessibilityRole="header">
             Servidor do agente
           </AppText>
         </View>
       )}
-      <AppText size={fontSize.xs} color={colors.muted} lineHeight={19}>
+      <AppText size={fontSize.sm} color={colors.muted}>
         O agente usa o servidor do WebFit no seu computador. Na mesma Wi-Fi o app volta sozinho ao
         servidor que você já usa; um servidor novo só é usado depois que você confirmar. Se o
         endereço mudar, toque em Procurar na rede ou informe o endereço mostrado no computador.
@@ -80,11 +80,11 @@ export function ServerCard({ embedded = false }: { embedded?: boolean } = {}) {
         autoCorrect={false}
         keyboardType="url"
       />
-      <AppText size={fontSize.xs} color={aiReady ? colors.green700 : colors.muted}>
+      <AppText size={fontSize.sm} color={aiReady ? colors.text : colors.muted}>
         {aiReady ? `Conectado a ${apiUrl}` : `Sem conexão com ${apiUrl}`}
       </AppText>
       {!aiReady && apiError ? (
-        <AppText size={fontSize["2xs"]} color={colors.errorText} lineHeight={16}>
+        <AppText size={fontSize.xs} color={colors.errorText}>
           {apiError}
         </AppText>
       ) : null}
@@ -106,7 +106,7 @@ export function ServerCard({ embedded = false }: { embedded?: boolean } = {}) {
         />
       </View>
       {embedded ? (
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={18}>
+        <AppText size={fontSize.sm} color={colors.muted}>
           Para quem configura: no computador, rode npm run dev:lan.
         </AppText>
       ) : null}

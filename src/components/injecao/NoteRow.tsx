@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ChevronDown, NotebookPen } from "lucide-react";
+import { ChevronDown, NotebookPen } from "../icons";
 import { Field } from "../UI";
 
 type Props = { notes: string; onChange: (notes: string) => void };

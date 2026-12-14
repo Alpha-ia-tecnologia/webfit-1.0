@@ -12,3 +12,6 @@ export const isEspacoLinkTab = (value: string | undefined): value is EspacoLinkT
 export function espacoHref(tab: EspacoLinkTab) {
   return { pathname: "/espaco", params: { tab, pedido: Date.now().toString(36) } } as const;
 }
+
+/** A frente do Meu espaço (as metas no anel), fechando a parte que estiver aberta por cima dela. */
+export const espacoFrontHref = () => ({ pathname: "/espaco", params: { tab: "perfil", pedido: Date.now().toString(36) } }) as const;

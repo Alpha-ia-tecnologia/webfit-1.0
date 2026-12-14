@@ -1,7 +1,7 @@
-import { ChevronRight, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, type AppIcon } from "@/components/ui/icons";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { makeStyles, useTheme } from "@/theme/theme";
-import { fontSize, radius, shadows, themeDomainTone, type Domain } from "@/theme/tokens";
+import { fontSize, themeDomainTone, type Domain } from "@/theme/tokens";
 import { Button } from "./button";
 import { IconTile } from "./icon-tile";
 import { AppText } from "./text";
@@ -14,7 +14,7 @@ export type ShortcutSecondary = {
 };
 
 type Props = {
-  icon: LucideIcon;
+  icon: AppIcon;
   tone: Domain;
   /** Título (tile: 1 linha 15 px 800; row: 17 px). Sem título, o texto ocupa o lugar. */
   title?: string;
@@ -30,6 +30,8 @@ type Props = {
   accessibilityLabel?: string;
   /** Segunda ação, acima do toque do cartão: row = botão antes da seta ("Registrar"); tile = no lugar do texto ("Ver lista (3)"). */
   secondary?: ShortcutSecondary;
+  /** row: a ação do atalho por escrito no lugar da seta ("Registrar", "Editar"), quando ele abre uma folha. */
+  action?: string;
   /** tile: 72 px na grade de 2 colunas · row: linha de 72 px na largura toda, com seta. */
   layout?: "tile" | "row";
   /** Sem fundo nem sombra: a linha fica dentro de outro cartão (a despensa do Hoje, com o "Use primeiro" embaixo). */
@@ -46,7 +48,7 @@ type Props = {
 /** Abaixo desta largura a linha perde a seta (o cartão todo continua tocável), como o @media 359px do web. */
 const NARROW_BELOW_WIDTH = 360;
 
-export function ShortcutTile({ icon, tone, title, text, lines = 1, dot, onPress, accessibilityLabel, secondary, layout = "tile", isFlat = false, isDense = false, testID }: Props) {
+export function ShortcutTile({ icon, tone, title, text, lines = 1, dot, onPress, accessibilityLabel, secondary, action, layout = "tile", isFlat = false, isDense = false, testID }: Props) {
   const styles = useStyles();
   const { scheme, colors } = useTheme();
   const isRow = layout === "row";
@@ -58,7 +60,7 @@ export function ShortcutTile({ icon, tone, title, text, lines = 1, dot, onPress,
       <View style={styles.text} pointerEvents="box-none">
         {title ? (
           <View pointerEvents="none">
-            <AppText heading size={isRow ? fontSize.lg : fontSize.md} weight={800} numberOfLines={1} lineHeight={isRow ? 22 : 20} accessibilityRole="header">
+            <AppText heading size={isRow ? fontSize.lg : fontSize.md} numberOfLines={1} lineHeight={isRow ? 22 : 20} accessibilityRole="header">
               {title}
             </AppText>
           </View>
@@ -70,7 +72,7 @@ export function ShortcutTile({ icon, tone, title, text, lines = 1, dot, onPress,
             onPress={secondary.onPress}
             style={({ pressed }) => [styles.link, pressed && styles.pressed]}
           >
-            <AppText size={isDense ? fontSize.sm : fontSize.base} weight={700} color={colors.green700} numberOfLines={1}>
+            <AppText size={isDense ? fontSize.sm : fontSize.base} numberOfLines={1}>
               {secondary.label}
             </AppText>
           </Pressable>
@@ -88,7 +90,16 @@ export function ShortcutTile({ icon, tone, title, text, lines = 1, dot, onPress,
           <Button label={secondary.label} accessibilityLabel={secondary.accessibilityLabel} size="sm" onPress={secondary.onPress} />
         </View>
       ) : null}
-      {isRow && !isNarrow ? <ChevronRight size={20} color={colors.muted} /> : null}
+      {isRow && action ? (
+        // Só o rótulo à vista: quem recebe o toque (e o nome) é o botão que cobre a linha.
+        <View pointerEvents="none" style={styles.action} aria-hidden importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+          <AppText size={fontSize.md} numberOfLines={1} underline>
+            {action}
+          </AppText>
+        </View>
+      ) : isRow && !isNarrow ? (
+        <ChevronRight size={20} color={colors.muted} />
+      ) : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? title ?? text}
@@ -108,11 +119,11 @@ const useStyles = makeStyles((colors) => ({
     minHeight: 72,
     paddingVertical: 12,
     paddingHorizontal: 14,
-    borderRadius: 20,
+    borderRadius: 16,
   },
-  /** Cartão próprio (fora de `isFlat`): superfície e sombra de cartão. */
-  surface: { backgroundColor: colors.surface, boxShadow: shadows.card },
-  row: { borderRadius: radius.lg, paddingRight: 12 },
+  /** Bloco próprio (fora de `isFlat`). */
+  surface: { backgroundColor: colors.surface2 },
+  row: { borderRadius: 16, paddingRight: 12 },
   rowNarrow: { gap: 10 },
   dense: { gap: 10, paddingLeft: 12, paddingRight: 10 },
   text: { flex: 1, minWidth: 0, gap: 2, zIndex: 2 },
@@ -122,9 +133,10 @@ const useStyles = makeStyles((colors) => ({
   /** "Ver lista (3)": alvo de 44 px de altura; a margem negativa mantém o tile em 72 px. */
   link: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center", marginVertical: -12 },
   raised: { zIndex: 2, flexShrink: 0 },
+  action: { flexShrink: 0, paddingHorizontal: 2 },
   pressed: { opacity: 0.7 },
   /** O botão que cobre o atalho inteiro, abaixo da segunda ação. */
-  hit: { borderRadius: 20, zIndex: 1 },
-  hitRow: { borderRadius: radius.lg },
-  hitPressed: { backgroundColor: colors.pressedInk },
+  hit: { borderRadius: 16, zIndex: 1 },
+  hitRow: { borderRadius: 16 },
+  hitPressed: { backgroundColor: colors.wash },
 }));

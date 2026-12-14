@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { Check, ChevronUp } from "lucide-react";
+import { Check, ChevronUp } from "../icons";
 import type { MealItem } from "../../types";
 import { mealTotals } from "../../lib/domain";
 import { friendlyName } from "../../lib/food-search";

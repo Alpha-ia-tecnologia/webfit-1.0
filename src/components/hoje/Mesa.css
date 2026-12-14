@@ -1,0 +1,141 @@
+/* O que o Hoje diz e abre em volta da mesa (OneTable.css): a frase, a folha dela e os atalhos. Os combinados estão em Deals.css. */
+/* ---------- a frase ---------- */
+.say-btn {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+}
+.say-text {
+  display: inline-block;
+  animation: say-in 0.35s var(--wf-ease) both;
+}
+@keyframes say-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.say-caret {
+  display: inline-block;
+  margin-left: 0.15em;
+  color: var(--wf-mesa-ink-off);
+  vertical-align: -0.02em;
+}
+.table-say[data-length="long"] {
+  font-size: var(--wf-fs-2xl);
+}
+.table-say[data-length="xlong"] {
+  font-size: var(--wf-fs-xl);
+  line-height: 1.25;
+}
+/* A pergunta aberta da conversa: quando foi contado e a resposta de um toque. */
+.open-ask-told {
+  margin-top: 4px;
+  font-size: var(--wf-fs-md);
+  color: var(--wf-mesa-ink-2);
+}
+.open-ask-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+/* A folha da frase: os motivos em linhas e as respostas embaixo. */
+.say-body {
+  display: grid;
+  gap: 10px;
+  font-size: var(--wf-fs-lg);
+  line-height: 1.4;
+}
+.say-kicker {
+  font-size: var(--wf-fs-base);
+  color: var(--wf-mesa-ink-2);
+}
+.say-notes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.say-notes li > * {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--wf-mesa-line);
+  color: var(--wf-mesa-ink);
+  font-size: var(--wf-fs-lg);
+  text-align: left;
+}
+.say-notes svg {
+  flex-shrink: 0;
+  color: var(--wf-mesa-ink-off);
+}
+.say-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+.say-actions + .say-kicker {
+  margin-top: 14px;
+}
+
+/* ---------- os atalhos ---------- */
+.home-tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
+  padding-top: 12px;
+  border-top: 1px solid var(--wf-mesa-line);
+}
+.home-tools button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 4px;
+  min-height: 76px;
+  padding: 4px 0;
+  border-radius: 14px;
+  color: var(--wf-mesa-ink);
+  font-size: var(--wf-fs-base);
+  line-height: 1.2;
+}
+.home-tools button:active {
+  background: var(--wf-mesa-wash);
+}
+.home-tools span {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}
+.home-tools span > svg {
+  grid-area: 1 / 1;
+}
+.home-tools .is-now span {
+  background: var(--wf-mesa-fill);
+  color: var(--wf-mesa-on-fill-soft);
+}
+.home-tools circle {
+  fill: none;
+}
+.home-tool-track {
+  stroke: var(--wf-mesa-line);
+}
+.home-tool-arc {
+  stroke: var(--wf-mesa-ink);
+  stroke-linecap: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .say-text {
+    animation: none;
+  }
+}

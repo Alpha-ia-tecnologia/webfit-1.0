@@ -1,9 +1,9 @@
-import { Plus } from "lucide-react-native";
+import { Plus } from "@/components/ui/icons";
 import { View } from "react-native";
 import { PHASE_SUFFIX, type CycleCardModel, type CycleTip } from "@shared/lib/cycle-tips";
 import { AppText, Button, Pill, Sheet } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { useCycleHabit } from "./use-cycle-habit";
 
 const SHEET_TITLE = "Seu ciclo da semana";
@@ -14,7 +14,7 @@ export function TipAction({ tip }: { tip: CycleTip }) {
   const { exists, create } = useCycleHabit();
   if (exists(tip))
     return (
-      <AppText size={fontSize.xs} color={colors.muted}>
+      <AppText color={colors.muted}>
         Já está nos seus combinados.
       </AppText>
     );
@@ -34,10 +34,10 @@ function TipLines({ tip }: { tip: CycleTip }) {
   const colors = useThemeColors();
   return (
     <>
-      <AppText size={fontSize.sm} color={colors.text} lineHeight={20}>
+      <AppText size={fontSize.lg}>
         {tip.text}
       </AppText>
-      <AppText size={fontSize.xs} color={colors.muted}>
+      <AppText color={colors.muted}>
         {`Combinado: ${tip.combinado.title} · ${tip.combinado.time}`}
       </AppText>
     </>
@@ -66,11 +66,11 @@ export function CycleTipBlock({ model, heading, showHeading = true, onPhases }: 
   return (
     <View role="group" aria-label={title} style={styles.block} testID="cycle-tip">
       {showHeading && (
-        <AppText size={fontSize.xs} weight={700} color={colors.text2}>
+        <AppText size={fontSize.md} color={colors.muted}>
           {title}
         </AppText>
       )}
-      <AppText size={fontSize.xs} color={colors.muted}>
+      <AppText color={colors.muted}>
         {model.dayLabel}
       </AppText>
       <TipLines tip={top} />
@@ -89,13 +89,13 @@ export function CycleSheet({ model, visible, onClose }: { model: CycleCardModel 
   return (
     <Sheet visible={visible && model !== null} title={SHEET_TITLE} onClose={onClose}>
       {model?.phases.map((view) => (
-        <View key={view.phase} style={styles.section} testID="cycle-phase">
+        <View key={view.phase} style={[styles.section, view.isCurrent && styles.sectionOn]} testID="cycle-phase">
           <View style={styles.phaseHead}>
             <View style={styles.grow}>
-              <AppText heading size={fontSize.md} weight={800} accessibilityRole="header">
+              <AppText heading size={fontSize.xl} accessibilityRole="header">
                 {view.label}
               </AppText>
-              <AppText size={fontSize.xs} color={colors.muted}>
+              <AppText color={colors.muted}>
                 {PHASE_SUFFIX}
               </AppText>
             </View>
@@ -110,7 +110,7 @@ export function CycleSheet({ model, visible, onClose }: { model: CycleCardModel 
         </View>
       ))}
       {model ? (
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={18}>
+        <AppText color={colors.muted}>
           {model.note}
         </AppText>
       ) : null}
@@ -119,16 +119,10 @@ export function CycleSheet({ model, visible, onClose }: { model: CycleCardModel 
 }
 
 const useStyles = makeStyles((colors) => ({
-  block: {
-    gap: 4,
-    padding: 12,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface3,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-  },
+  block: { gap: 4, paddingTop: 14, borderTopWidth: 1, borderTopColor: colors.borderSoft },
   actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8, marginTop: 4 },
-  section: { gap: 10, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
+  section: { gap: 10, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
+  sectionOn: { borderBottomWidth: 2, borderBottomColor: colors.text },
   phaseHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   grow: { flex: 1, minWidth: 0 },
   tip: { gap: 6, alignItems: "flex-start" },

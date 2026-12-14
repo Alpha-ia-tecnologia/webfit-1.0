@@ -1,4 +1,4 @@
-import { Check, ChevronDown } from "lucide-react-native";
+import { Check, ChevronDown } from "@/components/ui/icons";
 import { useRef, useState } from "react";
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { PANTRY_SORT_LABEL, type PantrySort } from "@shared/lib/pantry-view";
@@ -43,10 +43,10 @@ export function SortMenu({ value, onChange }: { value: PantrySort; onChange: (so
           onPress={position ? close : open}
           style={({ pressed }) => [styles.trigger, pressed && styles.pressed]}
         >
-          <AppText size={fontSize.xs} weight={600} color={colors.muted}>
+          <AppText size={fontSize.base} color={colors.muted}>
             {PANTRY_SORT_LABEL[value]}
           </AppText>
-          <ChevronDown size={14} color={colors.muted} />
+          <ChevronDown size={16} color={colors.muted} />
         </Pressable>
       </View>
       <Modal visible={!!position} transparent animationType="fade" onRequestClose={close} statusBarTranslucent navigationBarTranslucent>
@@ -70,8 +70,8 @@ export function SortMenu({ value, onChange }: { value: PantrySort; onChange: (so
                   }}
                   style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
                 >
-                  <View style={styles.mark}>{isOn ? <Check size={16} color={colors.green700} /> : null}</View>
-                  <AppText size={fontSize.sm} weight={600}>
+                  <View style={styles.mark}>{isOn ? <Check size={16} color={colors.text} /> : null}</View>
+                  <AppText size={fontSize.md}>
                     {PANTRY_SORT_LABEL[sort]}
                   </AppText>
                 </Pressable>
@@ -93,11 +93,9 @@ const useStyles = makeStyles((colors) => ({
     minWidth: MENU_MIN_WIDTH,
     padding: 6,
     gap: 2,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    boxShadow: shadows.float,
+    borderRadius: 16,
+    backgroundColor: colors.bg,
+    boxShadow: shadows.bar,
   },
   item: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, paddingHorizontal: 12, borderRadius: radius.sm },
   itemPressed: { backgroundColor: colors.surface2 },

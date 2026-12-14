@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import type { AppIcon } from "../icons";
 import type { Tone } from "../../lib/today";
 import { FoodGlyph, GlyphStack, type GlyphTone } from "./FoodGlyph";
 import { KcalStat } from "./KcalStat";
@@ -31,7 +31,7 @@ type Props = {
   /** collapsed: até 3 emojis sobrepostos. */
   glyphs?: readonly string[];
   /** Ícone da refeição (reserva do emoji e ícone do slot/grupo). */
-  icon?: LucideIcon;
+  icon?: AppIcon;
   tone: MealCardTone;
   /** Barra P/C/G (card: sob o subtítulo; open: antes do rodapé). */
   share?: MacroShare | null;

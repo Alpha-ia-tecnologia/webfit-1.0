@@ -260,13 +260,3 @@ export function summaryTileLabel(kind: PantryStatusFilter, n: number): string {
   if (kind === "soon") return plural(n, "vence em breve", "vencem em breve");
   return plural(n, "vencido", "vencidos");
 }
-
-/** Texto do cartão da despensa (Hoje e Dieta). */
-export function pantryCardText(items: readonly PantryItem[], today = localDate()): string {
-  if (!items.length) return "Cadastre seus alimentos ou fotografe suas compras realizadas.";
-  const { available, expired } = pantrySummary(items, today);
-  const base = `${plural(available, "alimento disponível", "alimentos disponíveis")} para suas receitas.`;
-  return expired > 0
-    ? `${base} ${plural(expired, "vencido fica", "vencidos ficam")} de fora.`
-    : base;
-}

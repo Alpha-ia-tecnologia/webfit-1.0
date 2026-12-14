@@ -118,7 +118,7 @@ async function setup({ consent = true, status = "offline", route = "/agente" } =
       return route.fulfill({
         json: {
           ready: control.status === "ready", token: "test-token",
-          providers: { deepseek: true, openai: false },
+          providers: { anthropic: true, deepseek: false, openai: false },
         },
         headers: cors,
       });
@@ -228,7 +228,8 @@ try {
     const draft = "Ajude-me a organizar as refeições de amanhã.";
     const input = inputFor(page);
     const send = sendFor(page);
-    await expect(send).toBeDisabled();
+    // Com o campo vazio, o lugar do envio é do microfone.
+    await expect(send).toHaveCount(0);
     await input.fill(draft);
     await expect(send).toBeEnabled();
     const statusBefore = control.statusRequests;
@@ -271,10 +272,10 @@ try {
     await expect(noticeFor(page)).toBeInViewport();
     await expect(inputFor(page)).toHaveValue(draft);
     expect(control.requests).toHaveLength(0);
-    await page.getByRole("button", { name: "Abrir preferências", exact: true }).click();
+    await page.getByRole("button", { name: "Autorizar", exact: true }).click();
     await expect(page).toHaveURL(/\/espaco\?tab=preferencias/);
-    // O link abre Meu espaço direto na aba "Ajustes" (nome acessível "Ajustes e dados") do controle segmentado.
-    await expect(page.getByRole("tab", { name: SETTINGS_TAB.ariaLabel, exact: true })).toHaveAttribute("aria-selected", "true");
+    // O link abre Meu espaço direto em "Ajustes e dados", com o voltar no cabeçalho.
+    await expect(page.getByRole("heading", { name: SETTINGS_TAB.ariaLabel, exact: true })).toBeVisible();
     await expect(page.getByRole("switch", { name: /Permitir envio do contexto/ })).toBeVisible();
     const saved = await readState(page, "no-consent");
     expect(saved.messages).toHaveLength(0);
@@ -302,11 +303,11 @@ try {
   {
     const { page, context, control } = await setup({ status: "ready" });
     // O painel mostra o provedor informado por /api/status.
-    await buttonFor(page, "O que o agente considera").click();
+    await page.getByRole("button", { name: "O que o agente considera. No ar", exact: true }).click();
     await expect(page.getByText("Enviado só quando você pede uma resposta.", { exact: true })).toBeVisible();
-    await expect(page.getByText("Processado por DeepSeek", { exact: true })).toBeVisible();
+    await expect(page.getByText("Processado por Claude, da Anthropic", { exact: true })).toBeVisible();
     await buttonFor(page, "Fechar").click();
-    await expect(page.getByText("Processado por DeepSeek", { exact: true })).toHaveCount(0);
+    await expect(page.getByText("Processado por Claude, da Anthropic", { exact: true })).toHaveCount(0);
     const draft = "Posso trocar o jantar por um lanche?";
     control.streamError = STREAM_ERROR;
     await inputFor(page).fill(draft);

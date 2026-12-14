@@ -6,8 +6,8 @@ import {
   Moon,
   MoonStar,
   UtensilsCrossed,
-  type LucideIcon,
-} from "lucide-react-native";
+  type AppIcon,
+} from "@/components/ui/icons";
 import { useMemo, useState } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { SLOT_LABEL, type DietMeal, type DietSlot } from "@shared/lib/diet-plan";
@@ -23,15 +23,15 @@ import { glyphForFood, glyphForName } from "@shared/lib/food-glyph";
 import { fmtUntil } from "@shared/lib/format";
 import { macroEstimate, resolvePlanned } from "@shared/lib/taco-match";
 import { srOnly } from "@/components/refeicao/web-a11y";
-import { AppText, MacroBar, MealCard, type MealCardTone } from "@/components/ui";
+import { AppText, MacroBar, MealCard } from "@/components/ui";
 import { useIosAnnouncement } from "@/lib/announce";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { MealActions, MealRegisterButton, type PlanMealHandlers } from "./meal-actions";
 import { PlanItemRow } from "./plan-item-row";
 import { PlannedEstimate } from "./planned-items";
 
-const SLOT_ICON: Record<DietSlot, LucideIcon> = {
+const SLOT_ICON: Record<DietSlot, AppIcon> = {
   cafe_da_manha: Coffee,
   lanche_da_manha: Apple,
   almoco: UtensilsCrossed,
@@ -39,16 +39,6 @@ const SLOT_ICON: Record<DietSlot, LucideIcon> = {
   jantar: Moon,
   ceia: MoonStar,
 };
-/** Tom do bloco da refeição (lanche azul: rosa é só para erro). A próxima fica sempre menta. */
-const SLOT_TONE: Record<DietSlot, MealCardTone> = {
-  cafe_da_manha: "amber",
-  lanche_da_manha: "sky",
-  almoco: "mint",
-  lanche_da_tarde: "sky",
-  jantar: "indigo",
-  ceia: "indigo",
-};
-
 /** Abaixo desta largura (o @media 359px do web) a recolhida perde a pilha de emojis e o título pode quebrar. */
 const NARROW_BELOW_WIDTH = 360;
 
@@ -76,7 +66,7 @@ type Props = {
 };
 
 /**
- * Refeição do plano na linha do tempo (PlanMealCard do web, conceito 04): feita e passada recolhidas (pilha de
+ * Refeição do plano na linha do tempo (PlanMealCard do web): feita e passada recolhidas (pilha de
  * emojis, toque abre), próxima e futuras abertas com os itens, a barra P/C/G e as ações. Números só da TACO
  * (macroEstimate), nunca do texto do modelo; sem kcal com calorias ocultas e nenhum número no perfil sensível.
  */
@@ -108,7 +98,6 @@ export function PlanMealCard({
     const glyph = (entry.food ? glyphForFood(entry.food) : null) ?? glyphForName(entry.item.alimento);
     return glyph ? [glyph] : [];
   });
-  const tone: MealCardTone = state === "next" ? "mint" : SLOT_TONE[meal.slot];
   const doneAt = state === "done" && registeredAt ? registeredAt : null;
 
   const subtitle = isCollapsible
@@ -117,39 +106,28 @@ export function PlanMealCard({
   const until = state === "next" && !sensitive && minutesUntil ? fmtUntil(minutesUntil) : null;
   const hasMeta = !isCollapsible && (numbers.kcal || numbers.protein || until);
   const meta = hasMeta ? (
-    <AppText size={fontSize.sm} color={colors.muted} lineHeight={18}>
+    <AppText size={fontSize.sm} color={colors.muted}>
       {numbers.kcal}
       {numbers.kcal && numbers.protein ? " · " : ""}
-      {numbers.protein ? (
-        <AppText size={fontSize.sm} weight={700} color={colors.green700}>
-          {numbers.protein}
-        </AppText>
-      ) : null}
+      {numbers.protein}
       {until && (numbers.kcal || numbers.protein) ? " · " : ""}
-      {until ? (
-        <AppText size={fontSize.sm} weight={700} color={colors.text2}>
-          {until}
-        </AppText>
-      ) : null}
+      {until ? <AppText size={fontSize.sm}>{until}</AppText> : null}
     </AppText>
   ) : null;
 
   const badge =
     state === "done" ? (
-      <View style={styles.donePill}>
-        <Check size={14} strokeWidth={3} color={colors.white} />
-        <AppText size={fontSize.sm} weight={800} color={colors.white}>
+      <View style={styles.done}>
+        <Check size={15} strokeWidth={3} color={colors.muted} />
+        <AppText size={fontSize.base} color={colors.muted}>
           {PLAN_DAY_COPY.done}
           {doneAt ? <AppText style={srOnly}>{` às ${doneAt}`}</AppText> : null}
         </AppText>
       </View>
     ) : state === "next" ? (
-      <View style={styles.nextPill}>
-        <View style={styles.nextDot} />
-        <AppText size={fontSize.xs} weight={800} color={colors.white}>
-          {PLAN_DAY_COPY.next}
-        </AppText>
-      </View>
+      <AppText size={fontSize.base} color={colors.muted}>
+        {PLAN_DAY_COPY.next}
+      </AppText>
     ) : null;
   const trailing =
     handlers && state === "past" ? <MealRegisterButton slot={meal.slot} handlers={handlers} tone="outline" compact /> : null;
@@ -159,16 +137,16 @@ export function PlanMealCard({
   ) : estimate.share && estimate.grams ? (
     <View style={styles.bar}>
       <View style={styles.barFill}>
-        <MacroBar share={estimate.share} size="lg" label={macroGramsLabel(estimate.grams)} testID="macro-estimate" />
+        <MacroBar share={estimate.share} size="md" label={macroGramsLabel(estimate.grams, estimate.source)} testID="macro-estimate" />
       </View>
-      <AppText size={fontSize.sm} weight={700} color={colors.muted} style={styles.tabular} aria-hidden>
+      <AppText size={fontSize.base} color={colors.muted} style={styles.tabular} aria-hidden>
         {macroGramsText(estimate.grams)}
       </AppText>
     </View>
   ) : null;
   const footer =
     handlers && state !== "done" ? (
-      <MealActions slot={meal.slot} handlers={handlers} register={state === "next" ? "primary" : state === "future" ? "outline" : null} />
+      <MealActions slot={meal.slot} handlers={handlers} register={state === "next" ? "primary" : state === "future" ? "outline" : null} isNext={state === "next"} />
     ) : null;
 
   return (
@@ -177,7 +155,6 @@ export function PlanMealCard({
       title={SLOT_LABEL[meal.slot]}
       icon={SLOT_ICON[meal.slot]}
       glyphs={glyphs}
-      tone={tone}
       subtitle={subtitle}
       meta={meta}
       badge={badge}
@@ -200,13 +177,13 @@ export function PlanMealCard({
             replaces={marks.find((mark) => mark.item === index)?.replaces}
             allergyTokens={allergyTokens}
             showGrams={!calm && !sensitive}
-            isFirst={index === 0}
+            isOnWash={state === "next"}
           />
         ))}
       </View>
       {bar}
       {handlers ? (
-        <AppText role="status" accessibilityLiveRegion="polite" size={fontSize.xs} color={colors.muted} style={statusText ? undefined : styles.silent}>
+        <AppText role="status" accessibilityLiveRegion="polite" size={fontSize.sm} color={colors.muted} style={statusText ? undefined : styles.silent}>
           {statusText}
         </AppText>
       ) : null}
@@ -215,27 +192,7 @@ export function PlanMealCard({
 }
 
 const useStyles = makeStyles((colors) => ({
-  donePill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    minHeight: 28,
-    paddingLeft: 8,
-    paddingRight: 10,
-    borderRadius: radius.pill,
-    backgroundColor: colors.green600,
-  },
-  nextPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    minHeight: 26,
-    paddingLeft: 8,
-    paddingRight: 10,
-    borderRadius: radius.pill,
-    backgroundColor: colors.inverse,
-  },
-  nextDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.green500 },
+  done: { flexDirection: "row", alignItems: "center", gap: 4 },
   bar: { flexDirection: "row", alignItems: "center", gap: 12, minWidth: 0 },
   barFill: { flex: 1, minWidth: 0 },
   tabular: { fontVariant: ["tabular-nums"] },

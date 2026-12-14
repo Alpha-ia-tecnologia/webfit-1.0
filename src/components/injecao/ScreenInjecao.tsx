@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Info, ScanLine } from "lucide-react";
+import { Info, ScanLine } from "../icons";
 import { useApp } from "../../lib/context";
 import { cycleCard } from "../../lib/cycle-tips";
 import { localDate, localTime } from "../../lib/domain";

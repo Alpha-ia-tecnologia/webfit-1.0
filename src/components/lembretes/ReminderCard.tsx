@@ -1,14 +1,6 @@
-import type { LucideIcon } from "lucide-react";
+import { type AppIcon, CalendarClock, Check, Droplets, ListChecks, MessageCircle, Ruler, Syringe, UtensilsCrossed } from "../icons";
 import {
-  CalendarClock,
-  Check,
-  Droplets,
-  ListChecks,
-  Ruler,
-  Syringe,
-  UtensilsCrossed,
-} from "lucide-react";
-import {
+  openLabel,
   REMINDER_COPY,
   type ReminderCard as ReminderCardData,
   type ReminderType,
@@ -16,13 +8,14 @@ import {
 import { IconTile } from "../IconTile";
 
 /** Um ícone por tipo de lembrete; o tom vem de REMINDER_TONE (card.tone). */
-export const REMINDER_ICON: Record<ReminderType, LucideIcon> = {
+export const REMINDER_ICON: Record<ReminderType, AppIcon> = {
   agua: Droplets,
   refeicao: UtensilsCrossed,
   habito: ListChecks,
   medicao: Ruler,
   injecao: Syringe,
   despensa: CalendarClock,
+  conversa: MessageCircle,
 };
 
 interface ReminderCardProps {
@@ -89,7 +82,7 @@ export function ReminderCard({ card, onQuick, onOpen, onRead }: ReminderCardProp
               className="text-btn reminder-open"
               onClick={() => onOpen(card)}
             >
-              {REMINDER_COPY.open}
+              {openLabel(card.type)}
             </button>
             {isDue && (
               <button

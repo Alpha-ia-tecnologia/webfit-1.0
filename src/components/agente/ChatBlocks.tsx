@@ -5,21 +5,26 @@ import {
   SECTION_LABEL,
   suggestionEmoji,
   weekCardLayout,
+  WEEK_TITLE_FALLBACK,
   type ChatBlock,
   type MealOption,
   type WeekCardView,
 } from "../../lib/agent-blocks";
+import { promptIcon } from "../../lib/agent-presentation";
 import { useApp } from "../../lib/context";
 import { localDate } from "../../lib/dates";
-import { isSensitive } from "../../lib/day";
+import { isCalmOn, isSensitive } from "../../lib/day";
+import { artOfEmoji } from "../../lib/food-art";
 import { maskStructured } from "../../lib/structured";
 import type { ChatMessage } from "../../types";
+import { FoodArt } from "../FoodArt";
+import { Phosphor } from "../icons";
 import { RichText } from "../RichText";
 import { useBodyNumbersHidden } from "../useBodyNumbersHidden";
-import { ActionCard } from "./ActionCard";
+import { ActionCard, HabitChip } from "./ActionCard";
 import { BlockChart } from "./BlockChart";
-import { MealChoice } from "./MealOptions";
-import { WeekSummaryCard } from "./WeekSummaryCard";
+import { MealTurn } from "./MealTurn";
+import { WeekBars } from "./WeekBars";
 import "./ChatBlocks.css";
 
 type Run =
@@ -74,6 +79,8 @@ export function ChatBlocks({
     [layout, hide, hideBody],
   );
   const endDate = localDate(new Date(message.timestamp));
+  // O que o agente disse antes da semana: as barras abrem no assunto que ele citou.
+  const said = plain.sections[plain.week?.section ?? -1]?.blocos.find((b) => b.tipo === "texto")?.texto ?? null;
   const options = plain.sections.flatMap((s) =>
     s.blocos.flatMap((b) => (b.tipo === "opcoes_refeicao" ? b.opcoes : [])),
   );
@@ -89,21 +96,12 @@ export function ChatBlocks({
   const renderCard = (block: ChatBlock, week: WeekCardView | null) => {
     switch (block.tipo) {
       case "opcoes_refeicao":
-        return <MealChoice block={block} sensitive={sensitive} messageId={message.id} />;
+        return <MealTurn block={block} sensitive={sensitive} />;
       case "grafico":
-        if (block.metrica === "semana_7d")
-          return week ? (
-            <WeekSummaryCard
-              endDate={endDate}
-              title={week.title}
-              habits={week.habits}
-              suggestions={week.suggestions}
-              onSuggestion={onSuggestion}
-            />
-          ) : null;
-        return <BlockChart metric={block.metrica} />;
+        if (block.metrica !== "semana_7d") return <BlockChart metric={block.metrica} />;
+        return week ? <WeekAnswer week={week} said={said} endDate={endDate} onSuggestion={onSuggestion} /> : null;
       case "acao":
-        return <ActionCard block={block} />;
+        return <ActionCard block={block} sensitive={sensitive} />;
       default:
         return null;
     }
@@ -144,6 +142,60 @@ export function ChatBlocks({
 }
 
 /**
+ * A semana respondida em barras: o texto curto do agente é o título (sem ele, o parágrafo de cima já diz) e os
+ * combinados e perguntas propostos viram os toques de baixo.
+ */
+function WeekAnswer({
+  week,
+  said,
+  endDate,
+  onSuggestion,
+}: {
+  week: WeekCardView;
+  said: string | null;
+  endDate: string;
+  onSuggestion: (text: string) => void;
+}) {
+  const { state } = useApp();
+  const calm = !state.profile || isCalmOn(state.profile, localDate());
+  const hasChips = !calm && week.habits.length + week.suggestions.length > 0;
+  return (
+    <>
+      <WeekBars title={week.title} isTitleHidden={week.title === WEEK_TITLE_FALLBACK && said !== null} said={said} endDate={endDate} />
+      {hasChips && (
+        <div className="prompt-pills chat-suggestions" role="group" aria-label="Próximos passos da semana">
+          {week.habits.map((habit) => (
+            <HabitChip key={habit.titulo} block={habit} />
+          ))}
+          {week.suggestions.map((text) => (
+            <PromptPill key={text} text={text} onPick={onSuggestion} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Pergunta pronta: o desenho do alimento citado ou o ícone do assunto, e o texto que será enviado. */
+function PromptPill({
+  text,
+  emoji = null,
+  onPick,
+}: {
+  text: string;
+  emoji?: string | null;
+  onPick: (text: string) => void;
+}) {
+  const art = emoji ? artOfEmoji(emoji) : null;
+  return (
+    <button type="button" className="prompt-pill" onClick={() => onPick(text)}>
+      {art ? <FoodArt art={art} /> : <Phosphor name={promptIcon(text)} size={22} />}
+      {text}
+    </button>
+  );
+}
+
+/**
  * Respostas rápidas no fim da última resposta (blocos e cartão-relatório): uma fila que rola, com o
  * emoji da opção ou do alimento citado. Nada quando não há sugestões.
  */
@@ -159,24 +211,14 @@ export function QuickReplies({
   if (!suggestions.length) return null;
   return (
     <div className="prompt-pills chat-suggestions" role="group" aria-label="Sugestões do agente">
-      {suggestions.map((suggestion) => {
-        const emoji = suggestionEmoji(suggestion, options);
-        return (
-          <button
-            key={suggestion}
-            type="button"
-            className="prompt-pill reply"
-            onClick={() => onSuggestion(suggestion)}
-          >
-            {emoji && (
-              <span className="prompt-pill-emoji" aria-hidden="true">
-                {emoji}
-              </span>
-            )}
-            {suggestion}
-          </button>
-        );
-      })}
+      {suggestions.map((suggestion) => (
+        <PromptPill
+          key={suggestion}
+          text={suggestion}
+          emoji={suggestionEmoji(suggestion, options)}
+          onPick={onSuggestion}
+        />
+      ))}
     </div>
   );
 }

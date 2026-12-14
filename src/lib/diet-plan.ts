@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { clip, plannedItemSchema, TIME_RE, type BlockMeal } from "./agent-blocks";
 import { fmtNumber } from "./format";
+import { matchMeals } from "./meal-schedule";
 
 /**
- * Dieta estruturada (AGENTE-02). Módulo folha (pode importar agent-blocks): sem números
+ * Dieta estruturada (AGENTE-02). Módulo folha (pode importar agent-blocks e meal-schedule): sem números
  * nutricionais e sem tacoId vindos do modelo; o app estima pela TACO.
  */
 
@@ -43,9 +44,9 @@ export const SLOT_LABEL: Record<DietSlot, string> = {
 /** Categoria do diário em que cada refeição do plano é registrada. */
 export const SLOT_CATEGORY: Record<DietSlot, BlockMeal> = {
   cafe_da_manha: "Café da manhã",
-  lanche_da_manha: "Lanche",
+  lanche_da_manha: "Lanche da manhã",
   almoco: "Almoço",
-  lanche_da_tarde: "Lanche",
+  lanche_da_tarde: "Lanche da tarde",
   jantar: "Jantar",
   ceia: "Ceia",
 };
@@ -111,8 +112,8 @@ const toMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.
 
 /**
  * Próxima refeição do plano ainda sem registro. Só contam refeições com horário, em ordem de
- * horário; cada categoria registrada hoje consome uma refeição dessa categoria. Uma refeição
- * segue como próxima até 90 min depois do horário; a última, até o fim do dia.
+ * horário; cada categoria registrada hoje consome uma refeição dessa categoria (matchMeals). Uma
+ * refeição segue como próxima até 90 min depois do horário; a última, até o fim do dia.
  */
 export function nextPlannedMeal(
   plan: DietPlanV2,
@@ -123,14 +124,8 @@ export function nextPlannedMeal(
     .map((meal, index) => ({ meal, index, at: meal.horario ? toMinutes(meal.horario) : null }))
     .filter((m): m is { meal: DietMeal; index: number; at: number } => m.at !== null)
     .sort((a, b) => a.at - b.at);
-  const pending = timed.filter((m, position) => {
-    const category = SLOT_CATEGORY[m.meal.slot];
-    const logged = loggedCategories.filter((c) => c === category).length;
-    const earlier = timed
-      .slice(0, position)
-      .filter((other) => SLOT_CATEGORY[other.meal.slot] === category).length;
-    return earlier >= logged;
-  });
+  const done = matchMeals(timed.map((m) => SLOT_CATEGORY[m.meal.slot]), loggedCategories);
+  const pending = timed.filter((_, position) => done[position] === null);
   const current = toMinutes(now);
   const last = timed[timed.length - 1];
   const next = pending.find((m) => m === last || current <= m.at + PLAN_WINDOW_MINUTES);

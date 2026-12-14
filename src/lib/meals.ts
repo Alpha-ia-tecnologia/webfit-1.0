@@ -11,10 +11,17 @@ import {
 import { mealTotals, shiftDate } from "./domain";
 import { fmtNumber, fmtRelDate } from "./format";
 import { friendlyName } from "./food-search";
+import { AFTERNOON_SNACK, GENERIC_SNACK, mealSchedule, MORNING_SNACK, type MealTimes } from "./meal-schedule";
 
 export const MAX_SAVED_MEALS = 100;
 export const RECENT_MEAL_LIMIT = 5;
-export const MEAL_CATEGORIES = ["Café da manhã", "Almoço", "Lanche", "Jantar", "Ceia"];
+/** Tipos aceitos, na ordem do dia; "Lanche", sem período, vem dos registros antigos. */
+export const MEAL_CATEGORIES = ["Café da manhã", MORNING_SNACK, "Almoço", AFTERNOON_SNACK, GENERIC_SNACK, "Jantar", "Ceia"];
+/** Tipos oferecidos para escolher. */
+export const MEAL_CHOICES = MEAL_CATEGORIES.filter((category) => category !== GENERIC_SNACK);
+/** Os tipos oferecidos e, ao editar um registro antigo, o "Lanche" dele. */
+export const mealChoices = (current: string): string[] =>
+  current === GENERIC_SNACK ? MEAL_CATEGORIES : MEAL_CHOICES;
 /** Limite de uma porção, igual ao do esquema do diário. */
 export const MAX_ITEM_GRAMS = 5000;
 export const FREQUENT_WINDOW_DAYS = 90;
@@ -101,24 +108,17 @@ export function saveMealFavorite(
 }
 
 /**
- * Tipo de refeição sugerido pelo horário: perto (até 1h30) do café, do almoço ou do jantar
- * informados na anamnese; entre eles, lanche; de madrugada ou tarde da noite, ceia.
+ * Tipo de refeição sugerido pelo horário: perto (até 1h30) de uma refeição informada na anamnese,
+ * ela; entre as principais, o lanche da manhã ou da tarde; de madrugada ou tarde da noite, ceia.
  */
-export function defaultMealCategory(
-  time: string,
-  times: { breakfastTime: string; lunchTime: string; dinnerTime: string },
-): string {
+export function defaultMealCategory(time: string, times: MealTimes): string {
   const now = toMinutes(time);
-  const meals: [string, number][] = [
-    ["Café da manhã", toMinutes(times.breakfastTime)],
-    ["Almoço", toMinutes(times.lunchTime)],
-    ["Jantar", toMinutes(times.dinnerTime)],
-  ];
-  const [nearest, distance] = meals
-    .map(([category, at]): [string, number] => [category, Math.abs(now - at)])
-    .reduce((a, b) => (b[1] < a[1] ? b : a));
-  if (distance <= MEAL_WINDOW_MINUTES) return nearest;
-  return now < meals[0][1] || now > meals[2][1] ? "Ceia" : "Lanche";
+  const nearest = mealSchedule(times)
+    .map((meal) => ({ category: meal.category, distance: Math.abs(now - toMinutes(meal.time)) }))
+    .reduce((a, b) => (b.distance < a.distance ? b : a));
+  if (nearest.distance <= MEAL_WINDOW_MINUTES) return nearest.category;
+  if (now < toMinutes(times.breakfastTime) || now > toMinutes(times.dinnerTime)) return "Ceia";
+  return now < toMinutes(times.lunchTime) ? MORNING_SNACK : AFTERNOON_SNACK;
 }
 
 export interface FrequentFood {

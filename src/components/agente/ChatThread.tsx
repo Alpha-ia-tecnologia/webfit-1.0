@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { RotateCcw, ShieldCheck, Sparkles } from "lucide-react";
+import { Phosphor, RotateCcw, ShieldCheck, Sparkles } from "../icons";
 import {
   chatDayLabel,
   describeAgentMetaFull,
@@ -13,6 +13,7 @@ import {
   stageLabel,
   type AgentProgress,
 } from "../../lib/agent-stream";
+import { gaugeMessageId } from "../../lib/chat-view";
 import { useApp } from "../../lib/context";
 import { DAILY_COMMENT_CHIP, commentParts } from "../../lib/daily-comment";
 import { isSensitive } from "../../lib/day";
@@ -22,6 +23,7 @@ import { RichText } from "../RichText";
 import { useBodyNumbersHidden } from "../useBodyNumbersHidden";
 import { ChatBlocks } from "./ChatBlocks";
 import { DietSummaryCard } from "./DietSummaryCard";
+import { LocalTurn } from "./LocalTurn";
 import { ReportCard } from "./ReportCard";
 
 const timeOf = (iso: string) =>
@@ -30,24 +32,9 @@ const timeOf = (iso: string) =>
     minute: "2-digit",
   });
 
-/** Bolinha do agente (24 px, gradiente) antes do nome, na linha de autor. */
-function AgentDot() {
-  return (
-    <span className="chat-ai-dot" aria-hidden="true">
-      <Sparkles size={13} />
-    </span>
-  );
-}
-
-/** "✦ Seu agente · 21:40": autor e hora de cada resposta; o conteúdo vem embaixo, na largura toda. */
+/** Quem fala e a que horas, só para o leitor de tela: à vista, a resposta começa direto no que ela diz. */
 function AiHead({ time }: { time?: string }) {
-  return (
-    <header className="chat-ai-head">
-      <AgentDot />
-      <span className="chat-ai-name">Seu agente</span>
-      {time && <time className="chat-ai-time">· {time}</time>}
-    </header>
-  );
+  return <p className="sr-only">Seu agente{time ? `, às ${time}` : ""}</p>;
 }
 
 /**
@@ -67,8 +54,8 @@ function ReviewLine({ meta, isVisible }: { meta: AgentMeta; isVisible: boolean }
 }
 
 /**
- * Recado do dia: a resposta ao comentário automático numa bolha pequena (bolinha do agente e a
- * frase em 15 px), sem seções; o aviso "Recado do dia · 07:10" logo acima já dá o nome e a hora.
+ * Recado do dia: a resposta ao comentário automático numa bolha pequena (a frase em
+ * 15 px), sem seções; o aviso "Recado do dia · 07:10" logo acima já dá o nome e a hora.
  * A frase é a mesma do título do Resumo (`commentParts`: 1º bloco "texto" ou 1ª frase, ≤ 90); uma
  * observação extra, se vier, fica em 13 px. Calorias e números do corpo ocultos passam pela mesma
  * máscara do texto.
@@ -85,7 +72,6 @@ function DailyNote({
   const { headline, detail } = commentParts(message, hideCalories, hideBody);
   return (
     <div className="daily-note" data-testid="daily-note">
-      <AgentDot />
       <div className="daily-note-body">
         <p className="daily-note-text">{headline}</p>
         {detail && <p className="daily-note-detail">{detail}</p>}
@@ -141,6 +127,7 @@ export function ChatThread({
   onCancel,
   onOpenDiet,
   onBlockSuggestion,
+  onReply,
   empty,
 }: {
   messages: ChatMessage[];
@@ -155,6 +142,8 @@ export function ChatThread({
   onOpenDiet: () => void;
   /** Sugestão de próxima pergunta tocada numa resposta por blocos. */
   onBlockSuggestion: (text: string) => void;
+  /** Resposta pronta tocada numa pergunta do app ("300 ml"): vai como mensagem da pessoa. */
+  onReply: (text: string) => void;
   empty: ReactNode;
 }) {
   const views = messageViews(messages);
@@ -170,6 +159,7 @@ export function ChatThread({
     hideBodyNumbers: hideBody,
   };
   const lastAi = messages.reduce((last, m, i) => (m.sender === "ai" ? i : last), -1);
+  const gaugeId = gaugeMessageId(state, today);
   return (
     <div
       className="chat-thread"
@@ -188,7 +178,7 @@ export function ChatThread({
             </p>
           ) : null;
         if (view === "diet-request") {
-          // Com o plano logo depois, o pedido vira a segunda linha do cartão da dieta.
+          // Com o plano logo depois, a linha da dieta já diz a hora do pedido.
           const next = messages[index + 1];
           if (next && views.get(next.id) === "diet-plan") return [separator];
           return [
@@ -225,14 +215,26 @@ export function ChatThread({
                 isCurrent={m.text === currentPlanText}
                 hideCalories={hideCalories}
                 onOpen={onOpenDiet}
-                requestedAt={request ? timeOf(request.timestamp) : null}
-                isCompact
+                time={timeOf((request ?? m).timestamp)}
               />
             </article>,
           ];
         }
         const hasFailed = m.status === "error";
         const time = timeOf(m.timestamp);
+        if (m.sender === "ai" && m.turn)
+          return [
+            separator,
+            <LocalTurn
+              key={m.id}
+              message={m}
+              turn={m.turn}
+              time={time}
+              isLatest={index === messages.length - 1}
+              hasGauge={m.id === gaugeId}
+              onReply={onReply}
+            />,
+          ];
         const review = m.meta ? (
           <ReviewLine meta={m.meta} isVisible={index === lastAi} />
         ) : null;
@@ -307,7 +309,8 @@ export function ChatThread({
           <article key={m.id} className="chat-row user">
             <div className="chat-bubble-wrap">
               <div className="chat-bubble">
-                <span className="chat-author">Você</span>
+                <span className="chat-author">Você{m.turn?.isVoice ? ", por voz" : ""}</span>
+                {m.turn?.isVoice && <Phosphor name="microphone" size={18} className="chat-voice-mark" />}
                 <RichText text={m.text} hideCalories={hideCalories} />
                 <span className="sr-only">
                   , às {time}

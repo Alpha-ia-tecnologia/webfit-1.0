@@ -1,6 +1,6 @@
-import { MapPin, Sparkles } from "lucide-react-native";
+import { Sparkles } from "@/components/ui/icons";
 import { useState } from "react";
-import { View, type LayoutChangeEvent } from "react-native";
+import { useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import Svg, { Circle, Ellipse, G, Line } from "react-native-svg";
 import type { Shape } from "@shared/components/injecao/bodySilhouette";
 import {
@@ -15,7 +15,7 @@ import {
 import { FACE_LABEL, type BodyFace, type RotationCallouts } from "@shared/lib/rotation";
 import { AppText, Card, SegmentedControl } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize, mixColors, radius } from "@/theme/tokens";
 import { ShapeElement } from "./body-map";
 
 const FACES: readonly BodyFace[] = ["frente", "costas"];
@@ -27,33 +27,30 @@ const SIDE_LETTER = { esquerdo: "E", direito: "D" } as const;
 const LEADER_GAP = 8;
 const HALO = 6;
 const SPARKLE = 11;
+/** Quanto do amarelo da última fica nas aplicações anteriores. */
+const RECENT_SUN = 0.38;
 /** Palco: a figura de 90 × 224 e as letras dos pés embaixo (o .rot-stage do web). */
 const STAGE_HEIGHT = 244;
 const FIGURE_HEIGHT = CARD_VIEW.height;
 const DRAWING_WIDTH = CARD_VIEW.width + LEADER_GAP;
+/** Até aqui as legendas usam a letra menor, para "recente · há 9 dias" caber numa linha (o @media do web). */
+const NARROW = 360;
 const HIDDEN = { "aria-hidden": true, importantForAccessibility: "no-hide-descendants", accessibilityElementsHidden: true } as const;
 
-/** Um ponto do desenho: livre (tracejado), recente, última (anel com halo) ou sugestão (verde; o ✦ vai por cima). */
+/** Um ponto do desenho: livre (tracejado), recente (amarelo claro), última (amarelo) ou sugestão (tinta, com anel). */
 function Marker({ m }: { m: CardMarker }) {
   const colors = useThemeColors();
   const shape = { cx: m.cx, cy: m.cy, rx: m.rx, ry: m.ry };
   if (m.kind === "sugestao")
     return (
       <G>
-        <Ellipse {...shape} rx={m.rx + HALO} ry={m.ry + HALO} fill={colors.green500} fillOpacity={0.16} stroke={colors.mint200} strokeWidth={1} />
-        <Ellipse {...shape} fill={colors.green600} stroke={colors.surface} strokeWidth={1.5} />
+        <Ellipse {...shape} rx={m.rx + HALO} ry={m.ry + HALO} fill="none" stroke={colors.text} strokeWidth={1.2} />
+        <Ellipse {...shape} fill={colors.text} />
       </G>
     );
-  if (m.kind === "ultima")
-    return (
-      <G>
-        <Ellipse {...shape} rx={m.rx + HALO} ry={m.ry + HALO} fill={colors.amber500} fillOpacity={0.2} />
-        <Ellipse {...shape} fill={colors.amber200} stroke={colors.amber500} strokeWidth={3} />
-        <Circle cx={m.cx} cy={m.cy} r={Math.min(m.rx, m.ry) * 0.36} fill="none" stroke={colors.white} strokeWidth={1.2} strokeDasharray="1.6 1.4" />
-      </G>
-    );
-  if (m.kind === "recente") return <Ellipse {...shape} fill={colors.amber200} stroke={colors.amber500} strokeOpacity={0.75} strokeWidth={1.6} />;
-  return <Ellipse {...shape} fill={colors.mint50} fillOpacity={0.7} stroke={colors.green600} strokeWidth={1.4} strokeDasharray="3 2.4" />;
+  if (m.kind === "ultima") return <Ellipse {...shape} fill={colors.sun} />;
+  if (m.kind === "recente") return <Ellipse {...shape} fill={mixColors(colors.sun, colors.bg, RECENT_SUN)} />;
+  return <Ellipse {...shape} fill="none" stroke={colors.muted} strokeWidth={1.4} strokeDasharray="3 2.4" />;
 }
 
 /** Caixa centrada no y dado (o translateY(-50%) do web): mede a própria altura. */
@@ -86,6 +83,7 @@ export function RotationCard({ view }: { view: RotationCallouts }) {
   const colors = useThemeColors();
   const [face, setFace] = useState<BodyFace>("frente");
   const layout = rotationFace(face, view);
+  const isNarrow = useWindowDimensions().width <= NARROW;
   const [leftSide, rightSide] = FACE_SIDE_ORDER[face];
   const right = CARD_VIEW.x + CARD_VIEW.width + LEADER_GAP - 1;
   const subtitle = view.count === 1 ? "Última aplicação" : `Últimas ${view.count} aplicações`;
@@ -94,30 +92,27 @@ export function RotationCard({ view }: { view: RotationCallouts }) {
   return (
     <Card testID="rotation-card" style={styles.card}>
       <View style={styles.head}>
-        <View style={styles.tile} {...HIDDEN}>
-          <MapPin size={22} color={colors.green700} />
-        </View>
         <View style={styles.titles}>
-          <AppText heading size={fontSize.lg} weight={800} tracking={-0.01} lineHeight={20} accessibilityRole="header">
+          <AppText heading size={fontSize["2xl"]} accessibilityRole="header">
             Rodízio de locais
           </AppText>
-          <AppText size={fontSize.sm} color={colors.muted}>
+          <AppText size={fontSize.md} color={colors.muted}>
             {subtitle}
           </AppText>
         </View>
         <SegmentedControl label="Face do corpo no mapa" size="xs" segmentWidth={FACE_SEGMENT_WIDTH} segments={FACE_SEGMENTS} value={face} onChange={setFace} />
       </View>
       <View accessible accessibilityRole="image" accessibilityLabel={view.aria} style={styles.stage}>
-        <View style={styles.left}>
+        <View style={[styles.left, isNarrow && styles.leftNarrow]}>
           {layout.suggestion ? (
             <CenteredAt y={layout.suggestion.labelY} style={styles.suggestBox}>
               <View style={styles.suggestKicker}>
-                <Sparkles size={14} color={colors.green700} />
-                <AppText size={fontSize.xs} weight={700} color={colors.green700}>
+                <Sparkles size={14} color={colors.muted} />
+                <AppText size={fontSize.sm} color={colors.muted}>
                   Sugestão
                 </AppText>
               </View>
-              <AppText heading size={fontSize.base} weight={800} lineHeight={17}>
+              <AppText heading size={isNarrow ? fontSize.md : fontSize.lg}>
                 {view.suggestedLabel}
               </AppText>
             </CenteredAt>
@@ -131,13 +126,13 @@ export function RotationCard({ view }: { view: RotationCallouts }) {
           >
             {OUTLINE.map((shape, i) =>
               shape.type === "path" ? (
-                <ShapeElement key={`o${i}`} shape={{ ...shape, fill: colors.slate100, stroke: colors.slate300, strokeWidth: 1.5 }} />
+                <ShapeElement key={`o${i}`} shape={{ ...shape, fill: colors.surface2, stroke: colors.border, strokeWidth: 1.5 }} />
               ) : null,
             )}
             {details.map((shape, i) => (
               <ShapeElement
                 key={`d${i}`}
-                shape={shape.type === "circle" ? { ...shape, fill: colors.slate400, stroke: undefined } : { ...shape, fill: "none", stroke: colors.slate300, strokeWidth: 1 }}
+                shape={shape.type === "circle" ? { ...shape, fill: colors.inkOff, stroke: undefined } : { ...shape, fill: "none", stroke: colors.border, strokeWidth: 1 }}
               />
             ))}
             {layout.markers.map((m) => (
@@ -145,7 +140,7 @@ export function RotationCard({ view }: { view: RotationCallouts }) {
             ))}
             {layout.callouts.map((c) => (
               <G key={`${c.callout.site}-${c.callout.side ?? "x"}`}>
-                <Line x1={c.x + 1} y1={c.y} x2={right} y2={c.labelY + CARD_VIEW.y - 8} stroke={colors.slate400} strokeWidth={1} />
+                <Line x1={c.x + 1} y1={c.y} x2={right} y2={c.labelY + CARD_VIEW.y - 8} stroke={colors.inkOff} strokeWidth={1} />
                 <Circle cx={c.x + 1} cy={c.y} r={1.6} fill={colors.muted} />
               </G>
             ))}
@@ -155,30 +150,30 @@ export function RotationCard({ view }: { view: RotationCallouts }) {
                 y1={layout.suggestion.labelY + CARD_VIEW.y}
                 x2={layout.suggestion.x - 2}
                 y2={layout.suggestion.y}
-                stroke={colors.slate400}
+                stroke={colors.inkOff}
                 strokeWidth={1}
               />
             ) : null}
           </Svg>
           {suggestion ? (
             <View style={[styles.sparkle, { left: suggestion.cx - CARD_VIEW.x - SPARKLE / 2, top: suggestion.cy - CARD_VIEW.y - SPARKLE / 2 }]}>
-              <Sparkles size={SPARKLE} strokeWidth={2.4} color={colors.white} />
+              <Sparkles size={SPARKLE} color={colors.bg} />
             </View>
           ) : null}
-          <AppText size={fontSize.xs} weight={800} color={colors.muted} lineHeight={16} style={[styles.foot, styles.footLeft]}>
+          <AppText size={fontSize.sm} color={colors.muted} style={[styles.foot, styles.footLeft]}>
             {SIDE_LETTER[leftSide]}
           </AppText>
-          <AppText size={fontSize.xs} weight={800} color={colors.muted} lineHeight={16} style={[styles.foot, styles.footRight]}>
+          <AppText size={fontSize.sm} color={colors.muted} style={[styles.foot, styles.footRight]}>
             {SIDE_LETTER[rightSide]}
           </AppText>
         </View>
         <View style={styles.right}>
           {layout.callouts.map((c) => (
             <CenteredAt key={`${c.callout.site}-${c.callout.side ?? "x"}`} y={c.labelY} style={styles.callout}>
-              <AppText heading size={fontSize.sm} weight={800} lineHeight={17}>
+              <AppText size={isNarrow ? fontSize.sm : fontSize.md} lineHeight={20}>
                 {c.callout.label}
               </AppText>
-              <AppText size={fontSize.xs} weight={700} lineHeight={16} color={c.callout.status === "livre" ? colors.green700 : colors.amber700}>
+              <AppText size={isNarrow ? fontSize.xs : fontSize.sm} color={colors.muted} lineHeight={17}>
                 {c.callout.detail}
               </AppText>
             </CenteredAt>
@@ -189,7 +184,7 @@ export function RotationCard({ view }: { view: RotationCallouts }) {
         {LEGEND.map((item) => (
           <View key={item.kind} style={styles.legendItem}>
             <View style={[styles.dot, styles[item.kind]]} />
-            <AppText size={fontSize.xs} color={colors.muted}>
+            <AppText color={colors.muted}>
               {item.label}
             </AppText>
           </View>
@@ -200,30 +195,20 @@ export function RotationCard({ view }: { view: RotationCallouts }) {
 }
 
 const useStyles = makeStyles((colors) => ({
-  card: { gap: 8, paddingTop: 16, paddingHorizontal: 14, paddingBottom: 14 },
+  card: { gap: 8, paddingVertical: 18 },
   head: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  tile: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: colors.mint100 },
   titles: { flexGrow: 1, flexShrink: 1, flexBasis: 110, minWidth: 0 },
   // Legenda à esquerda (116), figura + folga das linhas (98) e legendas à direita (114), como o grid do web.
   stage: { flexDirection: "row", height: STAGE_HEIGHT, marginTop: 2 },
   left: { flexGrow: 116, flexShrink: 1, flexBasis: 0, minWidth: 0, height: FIGURE_HEIGHT },
+  leftNarrow: { flexGrow: 94 },
   figure: { width: DRAWING_WIDTH, height: STAGE_HEIGHT },
   right: { flexGrow: 114, flexShrink: 1, flexBasis: 0, minWidth: 0, height: FIGURE_HEIGHT, marginRight: -8 },
   sparkle: { position: "absolute", width: SPARKLE, height: SPARKLE },
   foot: { position: "absolute", bottom: 0, width: 16, marginLeft: -8, textAlign: "center" },
   footLeft: { left: CARD_VIEW.width * 0.39 },
   footRight: { left: CARD_VIEW.width * 0.61 },
-  suggestBox: {
-    right: 0,
-    maxWidth: "100%",
-    paddingTop: 7,
-    paddingBottom: 8,
-    paddingHorizontal: 9,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: colors.mint300,
-    backgroundColor: colors.mint50,
-  },
+  suggestBox: { right: 0, maxWidth: "100%", paddingRight: 8 },
   suggestKicker: { flexDirection: "row", alignItems: "center", gap: 5 },
   callout: { left: 0, right: 0 },
   legend: {
@@ -233,14 +218,11 @@ const useStyles = makeStyles((colors) => ({
     rowGap: 8,
     columnGap: 12,
     paddingTop: 12,
-    paddingHorizontal: 2,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSoft,
   },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 6 },
   dot: { width: 11, height: 11, borderRadius: radius.pill },
-  ultima: { backgroundColor: colors.amber500 },
-  recente: { borderWidth: 1.5, borderColor: colors.amber500, backgroundColor: colors.amber200 },
-  livre: { borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.green600 },
-  sugestao: { backgroundColor: colors.green600, boxShadow: `0px 0px 0px 3px ${colors.mint100}` },
+  ultima: { backgroundColor: colors.sun },
+  recente: { backgroundColor: mixColors(colors.sun, colors.bg, RECENT_SUN) },
+  livre: { borderWidth: 1.4, borderStyle: "dashed", borderColor: colors.muted },
+  sugestao: { backgroundColor: colors.text },
 }));

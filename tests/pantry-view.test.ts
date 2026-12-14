@@ -18,7 +18,6 @@ import {
   groupByLocation,
   orderUseFirst,
   PANTRY_FALLBACK_GLYPH,
-  pantryCardText,
   pantryEmoji,
   pantrySummary,
   PANTRY_SORT_LABEL,
@@ -244,34 +243,6 @@ test("rótulos do resumo no singular e no plural", () => {
       [0, 1, 3].map((n) => summaryTileLabel(kind, n)),
       labels,
     );
-});
-
-test("texto do cartão da despensa: vazio, tudo disponível e com vencidos de fora", () => {
-  assert.equal(
-    pantryCardText([], TODAY),
-    "Cadastre seus alimentos ou fotografe suas compras realizadas.",
-  );
-  assert.equal(
-    pantryCardText([item("Arroz"), item("Feijão")], TODAY),
-    "2 alimentos disponíveis para suas receitas.",
-  );
-  assert.equal(
-    pantryCardText([item("Arroz"), item("Leite", { expiresOn: day(-1) })], TODAY),
-    "1 alimento disponível para suas receitas. 1 vencido fica de fora.",
-  );
-  assert.equal(
-    pantryCardText(
-      [
-        item("Arroz"),
-        item("Iogurte", { expiresOn: day(2) }),
-        item("Queijo", { expiresOn: day(10) }),
-        item("Leite", { expiresOn: day(-1) }),
-        item("Creme", { expiresOn: day(-4) }),
-      ],
-      TODAY,
-    ),
-    "3 alimentos disponíveis para suas receitas. 2 vencidos ficam de fora.",
-  );
 });
 
 test("rascunhos do reconhecimento com calorias ocultas chegam mascarados e dentro do limite", () => {

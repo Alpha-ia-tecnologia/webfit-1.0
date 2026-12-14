@@ -1,4 +1,4 @@
-import { BellRing, Clock, History, MapPin } from "lucide-react";
+import { BellRing, Clock, History, MapPin } from "../icons";
 import type { NextApplicationModel } from "../../lib/treatment";
 import { NextDoseRing } from "./NextDoseRing";
 import "./Recipe.css";
@@ -6,7 +6,7 @@ import "./Recipe.css";
 type Props = { model: NextApplicationModel };
 
 /**
- * "Próxima aplicação" (conceito 10): cartão navy com o anel da contagem, a data estimada, o lembrete
+ * "Próxima aplicação" (conceito 10): o anel da contagem, a data estimada, o lembrete
  * e o local sugerido. Informativo: nunca mostra dose nem "atrasada". Na gestação ou sem acompanhar a
  * frequência ("history"), só a última aplicação, sem anel e sem data estimada.
  */
@@ -17,7 +17,7 @@ export function NextApplicationCard({ model }: Props) {
   return (
     <section className="inj-next" data-testid="next-application" aria-labelledby="inj-next-kicker">
       {isEstimate ? (
-        <NextDoseRing next={model.next!} text={model.text!} tone="inverse" size={90} testId="next-application-ring" />
+        <NextDoseRing next={model.next!} text={model.text!} variant="arc" size={96} testId="next-application-ring" />
       ) : (
         <span className="inj-next-icon" aria-hidden="true">
           <History size={30} />
@@ -29,12 +29,12 @@ export function NextApplicationCard({ model }: Props) {
         </h2>
         <p className="inj-next-title">{model.dateTitle}</p>
         <p className="inj-next-line">
-          <LineIcon size={14} aria-hidden="true" />
+          <LineIcon size={16} aria-hidden="true" />
           {model.timeLine}
         </p>
         {model.hint && <p className="inj-next-hint">{model.hint}</p>}
         <p className="inj-next-chip inj-chip-site">
-          <MapPin size={14} aria-hidden="true" />
+          <MapPin size={16} aria-hidden="true" />
           <span className="sr-only">Local sugerido: </span>
           {model.suggestedLabel}
         </p>

@@ -32,10 +32,38 @@ Regras de cor:
 6. **Verificar:** `npm test`. O teste compara o arquivo com o gerado e mede o contraste nos dois temas.
 7. **App nativo:** valores fixos só em `mobile/src/theme/tokens.ts`. Uma chave nova de `colors` recebe o valor escuro por `SEMANTIC_OF`, `DARK_ONLY` ou pela paleta escura; sem mapeamento, fica igual ao claro. As telas leem as cores por `useThemeColors()` ou `makeStyles`.
 
+## A mesa
+
+É o visual do app inteiro, no site e no celular. Os componentes continuam a usar os nomes `--wf-*` (web) e `colors.*` (app nativo) das camadas acima; a mesa faz esses nomes apontarem para as cores e os tamanhos dela. Ao escolher uma cor, use o nome de sempre e confira na mesa o que ele mostra: `--wf-emerald`, por exemplo, é a tinta verde-escura.
+
+| O quê | Onde |
+| --- | --- |
+| Cores e tamanhos de texto | `mesa`, `darkMesa` e `mesaFontSize` em [`src/design/tokens.ts`](../../src/design/tokens.ts), gerados como `--wf-mesa-*` |
+| Regras do web | [`src/styles/mesa.css`](../../src/styles/mesa.css) e [`src/components/hoje/Mesa.css`](../../src/components/hoje/Mesa.css) |
+| Quando vale no web | Sempre. O `<html>` nasce com `data-mesa="papel"` (`index.html`); no Hoje, [`useMesa`](../../src/components/useMesa.ts) troca por `"manha"`, `"tarde"` ou `"noite"`, e só o jogo americano muda |
+| App nativo | [`mobile/src/theme/table.ts`](../../mobile/src/theme/table.ts): o `<LookProvider look="papel">` de `src/app/_layout.tsx` envolve o app, e os mesmos nomes de `colors` apontam para as cores da mesa |
+| Ícones de botões e abas | [`src/design/phosphor.ts`](../../src/design/phosphor.ts): Phosphor no traço fino, e o traço normal só na aba aberta |
+| Desenhos das comidas | [`src/assets/food/`](../../src/assets/food/), os SVG do Noto Emoji. Qual desenho vai com qual alimento: [`src/lib/food-art.ts`](../../src/lib/food-art.ts) |
+
+Regras:
+
+- A página é branca (verde-escura no tema escuro). A cor da hora aparece só no jogo americano do Hoje.
+- Uma tinta verde, uma fonte (Alegreya Sans, peso 400) e nenhum negrito. A hierarquia vem do tamanho e do espaço.
+- Cada degrau de `mesaFontSize` fica cerca de 12% acima do `fontSize` normal, porque a Alegreya Sans desenha letras menores.
+- Linhas no lugar de cartões, sem degradê e sem sombra difusa. Ícone não ganha quadrado colorido atrás.
+- Item escolhido: fundo `fill` com texto branco. Aviso: fundo `sunWash`. Comida e calorias: `tomato`. Água: `water` e `waterDeep`. Peso e progresso: a tinta.
+- Antes de escrever uma frase, veja se um ícone, um gráfico ou um desenho diz o mesmo; o texto completo continua no rótulo para leitor de tela.
+
+**Acrescentar um ícone:** copie os traçados `light` e `regular` do Phosphor Icons 2 para `PHOSPHOR`. Os dois apps leem a mesma lista.
+
+**Acrescentar um desenho de comida:** salve o SVG do Noto em `src/assets/food/`, cite o nome em `food-art.ts` e rode `node --import tsx scripts/build-food-art.ts`. O app nativo não abre arquivo `.svg`, então lê o desenho como texto de `src/design/food-drawings.ts`. [`tests/food-art.test.ts`](../../tests/food-art.test.ts) falha se os dois divergirem, se um alimento da TACO ficar sem desenho ou se o SVG usar filtro, máscara ou arquivo externo.
+
+**Licenças:** Noto Emoji, do Google, Apache-2.0; Phosphor Icons, MIT; Alegreya Sans, OFL-1.1. As três permitem uso comercial sem crédito na tela.
+
 ## Tema escuro no web
 
 - `tokens.css` tem o `:root` claro e os mesmos valores escuros duas vezes: em `@media (prefers-color-scheme: dark)` com `:root:not([data-theme="light"])` (segue o sistema) e em `:root[data-theme="dark"]` (escolha explícita).
-- A escolha fica em **Meu espaço → Preferências e dados → Aparência**: Sistema, Claro ou Escuro. Regras puras em [`src/lib/theme.ts`](../../src/lib/theme.ts); aplicação no DOM em [`src/lib/theme-dom.ts`](../../src/lib/theme-dom.ts).
+- A escolha fica em **Meu espaço → Ajustes → Aparência**: Sistema, Claro ou Escuro. Regras puras em [`src/lib/theme.ts`](../../src/lib/theme.ts); aplicação no DOM em [`src/lib/theme-dom.ts`](../../src/lib/theme-dom.ts).
 - A preferência é do aparelho (`localStorage`, chave `webfit-theme`). Não entra no estado, no backup nem em "Excluir dados". Outras abas acompanham a troca pelo evento `storage`.
 - `initTheme()` roda em `src/main.tsx` antes do React. "Sistema" não grava `data-theme`. A CSP não permite script embutido no `index.html`, então uma escolha explícita pode piscar por um quadro.
 - As metas `color-scheme` e `theme-color` acompanham o tema (`browserThemeColor`).

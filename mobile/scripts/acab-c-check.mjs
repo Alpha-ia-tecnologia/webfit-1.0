@@ -1,6 +1,6 @@
 // Verificação dos acabamentos (ACAB-C) no export web do app, a 390 px: "Ajustar metas" no Meu espaço
 // (salvar grava perfil e meta do dia, "Desfazer" devolve, "Voltar ao automático", sem kcal com calorias
-// ocultas, perfil sensível sem ajuste), "Sua jornada" com o peso atual e a "Próxima pesagem" na folha
+// ocultas, perfil sensível sem ajuste), a Evolução com o peso atual e a "Próxima pesagem" na folha
 // "Pesagens" (perfil sensível vê só o valor), ícones de categoria nos alimentos com os filtros da busca e o
 // contador de exames. Fotografa as telas na pasta indicada.
 // Uso (na pasta mobile):
@@ -16,7 +16,7 @@ import { goalsFor, localDate, mealTotals, shiftDate, uid } from "../../src/lib/d
 import { nextWeighIn, weightTrend } from "../../src/lib/evolution.ts";
 import { categoriesIn, foodCategoryOf } from "../../src/lib/food-categories.ts";
 import { searchFoods } from "../../src/lib/food-search.ts";
-import { domainTone, palette } from "../../src/design/tokens.ts";
+import { palette } from "../../src/design/tokens.ts";
 import { diarySchema } from "../../src/types.ts";
 import { stateFixture } from "../../tests/fixtures.ts";
 
@@ -167,7 +167,15 @@ const rgb = (hex) => {
 const kg1 = (n) => `${n.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} kg`;
 const toastWith = (page, message) => page.getByText(message, { exact: true }).locator("xpath=..");
 const heading = (page, name) => page.getByRole("heading", { name, exact: true });
-const goalsReady = (page) => heading(page, "Minhas metas diárias");
+/** O anel das metas do Meu espaço (GoalRing do web). */
+const goalsReady = (page) => page.getByTestId("goal-ring");
+/** De onde vêm as metas: na folha "Como calculamos?", aberta pelo (i) do anel. */
+async function goalOrigin(page, label) {
+  await page.getByRole("button", { name: "Como calculamos?", exact: true }).click();
+  await expect(page.getByTestId("goal-origin")).toHaveText(label);
+  await page.getByRole("button", { name: "Fechar", exact: true }).click();
+  await expect(page.getByTestId("goals-how")).toHaveCount(0);
+}
 const stepperButton = (page, group, name) =>
   page.getByRole("group", { name: group, exact: true }).getByRole("button", { name, exact: true });
 const noErrors = (errors) => {
@@ -180,8 +188,8 @@ const noErrors = (errors) => {
   const auto = goalsFor({ ...state.profile, manualProtein: null });
   const expectedProtein = Math.round(auto.protein / 5) * 5;
   const { page, context, errors } = await open(state, { route: "/espaco", ready: goalsReady });
-  await check('metas: origem "Definida por você" e botão "Editar" (nome "Editar metas") que abre a folha', async () => {
-    await expect(page.getByTestId("goal-origin")).toHaveText("Definida por você");
+  await check('metas: "Como calculamos?" diz "Definida por você"; o lápis do anel chama "Editar metas"', async () => {
+    await goalOrigin(page, "Definida por você");
     await expect(page.getByRole("button", { name: "Editar metas", exact: true })).toBeVisible();
   });
   await check("ajustar metas: folha com os passos de calorias, água, proteína, carboidratos e gorduras", async () => {
@@ -239,7 +247,8 @@ const noErrors = (errors) => {
     await page.getByRole("button", { name: "Editar metas", exact: true }).click();
     await page.getByRole("button", { name: "Voltar ao automático", exact: true }).click();
     await expect(toastWith(page, "Metas de volta ao automático.").getByRole("button", { name: "Desfazer", exact: true })).toBeVisible();
-    await expect(page.getByTestId("goal-origin")).toHaveText("Automática");
+    await expect(page.getByRole("heading", { name: "Ajustar metas", exact: true })).toHaveCount(0);
+    await goalOrigin(page, "Automática");
     await shoot(page, "390-metas-automaticas.png");
     const saved = await readState(page, "auto");
     const p = saved.profile;
@@ -278,9 +287,11 @@ const noErrors = (errors) => {
 {
   const state = stateFixture();
   state.profile = { ...state.profile, eatingDisorder: "sim" };
-  const { page, context } = await open(state, { route: "/espaco", ready: goalsReady });
-  await check('perfil sensível: card calmo; "Editar metas" leva à anamnese (sem a folha "Ajustar metas")', async () => {
-    const edit = page.getByRole("button", { name: "Editar metas", exact: true });
+  const { page, context } = await open(state, { route: "/espaco", ready: (pg) => pg.getByTestId("ring-calm") });
+  await check('perfil sensível: sem anel; "Ver minhas respostas" leva à anamnese (sem a folha "Ajustar metas")', async () => {
+    await expect(goalsReady(page)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Editar metas", exact: true })).toHaveCount(0);
+    const edit = page.getByRole("button", { name: "Ver minhas respostas", exact: true });
     await expect(edit).toBeVisible();
     // Sem folha: o botão não anuncia um diálogo e o toque abre a anamnese.
     await expect(edit).not.toHaveAttribute("aria-haspopup", "dialog");
@@ -291,7 +302,7 @@ const noErrors = (errors) => {
   await context.close();
 }
 
-// ---------- Sua jornada (conceito 09): peso atual; a próxima pesagem na folha "Pesagens" ----------
+// ---------- Evolução: o número grande é a última pesagem; a próxima, só na folha "Pesagens" ----------
 /** Oito pesagens semanais de 76,4 a 72,4 kg, a última há `ago` dias, com meta de 66 kg. */
 function withJourney(change = {}, ago = 0) {
   const state = stateFixture();
@@ -304,54 +315,51 @@ function withJourney(change = {}, ago = 0) {
   }));
   return state;
 }
-const journeyReady = (page) => page.getByTestId("journey-card");
+const journeyReady = (page) => page.getByTestId("evol-stage");
+const openWeighIns = (page) => page.getByRole("button", { name: "8 pesagens", exact: true }).click();
 {
   const state = withJourney();
   const trend = weightTrend(state.measurements).at(-1).trend;
   const next = nextWeighIn(state, today);
   const { page, context, errors } = await open(state, { route: "/evolucao", ready: journeyReady });
-  await check("jornada: o número grande é o peso atual (a última pesagem); a tendência não entra no cartão", async () => {
+  await check("evolução: o número grande é a última pesagem, não a tendência; a próxima não fica na tela", async () => {
     if (kg1(trend) === "72,4 kg") throw Error("tendência igual ao peso: o teste não diferencia");
-    await expect(page.getByTestId("journey-weight")).toHaveText("72,4 kg");
-    await expect(page.getByTestId("journey-caption")).toHaveText("Peso atual · pesado hoje");
-    await expect(page.getByTestId("journey-card")).not.toContainText(kg1(trend));
-    await expect(page.getByTestId("journey-card").getByTestId("journey-next")).toHaveCount(0);
+    await expect(page.getByTestId("stage-value")).toHaveText("72,4");
+    await expect(page.getByTestId("stage-read")).toContainText("hoje");
+    await expect(page.getByTestId("journey-next")).toHaveCount(0);
   });
-  await check('pesagens: pílula "Próxima pesagem" em tom de água (nunca vermelho) na folha "Pesagens"', async () => {
+  await check('pesagens: "Próxima pesagem" na folha "Pesagens", nunca em vermelho', async () => {
     if (!next.label.startsWith("Próxima pesagem: ")) throw Error(next.label);
-    await page.getByRole("button", { name: "8 pesagens no período", exact: true }).click();
+    await openWeighIns(page);
     const pill = page.getByTestId("journey-next");
     await expect(pill).toHaveText(next.label);
-    const bg = await pill.evaluate((el) => getComputedStyle(el).backgroundColor);
-    if (bg !== rgb(domainTone.water.bg)) throw Error(`fundo ${bg}`);
     const color = await pill.getByText(next.label, { exact: true }).evaluate((el) => getComputedStyle(el).color);
     if ([palette.rose600, palette.rose700].map(rgb).includes(color)) throw Error(`texto ${color}`);
   });
-  await shoot(page, "390-jornada.png");
-  await check("jornada: sem erros de página nem de console", () => noErrors(errors));
+  await shoot(page, "390-evolucao.png");
+  await check("evolução: sem erros de página nem de console", () => noErrors(errors));
   await context.close();
 }
 {
   const { page, context } = await open(withJourney({}, 10), { route: "/evolucao", ready: journeyReady });
-  await check('jornada: pesagem de 10 dias atrás; na folha "Pesagens", "Pesagem sugerida hoje"', async () => {
-    await expect(page.getByTestId("journey-caption")).toHaveText("Peso atual · pesado há 10 dias");
-    await page.getByRole("button", { name: "8 pesagens no período", exact: true }).click();
+  await check('pesagem de 10 dias atrás: na folha "Pesagens", "Pesagem sugerida hoje"', async () => {
+    await openWeighIns(page);
     await expect(page.getByTestId("journey-next")).toHaveText("Pesagem sugerida hoje");
   });
   await context.close();
 }
 {
   const { page, context, errors } = await open(withJourney({ eatingDisorder: "sim" }), { route: "/evolucao", ready: journeyReady });
-  await check("jornada em perfil sensível: só o peso pesado, sem tendência, variação, trilha, ritmo nem pílula", async () => {
-    const card = page.getByTestId("journey-card");
-    await expect(page.getByTestId("journey-weight")).toHaveText("72,4 kg");
-    await expect(page.getByTestId("journey-caption")).toHaveText("Peso atual · pesado hoje");
-    for (const id of ["journey-next", "journey-delta", "journey-track"]) await expect(page.getByTestId(id)).toHaveCount(0);
-    const text = await card.innerText();
-    for (const word of ["tendência", "Próxima pesagem", "Ritmo", "caminho"]) if (text.includes(word)) throw Error(`"${word}" no card`);
+  await check("perfil sensível: só o peso, sem variação, meta, próxima pesagem nem proteína", async () => {
+    await expect(page.getByTestId("stage-value")).toHaveText("72,4");
+    await expect(page.getByTestId("stage-read")).not.toContainText("4,0");
+    await expect(page.getByRole("slider", { name: "Meta de peso", exact: true })).toHaveCount(0);
+    for (const name of ["Proteína", "Definir meta de peso", "Medidas"]) await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+    const text = await page.locator("body").innerText();
+    for (const word of ["tendência", "Próxima pesagem", "Ritmo"]) if (text.includes(word)) throw Error(`"${word}" na tela`);
   });
-  await shoot(page, "390-jornada-sensivel.png");
-  await check("jornada sensível: sem erros de página nem de console", () => noErrors(errors));
+  await shoot(page, "390-evolucao-sensivel.png");
+  await check("perfil sensível: sem erros de página nem de console", () => noErrors(errors));
   await context.close();
 }
 
@@ -382,14 +390,14 @@ const journeyReady = (page) => page.getByTestId("journey-card");
   ];
   const search = (p) => p.getByLabel("Buscar alimento", { exact: true });
   const { page, context, errors } = await open(state, { route: "/refeicao", ready: search });
-  await check("seus pratos: um bloco de 36 px por categoria (arroz, feijão e alface), sem emoji", async () => {
+  await check("seus pratos: um desenho de 34 px por categoria (arroz, feijão e alface), sem fundo nem emoji no texto", async () => {
     const tiles = page.getByTestId("dish-tiles").first().getByTestId("food-tile");
     await expect(tiles).toHaveCount(3);
     const colors = await tiles.evaluateAll((els) => els.map((el) => getComputedStyle(el).backgroundColor));
-    const expected = [ARROZ, FEIJAO, ALFACE].map((f) => rgb(domainTone[foodCategoryOf(f).tone].bg));
-    if (colors.join() !== expected.join()) throw Error(`${colors} ≠ ${expected}`);
+    if (colors.some((color) => color !== "rgba(0, 0, 0, 0)")) throw Error(`fundos: ${colors}`);
+    if ((await tiles.locator("svg, img").count()) < 3) throw Error("bloco sem desenho");
     const box = await tiles.first().boundingBox();
-    if (Math.round(box.width) !== 36 || Math.round(box.height) !== 36) throw Error(`${box.width}×${box.height}`);
+    if (Math.round(box.width) !== 34 || Math.round(box.height) !== 34) throw Error(`${box.width}×${box.height}`);
     const text = await page.getByTestId("dish-scroller").innerText();
     if (/\p{Extended_Pictographic}/u.test(text)) throw Error(`emoji no cartão: ${text.slice(0, 40)}`);
   });
@@ -438,7 +446,7 @@ const journeyReady = (page) => page.getByTestId("journey-card");
     await chips.getByRole("button", { name: "Todos", exact: true }).click();
     await expect.poll(async () => (await foodNames()).length).toBe(all.length);
   });
-  await check("lista: cada alimento com o emoji (ou o ícone da categoria) num bloco de 44 px (conceito 02)", async () => {
+  await check("lista: cada alimento com o desenho (ou o ícone da categoria) em 44 px, sem fundo", async () => {
     await search(page).fill("arroz");
     const first = (await foodNames())[0];
     const row = page.getByRole("button", { name: `Adicionar ${first}`, exact: true }).locator("xpath=ancestor::div[.//*[@data-testid='food-tile']][1]");
@@ -446,7 +454,7 @@ const journeyReady = (page) => page.getByTestId("journey-card");
     const box = await tile.boundingBox();
     if (Math.round(box.width) !== 44) throw Error(`largura ${box.width}`);
     const bg = await tile.evaluate((el) => getComputedStyle(el).backgroundColor);
-    if (bg !== rgb(palette.slate50)) throw Error(`fundo ${bg}`);
+    if (bg !== "rgba(0, 0, 0, 0)") throw Error(`fundo ${bg}`);
   });
   await check("bandeja: o item adicionado leva o emoji redondo de 28 px", async () => {
     await page.getByRole("button", { name: `Adicionar ${ARROZ.name}`, exact: true }).click();
@@ -474,7 +482,7 @@ for (const count of [2, 30]) {
   state.exams = Array.from({ length: count }, (_, i) => exam(i + 1));
   const { page, context, errors } = await open(state, { route: "/espaco", ready: goalsReady });
   await check(`exames: "${count} de 30 exames" ${count === 30 ? 'e "Adicionar exame" desativado' : 'e "Adicionar exame" ativo'}`, async () => {
-    await page.getByRole("tab", { name: "Exames e consultas", exact: true }).click();
+    await page.getByRole("button", { name: "Exames e consultas", exact: true }).click();
     await expect(page.getByText(new RegExp(`^${count} de 30 exames · `))).toBeVisible();
     const add = page.getByRole("button", { name: "Adicionar exame", exact: true });
     if (count === 30) await expect(add).toBeDisabled();

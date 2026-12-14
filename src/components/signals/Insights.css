@@ -3,7 +3,7 @@
    o toque abre a folha com a frase, a ação e "Dispensar". Tons calmos pelos tokens, nunca vermelho. */
 .signal-chips {
   display: flex;
-  gap: 8px;
+  gap: 18px;
   padding: 2px 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -20,22 +20,21 @@
   align-items: center;
   flex-shrink: 0;
   gap: 6px;
-  height: 32px;
-  padding: 0 12px 0 10px;
-  border: 1px solid var(--chip-border);
-  border-radius: 999px;
-  background: var(--chip-bg);
-  color: var(--chip-fg);
-  font-size: var(--wf-fs-sm);
-  font-weight: 700;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--wf-text);
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   white-space: nowrap;
   cursor: pointer;
   /* Entrada em cascata (40 ms por chip): fade + 8 px, sem laço. */
   animation: insight-in 0.24s var(--wf-ease) both;
   animation-delay: calc(var(--i, 0) * 40ms);
   transition:
-    transform 0.15s var(--wf-ease),
-    border-color 0.2s var(--wf-ease);
+    none;
 }
 /* Cuidado em azul (água), reforço em verde-água (combinado), agente em menta, ajuste no tom da comida. */
 .signal-chip.is-info {
@@ -59,17 +58,17 @@
   --chip-border: var(--wf-tone-food-border);
 }
 .signal-chip:hover {
-  border-color: var(--chip-fg);
-}
-.signal-chip:active {
-  transform: scale(0.97);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
 }
 .signal-chip:focus-visible {
-  outline: 2px solid var(--chip-fg);
+  outline: 2px solid var(--wf-focus-ring);
   outline-offset: 2px;
 }
 .signal-chip svg {
   flex-shrink: 0;
+  color: var(--chip-fg);
 }
 @keyframes insight-in {
   from {
@@ -93,7 +92,7 @@
   width: min(480px, 100%);
   gap: 14px;
   padding: 18px 20px calc(22px + env(safe-area-inset-bottom));
-  border-radius: 28px 28px 0 0;
+  border-radius: 22px 22px 0 0;
   animation: insight-sheet-up 0.26s var(--wf-ease) both;
 }
 .modal.insight-sheet.is-info {
@@ -113,7 +112,7 @@
   --sheet-bg: var(--wf-tone-food-bg);
 }
 .modal.insight-sheet h2 {
-  font-size: var(--wf-fs-lg);
+  font-size: var(--wf-fs-2xl);
 }
 @media (min-width: 720px) {
   .modal-overlay.insight-overlay {
@@ -121,7 +120,7 @@
     padding: 20px;
   }
   .modal.insight-sheet {
-    border-radius: 28px;
+    border-radius: 22px;
   }
 }
 @keyframes insight-sheet-up {
@@ -136,24 +135,24 @@
 }
 .insight-sheet-body {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-columns: 28px minmax(0, 1fr);
   column-gap: 12px;
   align-items: start;
 }
 .insight-sheet-icon {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 14px;
-  background: var(--sheet-bg);
-  color: var(--sheet-fg);
+  width: 28px;
+  height: 28px;
+  border-radius: 0;
+  background: none;
+  color: var(--wf-text);
 }
 .insight-sheet-text {
-  padding-top: 8px;
-  font-size: var(--wf-fs-base);
-  line-height: 1.5;
-  color: var(--wf-text-2);
+  padding-top: 2px;
+  font-size: var(--wf-fs-lg);
+  line-height: 1.4;
+  color: var(--wf-text);
 }
 .insight-sheet-actions {
   display: flex;
@@ -170,7 +169,7 @@
   min-height: 44px;
 }
 .insight-sheet-note {
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-sm);
   text-align: center;
   color: var(--wf-text-muted);
 }

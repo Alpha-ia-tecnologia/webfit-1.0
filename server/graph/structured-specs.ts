@@ -1,5 +1,5 @@
 import {
-  BLOCK_MEALS,
+  AGENT_MEALS,
   CHAT_METRICS,
   TEXT_BLOCK_MAX,
   TIME_PATTERN,
@@ -50,6 +50,7 @@ import {
   renderPhotoText,
   type PlatePhoto,
 } from "../../src/lib/plate-photo";
+import { fitPortions } from "../../src/lib/portion-fit";
 import type { StructuredReply } from "../../src/lib/structured";
 import type { RoleResult, StructuredField, StructuredSpec } from "../structured";
 import { recipeStructuredSpec } from "../recipes";
@@ -91,7 +92,7 @@ const plannedItem = {
   properties: plannedItemProps,
 };
 const plannedItems = { type: "array", minItems: 1, maxItems: 8, items: plannedItem };
-const meal = { type: "string", enum: [...BLOCK_MEALS] };
+const meal = { type: "string", enum: [...AGENT_MEALS] };
 const block = (tipo: string, props: Record<string, unknown>) => ({
   type: "object",
   additionalProperties: false,
@@ -373,7 +374,14 @@ export const DIET_SPEC: StructuredSpec<DietPlanV2> = {
   jsonSchema: DIET_JSON_SCHEMA,
   schema: dietPlanV2Schema,
   addendum: DIET_JSON_ADDENDUM,
-  sanitize: (value, ctx) => sanitizeDietPlan(value, { sensitive: isUiSensitive(ctx.flags) }),
+  // O modelo escolhe os alimentos; as gramas saem da tabela, na medida da meta, antes da guarda e do revisor.
+  sanitize: (value, ctx) => {
+    const sensitive = isUiSensitive(ctx.flags);
+    return sanitizeDietPlan(
+      sensitive ? value : fitPortions(value, ctx.targets ?? null, ctx.flags.allergyDetails),
+      { sensitive },
+    );
+  },
   render: renderDietText,
   fields: (plan) => [
     ...plan.resumo.destaques.map((d) => field(d, "prose")),

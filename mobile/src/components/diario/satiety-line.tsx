@@ -14,9 +14,8 @@ const TITLE = SATIETY_COPY.title;
 
 /**
  * "Como ficou?" sob uma refeição do Diário (SERINGA-07): só com tratamento no perfil, para refeições de
- * hoje ou de ontem sem resposta (pergunta) ou com resposta (chip para alterar). Um toque grava e fecha,
- * com "Desfazer". Fica na linha do horário, depois da barra P/C/G (conceito 03), num alvo de 44 px que não
- * aumenta a linha.
+ * hoje ou de ontem sem resposta (pergunta sublinhada) ou com resposta (o texto dela, para alterar). Um toque grava e
+ * fecha, com "Desfazer".
  */
 export function SatietyLine({ entry }: { entry: DiaryEntry }) {
   const styles = useStyles();
@@ -48,33 +47,18 @@ export function SatietyLine({ entry }: { entry: DiaryEntry }) {
   };
   return (
     <View style={styles.line}>
-      {current ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={SATIETY_COPY.chipLabel(current, meal)}
-          {...webAttrs({ "aria-haspopup": "dialog" })}
-          onPress={() => setOpen(true)}
-          style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
-        >
-          <View style={styles.chipLook}>
-            <AppText size={fontSize.sm} weight={700} color={colors.text2} numberOfLines={1}>
-              {SATIETY_COPY.chip(current)}
-            </AppText>
-          </View>
-        </Pressable>
-      ) : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={SATIETY_COPY.askLabel(meal)}
-          {...webAttrs({ "aria-haspopup": "dialog" })}
-          onPress={() => setOpen(true)}
-          style={({ pressed }) => [styles.ask, pressed && styles.pressed]}
-        >
-          <AppText size={fontSize.sm} weight={700} color={colors.green700} numberOfLines={1}>
-            {TITLE}
-          </AppText>
-        </Pressable>
-      )}
+      {/* O mesmo botão nos dois estados: fechar a folha devolve o foco a ele. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={current ? SATIETY_COPY.chipLabel(current, meal) : SATIETY_COPY.askLabel(meal)}
+        {...webAttrs({ "aria-haspopup": "dialog" })}
+        onPress={() => setOpen(true)}
+        style={({ pressed }) => [styles.ask, pressed && styles.pressed]}
+      >
+        <AppText size={fontSize.md} underline={!current} numberOfLines={1}>
+          {current ? SATIETY_COPY.chip(current) : TITLE}
+        </AppText>
+      </Pressable>
       <Sheet visible={isOpen} title={TITLE} onClose={() => setOpen(false)}>
         <AppText size={fontSize.sm} color={colors.muted}>
           {meal}
@@ -92,7 +76,7 @@ export function SatietyLine({ entry }: { entry: DiaryEntry }) {
                 onPress={() => answer(key)}
                 style={({ pressed }) => [styles.option, isOn && styles.optionOn, pressed && styles.pressed]}
               >
-                <AppText size={fontSize.base} weight={isOn ? 700 : 600} color={isOn ? colors.green800 : colors.text}>
+                <AppText size={fontSize.base} color={isOn ? colors.text : colors.text}>
                   {SATIETY_LABELS[key]}
                 </AppText>
               </Pressable>
@@ -106,12 +90,9 @@ export function SatietyLine({ entry }: { entry: DiaryEntry }) {
 }
 
 const useStyles = makeStyles((colors) => ({
-  /** Alvo de 44 px na linha do horário; a margem negativa mantém a linha com a altura dela. */
-  line: { flexShrink: 0, minHeight: 44, marginVertical: -10, justifyContent: "center" },
-  ask: { minHeight: 44, justifyContent: "center", paddingHorizontal: 6 },
-  chip: { minHeight: 44, justifyContent: "center" },
-  /** Resposta dada: chip cinza de 28 px (o toque continua com 44). */
-  chipLook: { height: 28, justifyContent: "center", paddingHorizontal: 12, borderRadius: 14, backgroundColor: colors.surface2 },
+  /** A pergunta encosta na refeição de cima (o margin-top do web). */
+  line: { marginTop: -8, alignItems: "flex-start" },
+  ask: { minHeight: 44, justifyContent: "center" },
   pressed: { opacity: 0.75 },
   options: { gap: 8 },
   option: {
@@ -123,6 +104,6 @@ const useStyles = makeStyles((colors) => ({
     borderColor: colors.border,
     backgroundColor: colors.surface,
   },
-  optionOn: { borderColor: colors.selectedBorder, backgroundColor: colors.chipOnTint },
+  optionOn: { borderColor: "transparent", backgroundColor: colors.wash },
   clear: { alignSelf: "center" },
 }));

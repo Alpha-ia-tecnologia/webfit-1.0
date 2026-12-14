@@ -1,6 +1,5 @@
 import { prepareRestore } from "./lib/backup";
 import { analyzeExams, ExamUrgentError } from "./lib/exams";
-import { fmtShortDate } from "./lib/format";
 import { agentRequestContext } from "./lib/pantry";
 import { Modal } from "./components/UI";
 import { ConfirmSheet, type ConfirmOptions } from "./components/ConfirmSheet";
@@ -19,7 +18,7 @@ type PopupInfo = {
   action?: { label: string; onClick: () => void };
 };
 import { useState, useEffect, useRef, useCallback, Suspense, type ReactNode } from "react";
-import { ArrowLeft, Bell, ChevronLeft } from "lucide-react";
+import { ArrowLeft, Bell, ChevronLeft, Phosphor } from "./components/icons";
 import {
   agentReplySchema,
   type AppState,
@@ -32,7 +31,7 @@ import {
 } from "./types";
 
 import { CLIENT_TIMEOUT_MS } from "./lib/limits";
-import type { AiProviders } from "./lib/agent-presentation";
+import { parseProviders, type AiProviders } from "./lib/agent-presentation";
 import {
   AGENT_OFFLINE,
   AGENT_UNAVAILABLE,
@@ -57,6 +56,7 @@ import {
   replaceState,
   readRaw,
   downloadJson,
+  syncBaseStore,
 } from "./lib/storage";
 import { LAUNCH_PARAM, launchShortcut } from "./lib/shortcuts";
 import { createHttpSyncRequest, SERVER_SYNC_COPY } from "./lib/server-sync";
@@ -86,7 +86,9 @@ import {
 } from "./lib/context";
 import { Brand, Card } from "./components/UI";
 import { BottomNav } from "./components/BottomNav";
+import { GuidePeek } from "./components/hoje/GuidePeek";
 import { WeekStrip } from "./components/hoje/WeekStrip";
+import { useMesa } from "./components/useMesa";
 import { DatePickerButton } from "./components/DatePickerButton";
 import {
   HeaderSlotsContext,
@@ -97,7 +99,7 @@ import {
 } from "./components/HeaderPortal";
 import { Toast } from "./components/Toast";
 import { SkeletonCard } from "./components/Skeleton";
-import { QuickLogSheet } from "./components/QuickLogSheet";
+import { QuickLogSheet, type QuickView } from "./components/QuickLogSheet";
 // Antes das telas: fixa a ordem do CSS igual à de antes do carregamento sob demanda.
 import "./components/screen-styles";
 import { ScreenHoje } from "./components/ScreenHoje";
@@ -128,7 +130,7 @@ const WARM_SCREENS = [Agente, Evolucao, Espaco, AdicionarRefeicao];
 /** Título e subtítulo exibidos no cabeçalho fixo de cada tela (o Diário mostra a data). */
 const SCREEN_TITLES: Record<ScreenType, string> = {
   hoje: "Hoje",
-  diario: "Meu diário",
+  diario: "Diário",
   agente: "Meu agente",
   dieta: "Minha dieta",
   despensa: DESPENSA_TITLE,
@@ -149,6 +151,9 @@ const ROOT_SCREENS = new Set<ScreenType>([
 ]);
 /** Telas em que o sino sai do cabeçalho: o Diário leva busca e calendário, a Seringa leva o (i). */
 const BELL_HIDDEN = new Set<ScreenType>(["diario", "injecao", "notificacoes"]);
+/** Rolagem (px) em que o título das abas encolhe e quanto a página precisa rolar para isso valer a pena. */
+const HEADER_SHRINK_AT = 24;
+const HEADER_SHRINK_ROOM = 64;
 type HeaderOwners = Record<string, HeaderOptions & { hasCenter?: boolean }>;
 const initialsOf = (name: string) =>
   name
@@ -168,10 +173,12 @@ export default function App() {
     [screen, setScreen] = useState<ScreenType>("hoje"),
     [date, setDate] = useState(localDate()),
     [quick, setQuick] = useState(false),
-    [quickView, setQuickView] = useState<"grid" | "agua">("grid"),
+    [quickView, setQuickView] = useState<QuickView>("grid"),
+    [quickDay, setQuickDay] = useState<string | null>(null),
     [isScrolled, setScrolled] = useState(false),
     [agentDraft, setAgentDraft] = useState(""),
     [toast, setToast] = useState<ToastMessage | null>(null),
+    [isToastInline, setToastInline] = useState(false),
     [editingMeal, setEditingMeal] = useState<DiaryEntry | null>(null),
     [mealPreset, setMealPreset] = useState<MealPreset | null>(null),
     [editingInjection, setEditingInjection] = useState<InjectionEntry | null>(
@@ -257,9 +264,19 @@ export default function App() {
     },
     [],
   );
+  const closeToast = useCallback(() => setToast(null), []);
+  // O jogo americano do Hoje segue a hora; as outras telas ficam na página branca.
+  useMesa(state?.profile ? screen : null);
   // O título grande das abas encolhe quando a página rola.
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    // O cabeçalho encolhe e a página fica mais curta: numa tela que mal rola, ele só encolhe se sobrar rolagem, e só
+    // volta no topo. Sem isso os dois estados se alternam sem parar.
+    const onScroll = () =>
+      setScrolled((was) =>
+        was
+          ? window.scrollY > 0
+          : window.scrollY > HEADER_SHRINK_AT && document.documentElement.scrollHeight - window.innerHeight > HEADER_SHRINK_ROOM,
+      );
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -291,12 +308,7 @@ export default function App() {
         .then((r) => r.json())
         .then((s) => {
           setAiReady(s.ready === true);
-          const p = s.providers;
-          setAiProviders(
-            p && typeof p.deepseek === "boolean" && typeof p.openai === "boolean"
-              ? { deepseek: p.deepseek, openai: p.openai }
-              : null,
-          );
+          setAiProviders(parseProviders(s.providers));
           token.current = typeof s.token === "string" ? s.token : "";
           // Fora do ar não muda: a cópia espera a conexão voltar em vez de parecer "sem banco".
           setSyncAvailable(s.sync === true);
@@ -374,7 +386,8 @@ export default function App() {
                 ? { percent: cheer.percent, tone: cheer.kind }
                 : undefined;
             if (message) notify({ text: message, progress }, "success", action);
-            else if (cheer) notify({ text: cheer.title, progress });
+            // Mensagem vazia: quem chamou já mostra o resultado (a conversa, com o registro na própria resposta).
+            else if (message === undefined && cheer) notify({ text: cheer.title, progress });
             return true;
           } catch (error) {
             // A validação do esquema (zod) não tem frase para pessoas: vira a mensagem genérica.
@@ -397,6 +410,8 @@ export default function App() {
     setQuick(false);
     // O Hoje mostra sempre o dia de hoje: voltar a ele descarta o dia aberto no Diário.
     if (next === "hoje") setDate(localDate());
+    // Tocar na aba já aberta volta à frente do Meu espaço (quem abre uma parte pede depois, em openEspaco).
+    if (next === "espaco") setEspacoTab("perfil");
     window.scrollTo({ top: 0, behavior: "instant" });
   }, []);
   const editMeal = (entry: DiaryEntry | null, preset?: MealPresetInput) => {
@@ -410,8 +425,8 @@ export default function App() {
     navigate("injecao");
   };
   const openEspaco = (tab: EspacoTab) => {
-    setEspacoTab(tab);
     navigate("espaco");
+    setEspacoTab(tab);
   };
   const clearEspacoTab = useCallback(() => setEspacoTab(null), []);
   const openDespensa = (section: DespensaSection) => {
@@ -463,6 +478,14 @@ export default function App() {
   const closeQuick = useCallback(() => {
     setQuick(false);
     setQuickView("grid");
+    setQuickDay(null);
+  }, []);
+  const openQuick = useCallback((view: QuickView, day: string) => {
+    setDate(day);
+    setQuickDay(day);
+    setQuickView(view);
+    setQuickAnchor(null);
+    setQuick(true);
   }, []);
   /** Botão que abriu o registro rápido: no desktop, o popover nasce ao lado dele. */
   const [quickAnchor, setQuickAnchor] = useState<HTMLElement | null>(null);
@@ -478,6 +501,7 @@ export default function App() {
     // Online, a cópia só conversa com o servidor com a sessão aberta.
     available: syncAvailable && (serverMode !== "online" || !!account),
     request: syncRequest,
+    baseStore: syncBaseStore,
     getState: () => stateRef.current,
     setFlag: (enabled) =>
       commit((current) => (current.serverSync === enabled ? current : { ...current, serverSync: enabled })),
@@ -1052,20 +1076,22 @@ export default function App() {
   const unread = notificationsFor(state, clock).filter((n) => !n.read).length;
   const firstName = state.profile?.name.trim().split(/\s+/)[0] ?? "";
   const today = localDate();
-  const todayLabel = fmtShortDate(today);
   const isRoot = ROOT_SCREENS.has(screen);
+  const headerState = mergeHeaderOptions(headerOwners);
   const headerTitle =
-    screen === "adicionar_refeicao"
+    headerState.title ??
+    (screen === "adicionar_refeicao"
       ? editingMeal
         ? "Editar refeição"
         : "Registrar refeição"
       : screen === "injecao" && editingInjection
         ? "Editar aplicação"
-        : SCREEN_TITLES[screen];
-  const headerState = mergeHeaderOptions(headerOwners);
-  const headerKicker = screen === "diario" ? longDate(date) : "";
-  const headerSubtitle =
-    screen === "evolucao" ? evolutionSubtitle(state, today) : (headerState.subtitle ?? "");
+        : SCREEN_TITLES[screen]);
+  // No Diário, a data por extenso só em outro dia: hoje já está marcado na faixa da semana.
+  const headerKicker = screen === "diario" && date !== today ? longDate(date) : "";
+  const headerSubtitle = screen === "evolucao" ? evolutionSubtitle(state, today) : "";
+  /** Telas no visual da mesa: ícones finos também no cabeçalho. */
+  const hasTable = screen === "hoje" || screen === "diario";
   const showBell = !headerState.hideBell && !BELL_HIDDEN.has(screen);
   const headerSlots: HeaderSlotsValue = {
     nodes: { lead: leadSlot, center: centerSlot, actions: actionsSlot },
@@ -1077,7 +1103,7 @@ export default function App() {
       aria-label={`Notificações${unread ? `, ${unread} não lidas` : ""}`}
       onClick={() => navigate("notificacoes")}
     >
-      <Bell size={20} />
+      {hasTable ? <Phosphor name="bell" size={27} /> : <Bell size={20} />}
       {unread > 0 && <span className="notification-dot" />}
     </button>
   );
@@ -1096,12 +1122,16 @@ export default function App() {
     navigate,
     commit,
     notify,
+    toast,
+    closeToast,
+    setToastInline,
     editingMeal,
     editMeal,
     mealPreset,
     editingInjection,
     openInjection,
     injectionView,
+    openQuick,
     openEspaco,
     espacoTab,
     clearEspacoTab,
@@ -1168,10 +1198,8 @@ export default function App() {
                       {initialsOf(state.profile.name)}
                     </span>
                   </button>
-                  <div className="header-copy">
-                    <span className="header-kicker">{todayLabel}</span>
-                    <h1 className="header-name">Olá, {firstName}.</h1>
-                  </div>
+                  <h1 className="sr-only">Olá, {firstName}.</h1>
+                  <span className="header-lead" ref={setLeadSlot} />
                 </div>
                 {headerActions()}
               </>
@@ -1183,7 +1211,7 @@ export default function App() {
                     {headerKicker && (
                       <span className="header-kicker">{headerKicker}</span>
                     )}
-                    <h1 className="header-title-large">{headerTitle}</h1>
+                    <h1 className={headerState.hideTitle ? "sr-only" : "header-title-large"}>{headerTitle}</h1>
                     {headerSubtitle && (
                       <span className="header-subtitle">{headerSubtitle}</span>
                     )}
@@ -1201,14 +1229,7 @@ export default function App() {
                 )}
                 {screen === "diario" && (
                   <div className="header-strip">
-                    <WeekStrip
-                      value={date}
-                      onChange={setDate}
-                      isBrowsable
-                      variant="dots"
-                      showCalendar={false}
-                      inputLabel="Data dos registros"
-                    />
+                    <WeekStrip value={date} onChange={setDate} />
                   </div>
                 )}
               </>
@@ -1263,6 +1284,7 @@ export default function App() {
                 onToggleQuickMenu={toggleQuick}
                 isQuickMenuOpen={quick}
               />
+              <GuidePeek screen={screen} clock={clock} isPaused={quick || !!popup} />
               <main id="main-content" className="main-content" key={screen}>
                 <ScreenBoundary
                   onHome={screen === "hoje" ? undefined : () => navigate("hoje")}
@@ -1303,12 +1325,12 @@ export default function App() {
             <QuickLogSheet
               anchor={quickAnchor}
               // No Diário, registra no dia aberto; em qualquer outra tela, hoje.
-              logDate={screen === "diario" ? date : today}
+              logDate={quickDay ?? (screen === "diario" ? date : today)}
               onClose={closeQuick}
               initialView={quickView}
             />
           )}
-          {toast && <Toast message={toast} onClose={() => setToast(null)} />}
+          {toast && <Toast message={toast} isInline={isToastInline} onClose={closeToast} />}
           {confirmSheet}
           {popup && (
             <Modal title={popup.title} onClose={closePopup}>

@@ -1,23 +1,17 @@
 import { useRouter } from "expo-router";
-import { FileText, PencilLine } from "lucide-react-native";
+import { FileText, PencilLine } from "@/components/ui/icons";
 import { useState } from "react";
 import { View } from "react-native";
 import { ESSENTIAL_COPY, essentialSummary, type EssentialKey } from "@shared/lib/essential";
 import { sectionIndexOf } from "@shared/lib/profile-summary";
 import { AppText, Button, Sheet } from "@/components/ui";
 import { useApp } from "@/state/app-context";
-import { makeStyles, useTheme } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone, type Domain } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize } from "@/theme/tokens";
 import { ReportSheet } from "./report-sheet";
 
-/** Alergias em âmbar de atenção, medicamentos no tom da medicação; o resto neutro (nunca vermelho). */
-const CHIP_TONE: Record<EssentialKey, Domain> = {
-  alergias: "attention",
-  condicoes: "neutral",
-  medicamentos: "medication",
-  cuidados: "neutral",
-  profissionais: "neutral",
-};
+/** As alergias aparecem no amarelo do aviso; o resto, neutro (nunca vermelho). */
+const WARNING_GROUPS: ReadonlySet<EssentialKey> = new Set(["alergias"]);
 
 /**
  * "Essencial" (ESPACO-08) numa folha, aberta pelo mosaico do perfil de saúde (EssentialSheet do web): alergias,
@@ -27,8 +21,7 @@ const CHIP_TONE: Record<EssentialKey, Domain> = {
  */
 export function EssentialSheet({ onClose }: { onClose: () => void }) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const tones = themeDomainTone(scheme);
+  const colors = useThemeColors();
   const { state } = useApp();
   const router = useRouter();
   const [isReportOpen, setReportOpen] = useState(false);
@@ -42,38 +35,35 @@ export function EssentialSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet visible title={ESSENTIAL_COPY.title} onClose={onClose}>
       <View style={styles.body} testID="essential-card">
-        <AppText size={fontSize.sm} color={colors.muted}>
+        <AppText size={fontSize.base} color={colors.muted}>
           {ESSENTIAL_COPY.sub}
         </AppText>
-        <AppText size={fontSize.sm} weight={600} color={colors.text2} testID="essential-summary">
+        <AppText size={fontSize.md} testID="essential-summary">
           {essential.summary}
         </AppText>
         {!essential.isEmpty ? (
           <View style={styles.details} testID="essential-details">
-            {essential.groups.map((group) => {
-              const tone = tones[CHIP_TONE[group.key]];
-              return (
+            {essential.groups.map((group) => (
                 <View key={group.key} style={styles.group}>
-                  <AppText size={fontSize.sm} weight={700} accessibilityRole="header">
+                  <AppText size={fontSize.md} accessibilityRole="header">
                     {group.title}
                   </AppText>
                   <View role="list" aria-label={group.title} style={styles.chips}>
                     {group.chips.map((chip) => (
-                      <View key={chip} role="listitem" style={[styles.chip, { backgroundColor: tone.bg, borderColor: tone.border }]}>
-                        <AppText size={fontSize.xs} weight={700} color={tone.fg} lineHeight={17}>
+                      <View key={chip} role="listitem" style={[styles.chip, WARNING_GROUPS.has(group.key) && styles.chipWarning]}>
+                        <AppText size={fontSize.md}>
                           {chip}
                         </AppText>
                       </View>
                     ))}
                   </View>
                   {group.note ? (
-                    <AppText size={fontSize.xs} color={colors.muted} lineHeight={17}>
+                    <AppText size={fontSize.sm} color={colors.muted}>
                       {group.note}
                     </AppText>
                   ) : null}
                 </View>
-              );
-            })}
+            ))}
           </View>
         ) : null}
         <View style={styles.actions}>
@@ -86,7 +76,7 @@ export function EssentialSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-const useStyles = makeStyles(() => ({
+const useStyles = makeStyles((colors) => ({
   body: { gap: 12 },
   details: { gap: 12 },
   group: { gap: 6 },
@@ -94,9 +84,10 @@ const useStyles = makeStyles(() => ({
   chip: {
     paddingVertical: 4,
     paddingHorizontal: 10,
-    borderRadius: radius.pill,
-    borderWidth: 1,
+    borderRadius: 9,
     maxWidth: "100%",
+    backgroundColor: colors.surface2,
   },
   actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 },
+  chipWarning: { backgroundColor: colors.sunWash },
 }));

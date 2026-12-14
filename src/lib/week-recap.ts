@@ -18,14 +18,10 @@ import { isCalmProfile } from "./space";
 import { wellbeingTrend, type MoodLevel, type WellbeingTrend } from "./wellbeing-trend";
 
 export const RECAP_MIN_DAYS = 2;
-export const RECAP_MAX_TILES = 4;
 export const RECAP_MAX_WINS = 4;
 export const RECAP_MAX_HABITS = 5;
 /** Duração de cada parte dos stories com avanço automático. */
 export const STORY_SLIDE_MS = 6000;
-/** Chave local do aparelho (fora do AppState): início da semana cujo cartão foi dispensado. */
-export const RECAP_DISMISS_KEY = "webfit-week-recap-dismissed";
-
 const WEEK_DAYS = 7;
 const MONDAY = 1;
 /** Refeições ou água em pelo menos 3 dias viram conquista. */
@@ -141,8 +137,6 @@ export interface WeekRecap {
   recordDays: number;
   /** Todos os blocos disponíveis, na ordem de prioridade. */
   candidates: RecapTile[];
-  /** Os primeiros RECAP_MAX_TILES candidatos (2 a 4). */
-  tiles: RecapTile[];
   wins: RecapWin[];
   slides: RecapSlides;
 }
@@ -376,7 +370,6 @@ export function weekRecap(state: AppState, today: string): WeekRecap | null {
     privacy,
     recordDays: facts.consistency.recordDays,
     candidates,
-    tiles: candidates.slice(0, RECAP_MAX_TILES),
     wins,
     slides: recapSlides(state.habits, week, facts, wins, privacy.calm),
   };
@@ -386,13 +379,4 @@ export function weekRecap(state: AppState, today: string): WeekRecap | null {
 export function slideTitles(recap: WeekRecap): readonly [string, string, string, string, string] {
   const { habits, wins } = recap.slides;
   return ["Sua semana", "Água e refeições", "Bem-estar e sono", habits.title, wins.title];
-}
-
-/** Cartão do Hoje: há resumo, é segunda e a semana dele não foi dispensada neste aparelho. */
-export function shouldShowRecapCard(
-  recap: WeekRecap | null,
-  today: string,
-  dismissedWeek: string | null,
-): boolean {
-  return recap !== null && isRecapDay(today) && dismissedWeek !== recap.week.start;
 }

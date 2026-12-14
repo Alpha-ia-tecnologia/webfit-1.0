@@ -1,6 +1,8 @@
 import { isQuiet, localDate, localTime, shiftDate } from "./domain";
+import { chatReminders, isMealTold } from "./chat-reminders";
 import { isCalmOn } from "./day";
 import { fmtNumber } from "./format";
+import { mealSchedule } from "./meal-schedule";
 import {
   INJECTION_REMINDER_BODY,
   INJECTION_REMINDER_TITLE,
@@ -32,12 +34,18 @@ type ReminderBuilder = (
   type: ReminderType,
 ) => PlannedReminder | null;
 
+/** O cardápio do plano para uma refeição de um dia ("arroz, feijão e frango"), ou null. */
+export type MenuOf = (category: string, date: string) => string | null;
+
 export const REMINDER_LIMITS = {
   horizonDays: 7,
   total: 60,
   hydrationPerDay: 3,
 } as const;
 const MEAL_DELAY_MINUTES = 30;
+/** Aviso que chega na hora da refeição com o cardápio; sem calorias, porque aparece com o celular bloqueado. */
+const menuBody = (menu: string) =>
+  `${menu.charAt(0).toUpperCase()}${menu.slice(1)}. Toque para anotar quando comer.`;
 const MEASUREMENT_TIME = "09:00";
 const toMinutes = (time: string) =>
   Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
@@ -80,10 +88,12 @@ function hydrationSlots(profile: Profile): number[] {
  * Agenda pontual para hoje e os próximos seis dias. O app renova esse horizonte ao abrir.
  * Registros conhecidos cancelam apenas os lembretes já cumpridos na respectiva data.
  * Textos convidam ao registro: um diário incompleto não comprova falta de consumo.
+ * Com `menuOf` (aplicativo), a refeição que o plano conhece avisa na hora dela e diz o que é.
  */
 export function planReminders(
   state: AppState,
   now = new Date(),
+  menuOf?: MenuOf,
 ): PlannedReminder[] {
   const profile = state.profile;
   if (!profile?.remindersEnabled) return [];
@@ -122,24 +132,22 @@ export function planReminders(
   for (let offset = 0; offset < REMINDER_LIMITS.horizonDays; offset += 1) {
     const date = shiftDate(today, offset);
     const entries = state.diary.filter((entry) => entry.date === date);
-    for (const [category, time] of [
-      ["Café da manhã", profile.breakfastTime],
-      ["Almoço", profile.lunchTime],
-      ["Jantar", profile.dinnerTime],
-    ] as const) {
+    for (const { category, time } of mealSchedule(profile)) {
       if (
         entries.some(
           (entry) =>
             entry.type === "refeicao" && entry.categoryTag === category,
-        )
+        ) ||
+        isMealTold(state, category, date)
       )
         continue;
+      const menu = menuOf?.(category, date);
       add(
         date,
-        toMinutes(time) + MEAL_DELAY_MINUTES,
+        toMinutes(time) + (menu ? 0 : MEAL_DELAY_MINUTES),
         `refeicao:${category}`,
-        `Registrar ${category.toLowerCase()}`,
-        "Se já fez essa refeição, registre os alimentos no diário.",
+        menu ? category : `Registrar ${category.toLowerCase()}`,
+        menu ? menuBody(menu) : "Se já fez essa refeição, registre os alimentos no diário.",
         "refeicao",
       );
     }
@@ -207,6 +215,8 @@ export function planReminders(
         "despensa",
       );
   }
+  for (const { date, time, key, title, body } of chatReminders(state, today))
+    add(date, toMinutes(time), key, title, body, "conversa");
   const injection = injectionReminder(state, today, build);
   const byTime = (a: PlannedReminder, b: PlannedReminder) =>
     a.fireAt - b.fireAt || a.id.localeCompare(b.id);
@@ -249,11 +259,15 @@ function injectionReminder(
 }
 
 /** Inclui data/fuso e apenas a agenda efetiva; alterações alheias aos lembretes não reprogramam o aparelho. */
-export function reminderSignature(state: AppState, now = new Date()): string {
+export function reminderSignature(
+  state: AppState,
+  now = new Date(),
+  menuOf?: MenuOf,
+): string {
   return JSON.stringify([
     localDate(now),
     now.getTimezoneOffset(),
     state.profile?.remindersEnabled ?? false,
-    planReminders(state, now),
+    planReminders(state, now, menuOf),
   ]);
 }

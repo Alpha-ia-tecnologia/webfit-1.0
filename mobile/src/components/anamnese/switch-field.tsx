@@ -1,9 +1,9 @@
-import { ArrowDown, ArrowRight, Check } from "lucide-react-native";
+import { ArrowDown, ArrowRight, Check } from "@/components/ui/icons";
 import { useState } from "react";
-import { Switch, View, useWindowDimensions } from "react-native";
+import { View, useWindowDimensions } from "react-native";
 import { CONSENT_DETAILS } from "@shared/data/anamneseOptions";
 import type { Question } from "@shared/data/questionnaire";
-import { AppText, Button } from "@/components/ui";
+import { AppText, Button, Switch } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
 import { fontSize } from "@/theme/tokens";
 import { onDevice } from "./device-copy";
@@ -36,17 +36,15 @@ export function SwitchField({ field, checked, error, onChange }: Props) {
   const label = onDevice(field.label);
   const terms = field.hint ? onDevice(field.hint) : "";
   return (
-    <View style={[styles.field, checked && styles.fieldOn]}>
+    <View style={styles.field}>
       <View style={styles.row}>
-        <AppText size={fontSize.sm} weight={600} lineHeight={19} color={colors.text} style={styles.label}>
+        <AppText size={fontSize.md} style={styles.label}>
           {label}
         </AppText>
         <Switch
           accessibilityLabel={label}
           value={checked}
           onValueChange={onChange}
-          trackColor={{ false: colors.border, true: colors.green500 }}
-          thumbColor={colors.white}
         />
       </View>
       {details?.sends && details.to ? <ConsentFlow sends={details.sends} to={details.to} /> : null}
@@ -55,9 +53,9 @@ export function SwitchField({ field, checked, error, onChange }: Props) {
           {details.points.map((point) => (
             <View key={point} style={styles.point}>
               <View style={styles.pointIcon}>
-                <Check size={14} color={colors.green700} />
+                <Check size={14} color={colors.text} />
               </View>
-              <AppText size={fontSize.sm} lineHeight={19} color={colors.text2} style={styles.grow}>
+              <AppText size={fontSize.md} style={styles.grow}>
                 {onDevice(point)}
               </AppText>
             </View>
@@ -84,13 +82,13 @@ function ConsentFlow({ sends, to }: { sends: string[]; to: string[] }) {
   return (
     <View style={[styles.flow, isColumn && styles.flowColumn]}>
       <View style={[styles.flowPart, !isColumn && styles.grow]}>
-        <AppText size={fontSize["2xs"]} weight={700} color={colors.muted}>
+        <AppText size={fontSize.xs} color={colors.muted}>
           Pode ir
         </AppText>
         <View style={styles.chips} role="list" aria-label="Pode ser enviado">
           {sends.map((item) => (
             <View key={item} role="listitem" style={styles.chip}>
-              <AppText size={fontSize.xs} weight={600} color={colors.text2}>
+              <AppText size={fontSize.sm}>
                 {item}
               </AppText>
             </View>
@@ -101,13 +99,13 @@ function ConsentFlow({ sends, to }: { sends: string[]; to: string[] }) {
         <Arrow size={18} color={colors.muted} />
       </View>
       <View style={styles.flowPart}>
-        <AppText size={fontSize["2xs"]} weight={700} color={colors.muted}>
+        <AppText size={fontSize.xs} color={colors.muted}>
           Para
         </AppText>
         <View style={[styles.chips, !isColumn && styles.providersStacked]} role="list" aria-label="Provedores de IA">
           {to.map((item) => (
             <View key={item} role="listitem" style={[styles.chip, styles.provider]}>
-              <AppText size={fontSize.xs} weight={600} color={colors.white}>
+              <AppText size={fontSize.sm} color={colors.white}>
                 {item}
               </AppText>
             </View>
@@ -120,19 +118,18 @@ function ConsentFlow({ sends, to }: { sends: string[]; to: string[] }) {
 
 const useStyles = makeStyles((colors) => ({
   // .switch-field
-  field: { gap: 10, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  fieldOn: { backgroundColor: colors.mint50, borderColor: colors.mint200 },
+  field: { gap: 10, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.borderSoft },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 14 },
   label: { flex: 1, minWidth: 0 },
   grow: { flex: 1, minWidth: 0 },
   // .consent-flow
-  flow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 14, backgroundColor: colors.surface2 },
+  flow: { flexDirection: "row", alignItems: "center", gap: 10 },
   flowColumn: { flexDirection: "column", alignItems: "stretch" },
   flowPart: { gap: 6, minWidth: 0 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   providersStacked: { flexDirection: "column" },
-  chip: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  provider: { backgroundColor: colors.navy, borderColor: "transparent" },
+  chip: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: 9, backgroundColor: colors.surface2 },
+  provider: { backgroundColor: colors.fill },
   arrow: { alignSelf: "center" },
   // .consent-points
   points: { gap: 6 },

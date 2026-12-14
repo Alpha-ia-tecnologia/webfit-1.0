@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus } from "../icons";
 import { emptyPantryDraft } from "../../lib/pantry";
 import { visiblePlainText } from "../../lib/text";
 import type { PantryDraft, PantryItem } from "../../types";

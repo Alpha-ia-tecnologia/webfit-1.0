@@ -6,8 +6,8 @@ import {
   Refrigerator,
   ScanText,
   ShoppingBasket,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "../icons";
 import type { Domain } from "../../design/tokens";
 import { useApp } from "../../lib/context";
 import { localDate } from "../../lib/dates";
@@ -19,7 +19,7 @@ import { IconTile } from "../IconTile";
 import { SectionHeader } from "../meal/SectionHeader";
 import { ShortcutTile } from "../ShortcutTile";
 
-const TIP_ICON: Record<TipKind, { icon: LucideIcon; tone: Domain }> = {
+const TIP_ICON: Record<TipKind, { icon: AppIcon; tone: Domain }> = {
   water: { icon: Droplets, tone: "water" },
   pantry: { icon: Refrigerator, tone: "neutral" },
   label: { icon: ScanText, tone: "attention" },

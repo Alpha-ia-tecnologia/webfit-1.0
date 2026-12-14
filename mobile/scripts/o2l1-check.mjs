@@ -106,7 +106,7 @@ async function starterChecks(width) {
   // Tela 1: valor, "Começar", "Personalizar alimentação" e um único restaurar backup.
   check(await page.getByRole("list", { name: "Tela 1 de 3: Boas-vindas", exact: true }).isVisible(), `${width} tela 1: progresso anunciado`);
   check((await page.getByRole("button", { name: "Voltar para a tela anterior" }).count()) === 0, `${width} tela 1: sem voltar`);
-  check(await page.getByText("Seus dados ficam neste aparelho, sem conta.", { exact: true }).isVisible(), `${width} tela 1: valor com "neste aparelho"`);
+  check(await page.getByText("Seus dados ficam neste aparelho, sem conta", { exact: true }).isVisible(), `${width} tela 1: valor com "neste aparelho"`);
   check(await page.getByRole("button", { name: "Personalizar alimentação", exact: true }).isVisible(), `${width} tela 1: "Personalizar alimentação"`);
   check(await page.getByText("Já usou o WebFit?", { exact: true }).isVisible(), `${width} tela 1: "Já usou o WebFit?"`);
   const restores = await page.getByRole("button", { name: "Restaurar backup", exact: true }).count();
@@ -313,11 +313,11 @@ async function anamneseChecks(width) {
   await noSideScroll(page, width, "etapa 4");
 
   await next(page, "Sua alimentação");
-  // Etapa 5: emoji decorativo fora do nome acessível.
+  // Etapa 5: o desenho do alimento é enfeite, fora do nome acessível e sem emoji no texto.
   const favorite = page.getByTestId("anamnese-field-favoriteFoods");
   await favorite.evaluate((el) => el.scrollIntoView({ block: "center" }));
   const rice = favorite.getByRole("button", { name: "Arroz e feijão", exact: true });
-  check((await rice.getAttribute("aria-pressed")) === "true" && (await rice.innerText()).includes("🍚"), `${width} alimentação: emoji antes do texto, fora do nome`);
+  check((await rice.getAttribute("aria-pressed")) === "true" && (await rice.innerText()).trim() === "Arroz e feijão" && (await rice.locator("svg, img").count()) > 0, `${width} alimentação: desenho do alimento antes do texto, fora do nome`);
   await noSideScroll(page, width, "etapa 5");
   if (width === 390) {
     await scrollToTop(page);

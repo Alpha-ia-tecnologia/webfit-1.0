@@ -32,7 +32,8 @@ import {
 } from "../../src/lib/recipe-set.ts";
 import { USE_FIRST_COPY } from "../../src/lib/use-first.ts";
 import { CALORIE_PATTERN } from "../../src/lib/text.ts";
-import { palette } from "../../src/design/tokens.ts";
+import { mesa, palette } from "../../src/design/tokens.ts";
+import { emojiArt } from "../../src/lib/emoji-art.ts";
 import { stateSchema } from "../../src/types.ts";
 import { stateFixture } from "../../tests/fixtures.ts";
 
@@ -406,13 +407,15 @@ const focusedIsBody = (page) => page.evaluate(() => !document.activeElement || d
     await expect(search).toHaveCount(0);
     await expect.poll(async () => (await rowNames(page)).length).toBe(PANTRY.length);
   });
-  await check("linhas: 48–96 px de altura, cada uma com o emoji de pantryEmoji", async () => {
+  await check("linhas: 48–96 px de altura (a vencida, com as ações, até 120), cada uma com o seu desenho", async () => {
     const rows = page.getByTestId("pantry-row");
-    const heights = await rows.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
-    if (heights.some((h) => h < 47.5 || h > 96)) throw Error(heights.join(" "));
+    const sizes = await rows.evaluateAll((els) => els.map((el) => ({ h: el.getBoundingClientRect().height, max: el.querySelector('[data-testid="pantry-expired-meta"]') ? 120 : 96 })));
+    if (sizes.some(({ h, max }) => h < 47.5 || h > max)) throw Error(sizes.map(({ h }) => h).join(" "));
     for (const p of PANTRY) {
       const row = rows.filter({ has: page.getByRole("heading", { name: p.name, exact: true }) });
-      await expect(row).toContainText(pantryEmoji(p.name));
+      if (!emojiArt(pantryEmoji(p.name))) throw Error(`${p.name}: sem desenho`);
+      await expect(row.locator("svg, img").first()).toBeVisible();
+      if (/\p{Extended_Pictographic}/u.test(await row.innerText())) throw Error(`${p.name}: emoji no texto`);
     }
   });
   await check('linhas: a quantidade sem o local ("0,5 kg") e pílulas compactas ("2 dias") com o texto completo no aria-label', async () => {
@@ -426,27 +429,27 @@ const focusedIsBody = (page) => page.evaluate(() => !document.activeElement || d
       await expect(el).toHaveAttribute("aria-label", pill.full);
     }
   });
-  await check('validade: âmbar perto do fim, menta em dia e rosa só na pílula do vencido, com "Ainda está bom?"', async () => {
+  await check('validade: perto do fim e vencido no fundo de aviso, em dia só o texto, com "Ainda está bom?"', async () => {
     const lookOf = (locator) =>
       locator.evaluate((el) => {
         const text = [...el.querySelectorAll("*")].find((n) => n.childNodes[0]?.nodeType === 3);
         return { color: getComputedStyle(text).color, background: getComputedStyle(el).backgroundColor };
       });
     const soon = await lookOf(page.getByTestId("pantry-expiry-soon").first());
-    if (soon.color !== rgb(palette.amber900) || soon.background !== rgb(palette.amber100)) throw Error(`perto do fim: ${soon.color} em ${soon.background}`);
+    if (soon.color !== rgb(mesa.ink) || soon.background !== rgb(mesa.sunWash)) throw Error(`perto do fim: ${soon.color} em ${soon.background}`);
     const ok = await lookOf(page.getByTestId("pantry-expiry-ok"));
-    if (ok.color !== rgb(palette.green700) || ok.background !== rgb(palette.mint50)) throw Error(`em dia: ${ok.color} em ${ok.background}`);
+    if (ok.color !== rgb(mesa.ink2) || ok.background !== "rgba(0, 0, 0, 0)") throw Error(`em dia: ${ok.color} em ${ok.background}`);
     const expired = page.getByTestId("pantry-expired-pill");
     await expect(expired).toHaveText(expiryPill(shiftDate(today, -1), today).compact);
     await expect(expired).toHaveAttribute("aria-label", /— não usado nas receitas$/);
-    const rose = await lookOf(expired);
-    if (rose.color !== rgb(palette.rose700) || rose.background !== rgb(palette.rose50)) throw Error(`vencido: ${rose.color} em ${rose.background}`);
+    const overdue = await lookOf(expired);
+    if (overdue.color !== rgb(mesa.ink) || overdue.background !== rgb(mesa.sunWash)) throw Error(`vencido: ${overdue.color} em ${overdue.background}`);
     const meta = page.getByTestId("pantry-expired-meta");
     await expect(meta).toContainText("Ainda está bom?");
     await expect(button(meta, "Atualizar Leite")).toBeVisible();
     await expect(button(meta, "Remover Leite")).toBeVisible();
   });
-  await check("sem rosa fora da pílula do vencido (Use primeiro, pílulas em dia e perto do fim, receita)", async () => {
+  await check("sem rosa (Use primeiro, pílulas em dia e perto do fim, receita)", async () => {
     await noRose(page, '[data-testid="use-first-card"], [data-testid="pantry-expiry-soon"], [data-testid="pantry-expiry-ok"], [data-testid="recipe-card"]');
   });
   await check('receita: título, "Almoço · 20 min · 2 porções", selo "Usa o tomate", cobertura com os básicos e "Falta: cebola"', async () => {
@@ -844,13 +847,13 @@ const overlayTransform = (page) => page.getByTestId("pantry-scan-overlay").evalu
     await expect(row("Arroz")).not.toContainText(RECIPE_EXPIRED_ITEM);
     await expect(row("Arroz")).not.toContainText(RECIPE_REMOVED_ITEM);
   });
-  await check('"Começar modo preparo" desativado com a dica de 12 px "Um ingrediente venceu: gere novas receitas."', async () => {
+  await check('"Começar modo preparo" desativado com a dica "Um ingrediente venceu: gere novas receitas."', async () => {
     const start = button(page, "Começar modo preparo");
     await expect(start).toBeDisabled();
     const hint = page.getByTestId("recipe-expired-hint");
     await expect(hint).toHaveText("Um ingrediente venceu: gere novas receitas.");
     const size = await hint.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    if (size !== 12) throw Error(`dica com ${size} px`);
+    if (size < 12) throw Error(`dica com ${size} px`);
     await start.click({ force: true });
     await expect(page.getByTestId("recipe-step-mode")).toHaveCount(0);
   });

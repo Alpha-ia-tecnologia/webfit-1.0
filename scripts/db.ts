@@ -10,7 +10,8 @@ config({ quiet: true });
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MIGRATIONS_DIR = path.join(root, "server/db/migrations");
-const FOODS_FILE = path.join(root, "src/data/foods.json");
+/** TACO e os preparos complementares da TBCA: o catálogo que o app oferece. */
+const FOODS_FILES = ["foods.json", "extra-foods.json"].map((file) => path.join(root, "src/data", file));
 const SEED_BATCH = 100;
 const FOOD_COLUMNS = 10;
 
@@ -127,7 +128,8 @@ const SEED_SQL = (placeholders: string) => `
     source = excluded.source, source_url = excluded.source_url, note = excluded.note`;
 
 async function seed() {
-  const foods = JSON.parse(await readFile(FOODS_FILE, "utf8")) as FoodRow[];
+  const files = await Promise.all(FOODS_FILES.map((file) => readFile(file, "utf8")));
+  const foods = files.flatMap((text) => JSON.parse(text) as FoodRow[]);
   const target = databaseTarget();
   await withClient(target.url, async (client) => {
     await client.query("begin");
@@ -147,7 +149,7 @@ async function seed() {
       "select count(*)::int as n from foods where user_id is null",
     );
     console.log(
-      `catálogo: ${count.rows[0].n} alimentos no banco (${foods.length} no arquivo)`,
+      `catálogo: ${count.rows[0].n} alimentos no banco (${foods.length} nos arquivos)`,
     );
   });
 }

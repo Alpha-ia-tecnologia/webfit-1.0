@@ -365,7 +365,7 @@ test("texto das respostas na revisão", () => {
   assert.equal(answerText(fieldOf("conditionTags"), ""), "Não informado");
 });
 
-test("widgets: a linha do dia conta como uma pergunta e cobre as sete chaves", () => {
+test("widgets: a linha do dia conta como uma pergunta e cobre as nove chaves", () => {
   const step5 = questionnaire[5].fields;
   const drawn = renderableFields(step5, empty());
   assert.deepEqual(
@@ -377,7 +377,9 @@ test("widgets: a linha do dia conta como uma pergunta e cobre as sete chaves", (
   assert.deepEqual(widgetKeys(fieldOf("wakeTime"), step5, empty()), [
     "wakeTime",
     "breakfastTime",
+    "morningSnackTime",
     "lunchTime",
+    "afternoonSnackTime",
     "dinnerTime",
     "sleepTime",
     "mealsPerDay",

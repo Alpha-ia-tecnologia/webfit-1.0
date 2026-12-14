@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Minus, Plus, Trash2 } from "lucide-react";
+import { Minus, Plus, Trash2 } from "../icons";
 import { localDate, shiftDate } from "../../lib/dates";
 import { tapFeedback } from "../../lib/haptics";
 import { PANTRY_UNITS } from "../../lib/pantry";

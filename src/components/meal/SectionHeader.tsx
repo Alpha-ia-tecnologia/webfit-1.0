@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronRight, type AppIcon } from "../icons";
 import "./Meal.css";
 
 export interface SectionAction {
@@ -17,7 +17,7 @@ type Props = {
   level?: 2 | 3;
   /** title: "Refeições" fs-xl 800 · eyebrow: "SEUS FREQUENTES" fs-xs 800 caixa alta, cinza. */
   variant?: "title" | "eyebrow";
-  icon?: LucideIcon;
+  icon?: AppIcon;
   /** Contagem ou apoio à direita ("9 resultados", "4 dicas do agente"). */
   count?: string;
   action?: SectionAction;

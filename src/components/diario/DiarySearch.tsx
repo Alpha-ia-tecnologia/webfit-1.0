@@ -46,7 +46,7 @@ export function DiarySearch({ onPick, onClose }: { onPick: (hit: DiarySearchHit)
                 {group.hits.map((hit) => (
                   <li key={`${hit.kind}-${hit.id}`}>
                     <button type="button" className="diary-search-hit" onClick={() => onPick(hit)}>
-                      <span className="diary-row-time">{hit.time}</span>
+                      <span className="diary-search-time">{hit.time}</span>
                       <span className="diary-search-copy">
                         <strong>{hit.title}</strong>
                         <span>{hit.detail}</span>

@@ -1,6 +1,7 @@
 // Verificação da "Cópia no servidor" (PostgreSQL) no export web do app, a 390 px: desligada por padrão,
 // ligar envia o estado com o token e mostra o código, servidor sem banco deixa o interruptor indisponível,
-// conflito não sobrescreve o servidor e "Restaurar do servidor" traz a cópia e a reenvia por cima, e excluir
+// conflito não sobrescreve o servidor (nem quando outro aparelho da conta enviou depois da base guardada) e
+// "Restaurar do servidor" traz a cópia e a reenvia por cima, e excluir
 // tudo apaga antes a cópia (sem conseguir, nada é excluído). /api/status e /api/sync* são simulados; o banco
 // de verdade é coberto por tests/state-sync.integration.ts. Só o export web é testado aqui: o alerta nativo
 // (Alert do Android) e a seleção do código para copiar no aparelho não são validados.
@@ -72,10 +73,15 @@ async function check(name, fn) {
   }
 }
 
-/** Simula /api/sync como o servidor (revisão só avança, force substitui) e guarda os pedidos. */
+/**
+ * Simula /api/sync como server/db/state-repo.ts: a revisão é do servidor (+1 a cada envio aceito) e o envio só
+ * grava se `base` ainda for a revisão guardada (ou com force, ou sem cópia). Guarda os pedidos. `server` é o
+ * estado do servidor ({ revision, updatedAt, copy, deleteStatus }): o cenário o muda para simular outro aparelho.
+ */
 async function mockSync(page, server = {}) {
   const calls = [];
-  let revision = server.revision ?? null;
+  server.revision ??= null;
+  server.updatedAt ??= server.copy?.updatedAt ?? null;
   await page.route(SYNC_ROUTE, (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
@@ -90,16 +96,20 @@ async function mockSync(page, server = {}) {
       body,
     });
     const reply = (status, json) => route.fulfill({ status, json, headers: CORS });
-    if (address.pathname === "/api/sync/status") return reply(200, { configured: true, revision });
+    if (address.pathname === "/api/sync/status")
+      return reply(200, { configured: true, revision: server.revision, updatedAt: server.updatedAt });
     if (address.pathname === "/api/sync/state")
       return server.copy ? reply(200, { state: server.copy }) : reply(404, { error: "sem cópia" });
     if (request.method() === "DELETE") return reply(server.deleteStatus ?? 200, { deleted: true });
     const force = address.searchParams.get("force") === "1";
-    if (body && (force || revision === null || body.revision > revision)) {
-      revision = body.revision;
-      return reply(200, { revision });
+    const rawBase = address.searchParams.get("base") ?? "";
+    const base = /^\d{1,9}$/.test(rawBase) ? Number(rawBase) : null;
+    if (body && (force || server.revision === null || server.revision === base)) {
+      server.revision = (server.revision ?? 0) + 1;
+      server.updatedAt = body.updatedAt;
+      return reply(200, { revision: server.revision });
     }
-    return reply(409, { error: "conflito", serverRevision: revision });
+    return reply(409, { error: "conflito", serverRevision: server.revision, serverUpdatedAt: server.updatedAt });
   });
   return calls;
 }
@@ -142,10 +152,15 @@ async function open(state, { sync = true, server = {} } = {}) {
     }
     throw Error("Arquivo SQLite de teste não encontrado");
   }, [...readFileSync(seedFile)]);
-  await page.goto(url + "/espaco");
-  await page.getByRole("tab", { name: SETTINGS_TAB.ariaLabel, exact: true }).click({ timeout: 30000 });
-  await expect(page.getByRole("heading", { name: SERVER_SYNC_COPY.title, exact: true })).toBeVisible();
+  await openSettings(page);
   return { page, context, errors, calls };
+}
+
+/** Abre Meu espaço › Ajustes (também serve para "abrir o app de novo" com o que já está gravado). */
+async function openSettings(page) {
+  await page.goto(url + "/espaco");
+  await page.getByRole("button", { name: SETTINGS_TAB.ariaLabel, exact: true }).click({ timeout: 30000 });
+  await expect(page.getByRole("heading", { name: SERVER_SYNC_COPY.title, exact: true })).toBeVisible();
 }
 
 /** Lê o estado gravado no SQLite do navegador (sai da tela: use no fim de um bloco). */
@@ -213,7 +228,13 @@ const isPut = (request) => request.url().includes("/api/sync") && request.method
 
 {
   const local = { ...stateFixture(), serverSync: true, revision: 3 };
-  const remote = { ...local, revision: 9, profile: { ...local.profile, name: "Pessoa Remota", consentAi: true } };
+  // Outro conteúdo, gravado depois: o mesmo updatedAt valeria como a mesma cópia.
+  const remote = {
+    ...local,
+    revision: 9,
+    updatedAt: "2026-11-23T18:00:00.000Z",
+    profile: { ...local.profile, name: "Pessoa Remota", consentAi: true },
+  };
   const { page, context, errors, calls } = await open(local, { server: { revision: 9, copy: remote } });
   await check("conflito: 'Servidor mais novo' e nada é enviado por cima", async () => {
     await expect(page.getByText("Servidor mais novo", { exact: true })).toBeVisible();
@@ -232,6 +253,41 @@ const isPut = (request) => request.url().includes("/api/sync") && request.method
     if (saved.profile?.name !== "Pessoa Remota") throw Error(`nome ${saved.profile?.name}`);
     if (saved.profile?.consentAi !== false) throw Error("IA não ficou desligada");
     if (saved.userId !== local.userId) throw Error("o código do aparelho mudou");
+  });
+  await context.close();
+}
+
+{
+  // Este aparelho tem mais gravações (revisão 7) que a cópia do servidor terá: pela regra antiga (comparar a
+  // revisão do aparelho com a do servidor), ele enviaria por cima do outro aparelho sem perguntar.
+  const server = {};
+  const { page, context, errors, calls } = await open({ ...stateFixture(), revision: 7 }, { server });
+  await check("primeiro envio sem base cria a cópia; a base fica guardada no aparelho", async () => {
+    const put = page.waitForRequest(isPut, { timeout: 15000 });
+    await page.getByRole("switch", { name: SWITCH }).click();
+    await put;
+    await expect(page.getByText(/^Atualizada às \d{2}:\d{2}$/)).toBeVisible();
+    const sent = calls.find((call) => call.method === "PUT");
+    if (sent.search !== "") throw Error(`primeiro envio com query ${sent.search}`);
+    if (server.revision !== 1) throw Error(`revisão do servidor ${server.revision}`);
+  });
+  await check("outro aparelho enviou depois: ao abrir de novo, conflito e nada é enviado por cima", async () => {
+    server.revision = 2;
+    server.updatedAt = "2026-11-23T18:00:00.000Z";
+    await openSettings(page);
+    await expect(page.getByText("Servidor mais novo", { exact: true })).toBeVisible();
+    await expect(page.getByText(SERVER_SYNC_COPY.conflict, { exact: true })).toBeVisible();
+    if (calls.filter((call) => call.method === "PUT").length !== 1) throw Error("enviou por cima do outro aparelho");
+    if (server.revision !== 2) throw Error(`revisão do servidor ${server.revision}`);
+  });
+  await check("'Enviar a deste aparelho' grava com force a partir da base guardada", async () => {
+    const forced = page.waitForRequest((request) => isPut(request) && request.url().includes("force=1"));
+    await page.getByRole("button", { name: SERVER_SYNC_COPY.sendMine, exact: true }).first().click();
+    const base = new URL((await forced).url()).searchParams.get("base");
+    if (base !== "1") throw Error(`base ${base}`);
+    await expect(page.getByText(/^Atualizada às \d{2}:\d{2}$/)).toBeVisible();
+    if (server.revision !== 3) throw Error(`revisão do servidor ${server.revision}`);
+    noErrors(errors);
   });
   await context.close();
 }

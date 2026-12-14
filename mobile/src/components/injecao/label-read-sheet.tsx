@@ -1,4 +1,4 @@
-import { Camera, Images } from "lucide-react-native";
+import { Camera, Images } from "@/components/ui/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Image, Pressable, Text, View, type LayoutChangeEvent } from "react-native";
 import type { MedicationKey } from "@shared/lib/injection";
@@ -10,7 +10,7 @@ import { pickEphemeralPhoto } from "@/lib/ephemeral-photo";
 import { focusNode } from "@/lib/focus";
 import { useApp } from "@/state/app-context";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontFamily, fontSize, radius } from "@/theme/tokens";
+import { fontFamily, fontSize, radius, textSize } from "@/theme/tokens";
 import { useWebAriaDisabled } from "./use-web-aria-disabled";
 
 const TITLE = "Ler rótulo do frasco";
@@ -35,7 +35,7 @@ function Note({ text, isAttention = false }: { text: string; isAttention?: boole
   const colors = useThemeColors();
   return (
     <View role="note" style={[styles.note, isAttention && styles.noteAttention]}>
-      <AppText size={fontSize.sm} lineHeight={20} color={isAttention ? colors.amber700 : colors.text2}>
+      <AppText size={fontSize.md} color={isAttention ? colors.text : colors.text}>
         {text}
       </AppText>
     </View>
@@ -62,10 +62,10 @@ function ChoiceRadios({ choices, value, onChange }: { choices: LabelChoice[]; va
           >
             <View style={[styles.radioDot, isOn && styles.radioDotOn]} />
             <View style={styles.grow}>
-              <AppText size={fontSize.base} weight={700}>
+              <AppText size={fontSize.lg}>
                 {choice.text}
               </AppText>
-              <AppText size={fontSize.xs} color={colors.muted}>
+              <AppText color={colors.muted}>
                 {`No rótulo: “${choice.printed}” · ${choice.confidence}`}
               </AppText>
             </View>
@@ -91,7 +91,7 @@ function ConfirmButton({ label, isDisabled, onPress }: { label: string; isDisabl
       onPress={onPress}
       style={({ pressed }) => [styles.primary, isDisabled && styles.primaryIdle, pressed && styles.pressed]}
     >
-      <AppText heading size={fontSize.base} weight={700} color={isDisabled ? colors.muted : colors.surface} align="center">
+      <AppText size={fontSize.lg} color={isDisabled ? colors.muted : colors.onAction} align="center">
         {label}
       </AppText>
     </Pressable>
@@ -219,7 +219,7 @@ function OpenLabelReadSheet({ medKey, onConfirm, onManual, onClose }: Omit<Props
     </Text>
   );
   const problems = review?.problems.map((text) => (
-    <AppText key={text} size={fontSize.sm} color={colors.text2}>
+    <AppText key={text} size={fontSize.md}>
       {text}
     </AppText>
   ));
@@ -228,7 +228,7 @@ function OpenLabelReadSheet({ medKey, onConfirm, onManual, onClose }: Omit<Props
     review === null ? null : review.state === "none" ? (
       <>
         {headingText(review.title)}
-        <AppText size={fontSize.sm} color={colors.text2}>
+        <AppText size={fontSize.md}>
           Não encontrei a concentração com segurança nesta foto.
         </AppText>
         {problems}
@@ -238,13 +238,11 @@ function OpenLabelReadSheet({ medKey, onConfirm, onManual, onClose }: Omit<Props
         {headingText(review.title)}
         {single ? (
           <>
-            <AppText size={fontSize.sm} color={colors.text2}>
+            <AppText size={fontSize.md}>
               {`No rótulo: “${single.printed}”`}
             </AppText>
             <View style={styles.chip}>
-              <AppText size={fontSize.xs} weight={700} color={colors.text2}>
-                {single.confidence}
-              </AppText>
+              <AppText>{single.confidence}</AppText>
             </View>
             {single.roundedNote ? <Note text={single.roundedNote} /> : null}
           </>
@@ -259,7 +257,7 @@ function OpenLabelReadSheet({ medKey, onConfirm, onManual, onClose }: Omit<Props
           />
         )}
         {review.nameLine ? (
-          <AppText size={fontSize.sm} color={colors.text2}>
+          <AppText size={fontSize.md}>
             {review.nameLine}
           </AppText>
         ) : null}
@@ -277,13 +275,13 @@ function OpenLabelReadSheet({ medKey, onConfirm, onManual, onClose }: Omit<Props
       <>
         <ConfirmButton label={review.confirmLabel} isDisabled={chosen === null} onPress={confirm} />
         {needsChoice ? (
-          <AppText size={fontSize.sm} color={colors.text2} accessibilityRole="alert">
+          <AppText size={fontSize.md} accessibilityRole="alert">
             Escolha a concentração que está no frasco.
           </AppText>
         ) : null}
         <Button label="Não é isso: digitar" variant="secondary" onPress={manual} wide />
         <Button label={RETAKE} variant="text" onPress={retake} style={styles.center} />
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={18}>
+        <AppText color={colors.muted}>
           Confira no frasco antes de usar. O valor só entra na calculadora depois da sua confirmação.
         </AppText>
       </>
@@ -295,7 +293,7 @@ function OpenLabelReadSheet({ medKey, onConfirm, onManual, onClose }: Omit<Props
       <View onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)} style={styles.body} testID="label-read">
         {phase === "pick" && (
           <>
-            <AppText size={fontSize.sm} color={colors.text2} lineHeight={20}>
+            <AppText size={fontSize.lg}>
               Fotografe o rótulo com a concentração (mg/ml) bem legível. A foto vai só para a leitura pelo agente e não fica salva no app.
             </AppText>
             <View style={styles.sources}>
@@ -303,7 +301,7 @@ function OpenLabelReadSheet({ medKey, onConfirm, onManual, onClose }: Omit<Props
               <Button label="Galeria" icon={Images} variant="secondary" disabled={isPicking} onPress={() => void pick("library")} style={styles.half} />
             </View>
             {pickError ? (
-              <AppText size={fontSize.sm} color={colors.errorText} accessibilityRole="alert">
+              <AppText size={fontSize.md} color={colors.errorText} accessibilityRole="alert">
                 {pickError}
               </AppText>
             ) : null}
@@ -335,7 +333,7 @@ function OpenLabelReadSheet({ medKey, onConfirm, onManual, onClose }: Omit<Props
           <>
             {headingText("Não foi possível ler o rótulo agora")}
             {error ? (
-              <AppText size={fontSize.sm} color={colors.muted}>
+              <AppText size={fontSize.base} color={colors.muted}>
                 {error}
               </AppText>
             ) : null}
@@ -352,30 +350,27 @@ export function LabelReadSheet({ visible, ...props }: Props) {
   return visible ? <OpenLabelReadSheet {...props} /> : null;
 }
 
-const useStyles = makeStyles((colors) => ({
+const useStyles = makeStyles((colors, scheme) => ({
   body: { gap: 12 },
   grow: { flex: 1, minWidth: 0 },
   center: { alignSelf: "center" },
   sources: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   half: { flexGrow: 1, flexBasis: 120 },
-  heading: { fontFamily: fontFamily(800, true), fontSize: fontSize.lg, lineHeight: 22, color: colors.text },
+  heading: {
+    fontFamily: fontFamily(),
+    fontSize: textSize(fontSize["2xl"], scheme),
+    lineHeight: Math.round(textSize(fontSize["2xl"], scheme) * 1.3),
+    color: colors.text,
+  },
   thumb: { width: 72, height: 72, borderRadius: radius.sm, backgroundColor: colors.surface2 },
   sideBySide: { flexDirection: "row", gap: 12, alignItems: "flex-start" },
   stacked: { gap: 12 },
   photoSide: { width: "40%", minWidth: 96, aspectRatio: 3 / 4, borderRadius: radius.sm, backgroundColor: colors.surface2 },
   photoStacked: { width: "100%", height: 180, borderRadius: radius.sm, backgroundColor: colors.surface2 },
   details: { flex: 1, minWidth: 0, gap: 8 },
-  chip: {
-    alignSelf: "flex-start",
-    paddingVertical: 3,
-    paddingHorizontal: 10,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface2,
-  },
-  note: { padding: 12, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface3 },
-  noteAttention: { borderColor: colors.amberBorder, backgroundColor: colors.amber50 },
+  chip: { alignSelf: "flex-start", paddingVertical: 1, paddingHorizontal: 9, borderRadius: 8, backgroundColor: colors.surface2 },
+  note: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.surface2 },
+  noteAttention: { backgroundColor: colors.sunWash },
   choices: { gap: 8 },
   choice: {
     minHeight: 56,
@@ -384,21 +379,15 @@ const useStyles = makeStyles((colors) => ({
     gap: 12,
     paddingVertical: 8,
     paddingHorizontal: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: colors.surface2,
+    backgroundColor: colors.surface2,
   },
-  choiceOn: { borderColor: colors.selectedBorder, backgroundColor: colors.chipOnTint },
-  radioDot: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: colors.slate400 },
-  radioDotOn: { borderColor: colors.green700, backgroundColor: colors.green700 },
-  primary: {
-    minHeight: 48,
-    justifyContent: "center",
-    paddingHorizontal: 16,
-    borderRadius: radius.md,
-    backgroundColor: colors.green700,
-  },
-  primaryIdle: { backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border },
+  choiceOn: { borderColor: colors.text },
+  radioDot: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: colors.inkOff },
+  radioDotOn: { borderWidth: 6, borderColor: colors.text },
+  primary: { minHeight: 50, justifyContent: "center", paddingHorizontal: 16, borderRadius: 14, backgroundColor: colors.action },
+  primaryIdle: { backgroundColor: colors.surface2 },
   pressed: { opacity: 0.8 },
 }));

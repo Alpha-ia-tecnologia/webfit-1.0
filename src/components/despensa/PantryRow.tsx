@@ -1,10 +1,11 @@
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "../icons";
 import { expiryStatus } from "../../lib/pantry";
 import { expiryPill, fmtPantryQuantity, pantryEmoji } from "../../lib/pantry-view";
 import { visiblePlainText } from "../../lib/text";
 import type { PantryItem } from "../../types";
 import { OverflowMenu } from "../OverflowMenu";
 import { ExpiryPill } from "./ExpiryPill";
+import { EmojiArt } from "../EmojiArt";
 
 interface Props {
   item: PantryItem;
@@ -27,7 +28,7 @@ export function PantryRow({ item, hide, isLocked, onEdit, onRemove }: Props) {
   return (
     <li className={isExpired ? "pantry-row is-expired" : "pantry-row"} data-testid="pantry-row">
       <span className="pantry-row-glyph" aria-hidden="true">
-        {pantryEmoji(item.name)}
+        <EmojiArt emoji={pantryEmoji(item.name)} size={28} />
       </span>
       <div className="pantry-row-body">
         <h3>{name}</h3>

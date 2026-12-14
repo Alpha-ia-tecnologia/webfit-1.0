@@ -13,8 +13,8 @@ export function AreaStatus({ text, onCancel }: { text: string; onCancel?: () => 
   return (
     <View style={styles.status}>
       <View style={styles.line}>
-        <ActivityIndicator color={colors.green600} />
-        <AppText role="status" accessibilityLiveRegion="polite" size={fontSize.sm} weight={600} color={colors.text2} style={styles.text}>
+        <ActivityIndicator color={colors.text} />
+        <AppText role="status" accessibilityLiveRegion="polite" size={fontSize.md} style={styles.text}>
           {text}
         </AppText>
       </View>

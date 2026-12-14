@@ -43,7 +43,7 @@ export function RadioPills({ label, options, value, onChange, focusOnMount, test
   }, []);
   return (
     <View style={styles.block} testID={testID}>
-      <AppText heading size={fontSize.sm} weight={700} color={colors.text}>
+      <AppText heading size={fontSize.lg}>
         {label}
       </AppText>
       <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel={label}>
@@ -61,7 +61,7 @@ export function RadioPills({ label, options, value, onChange, focusOnMount, test
               onPress={() => onChange(option.value)}
               style={({ pressed }) => [styles.pill, option.isCircle && styles.circle, isOn && styles.on, pressed && styles.pressed]}
             >
-              <AppText heading size={fontSize.sm} weight={700} color={isOn ? colors.white : colors.text2} align="center">
+              <AppText heading size={fontSize.md} color={isOn ? colors.white : colors.text} align="center">
                 {option.short ?? option.label}
               </AppText>
             </Pressable>
@@ -75,8 +75,17 @@ export function RadioPills({ label, options, value, onChange, focusOnMount, test
 const useStyles = makeStyles((colors) => ({
   block: { gap: 8 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  pill: { minHeight: TARGET, minWidth: TARGET, alignItems: "center", justifyContent: "center", paddingVertical: 8, paddingHorizontal: 14, borderRadius: 999, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  pill: {
+    minHeight: TARGET,
+    minWidth: TARGET,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: colors.surface2,
+  },
   circle: { width: TARGET, height: TARGET, paddingHorizontal: 0, paddingVertical: 0 },
-  on: { borderColor: colors.accentFill, backgroundColor: colors.accentFill },
+  on: { backgroundColor: colors.fill },
   pressed: { transform: [{ scale: 0.97 }] },
 }));

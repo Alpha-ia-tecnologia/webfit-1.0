@@ -9,7 +9,6 @@ import {
   donutArcs,
   relativeHeights,
   ringSegments,
-  segmentFill,
   sparklinePath,
   thirdArcs,
 } from "../src/lib/charts";
@@ -28,7 +27,6 @@ test("segmentos iguais com folga cobrem o anel inteiro", () => {
   assert.equal(segments.length, 3);
   close(segments.reduce((sum, s) => sum + s.length, 0) + 3 * 10, circumference(70));
   close(segments[1]!.offset, -(segments[0]!.length + 10));
-  close(segmentFill(segments[0]!, 50), segments[0]!.length / 2);
   // Um único segmento não tem folga.
   close(ringSegments(11, 1, 3)[0]!.length, circumference(11));
 });

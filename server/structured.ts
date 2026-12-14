@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { ModelRequest } from "./model";
+import type { PortionTargets } from "../src/lib/portion-fit";
 import type { StructuredReply } from "../src/lib/structured";
 import {
   AgentError,
@@ -23,6 +24,8 @@ export interface StructuredContext {
   role: Specialist;
   flags: Flags;
   mode: GraphState["mode"];
+  /** Metas-base do app (sem o ajuste de hoje), para acertar as porções da dieta; null sem metas. */
+  targets?: PortionTargets | null;
 }
 /** Como a guarda lê o campo: alimento, nome de prato, texto corrido, rótulo de cartão ou combinado. */
 export type FieldKind = "food" | "name" | "prose" | "card" | "habit";

@@ -1,14 +1,14 @@
-import { CircleCheck, Share2, UtensilsCrossed } from "lucide-react-native";
+import { CircleCheck, Share2, UtensilsCrossed } from "@/components/ui/icons";
 import { View, type DimensionValue } from "react-native";
 import { dayBars } from "@shared/lib/evolution";
 import { plural } from "@shared/lib/format";
 import { slideTitles, type WeekRecap } from "@shared/lib/week-recap";
-import { DayRing } from "@/components/evolucao/consistency-card";
+import { DayRing } from "./day-ring";
 import { InsightChips } from "@/components/evolucao/insight-chips";
 import { CrossReadingView, WellbeingWeek } from "@/components/evolucao/wellbeing-card";
 import { AppText, Button } from "@/components/ui";
-import { makeStyles, useTheme, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize } from "@/theme/tokens";
 
 /** Um sétimo da largura: os 7 dias cabem a 320 px. */
 const COLUMN = `${100 / 7}%` as const;
@@ -28,11 +28,11 @@ function Cover({ recap }: SlideProps) {
   const { cover } = recap.slides;
   return (
     <>
-      <AppText size={fontSize.md} weight={600} color={colors.text2}>
+      <AppText size={fontSize.lg} color={colors.muted}>
         {cover.range}
       </AppText>
-      <AppText size={fontSize.md} color={colors.text2}>
-        <AppText heading size={fontSize["5xl"]} weight={800} style={styles.tabular}>
+      <AppText size={fontSize.lg}>
+        <AppText heading size={fontSize["5xl"]} style={styles.tabular}>
           {cover.lead}
         </AppText>{" "}
         dias com registro
@@ -41,13 +41,13 @@ function Cover({ recap }: SlideProps) {
         {cover.days.map((day, i) => (
           <View key={day.date} accessible role="listitem" aria-label={day.aria} style={styles.cell}>
             <View style={styles.dayStack} {...HIDDEN}>
-              <AppText size={fontSize.xs} weight={700} color={colors.muted}>
+              <AppText size={fontSize.sm} color={colors.muted}>
                 {cover.weekdays[i]}
               </AppText>
               <View style={styles.ring}>
                 <DayRing day={day} />
                 <View style={styles.ringCenter}>
-                  <AppText size={fontSize.xs} weight={600} color={colors.text2} style={styles.tabular}>
+                  <AppText size={fontSize.sm} style={styles.tabular}>
                     {day.day}
                   </AppText>
                 </View>
@@ -63,17 +63,17 @@ function Cover({ recap }: SlideProps) {
 /** 2 · Água e refeições: média de água por dia com as 7 barras (sem linha de meta) e as refeições. */
 function Routine({ recap }: SlideProps) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
+  const colors = useThemeColors();
   const { water, meals, empty } = recap.slides.routine;
   const bars = water ? dayBars(water.points, recap.week.end).bars : [];
   return (
     <>
       {water && (
         <View style={styles.block}>
-          <AppText heading size={fontSize["4xl"]} weight={800} style={styles.tabular}>
+          <AppText heading size={fontSize["4xl"]} style={styles.tabular}>
             {water.average}
           </AppText>
-          <AppText size={fontSize.sm} color={colors.text2}>
+          <AppText size={fontSize.md}>
             {water.caption}
           </AppText>
           <View role="img" aria-label={water.aria} style={styles.bars}>
@@ -83,7 +83,7 @@ function Routine({ recap }: SlideProps) {
                   <View
                     style={[
                       styles.fill,
-                      { height: pct(Math.max(MIN_FILL_PCT, bar.heightPct)), backgroundColor: themeDomainTone(scheme).water.fg },
+                      { height: pct(Math.max(MIN_FILL_PCT, bar.heightPct)), backgroundColor: colors.waterDeep },
                     ]}
                   />
                 ) : (
@@ -95,7 +95,7 @@ function Routine({ recap }: SlideProps) {
           <View style={styles.row} {...HIDDEN}>
             {bars.map((bar) => (
               <View key={bar.date} style={styles.cell}>
-                <AppText size={fontSize["2xs"]} weight={600} color={colors.muted}>
+                <AppText size={fontSize.sm} color={colors.muted}>
                   {bar.label}
                 </AppText>
               </View>
@@ -106,15 +106,15 @@ function Routine({ recap }: SlideProps) {
       {meals && (
         <View style={styles.line}>
           <View {...HIDDEN}>
-            <UtensilsCrossed size={18} color={themeDomainTone(scheme).food.fg} />
+            <UtensilsCrossed size={22} color={colors.text} />
           </View>
-          <AppText size={fontSize.md} weight={600} style={styles.grow}>
+          <AppText size={fontSize.lg} style={styles.grow}>
             {meals}
           </AppText>
         </View>
       )}
       {empty && (
-        <AppText size={fontSize.md} color={colors.text2}>
+        <AppText size={fontSize.md}>
           {empty}
         </AppText>
       )}
@@ -124,11 +124,10 @@ function Routine({ recap }: SlideProps) {
 
 /** 3 · Bem-estar e sono: as colunas da semana resumida e a leitura cruzada (descritiva). */
 function Wellbeing({ recap }: SlideProps) {
-  const colors = useThemeColors();
   const { trend, empty } = recap.slides.wellbeing;
   if (empty)
     return (
-      <AppText size={fontSize.md} color={colors.text2}>
+      <AppText size={fontSize.md}>
         {empty}
       </AppText>
     );
@@ -149,7 +148,7 @@ function Habits({ recap }: SlideProps) {
   return (
     <>
       {summary && (
-        <AppText heading size={fontSize.xl} weight={800}>
+        <AppText heading size={fontSize.xl}>
           {summary}
         </AppText>
       )}
@@ -157,10 +156,10 @@ function Habits({ recap }: SlideProps) {
         <View role="list" aria-label="Combinados da semana" style={styles.list}>
           {items.map((item) => (
             <View key={item.id} role="listitem" style={styles.item}>
-              <AppText size={fontSize.md} weight={600} style={styles.grow}>
+              <AppText size={fontSize.lg} style={styles.grow}>
                 {item.title}
               </AppText>
-              <AppText size={fontSize.sm} color={colors.text2} style={styles.tabular}>
+              <AppText size={fontSize.md} style={styles.tabular}>
                 {item.text}
               </AppText>
             </View>
@@ -168,29 +167,27 @@ function Habits({ recap }: SlideProps) {
         </View>
       )}
       {more > 0 && (
-        <AppText size={fontSize.sm} color={colors.text2}>
+        <AppText size={fontSize.md}>
           e mais {plural(more, "combinado", "combinados")}
         </AppText>
       )}
       {empty && (
-        <AppText size={fontSize.md} color={colors.text2}>
+        <AppText size={fontSize.md}>
           {empty}
         </AppText>
       )}
       {weight && (
         <View style={styles.weight} testID="recap-weight">
-          <AppText size={fontSize.sm} weight={600} color={colors.muted}>
+          <AppText size={fontSize.md} color={colors.muted}>
             Peso de tendência
           </AppText>
-          <AppText heading size={fontSize["3xl"]} weight={800} style={styles.tabular}>
+          <AppText heading size={fontSize["3xl"]} style={styles.tabular}>
             {weight.value}
           </AppText>
           {weight.delta && (
-            <View style={styles.delta}>
-              <AppText size={fontSize.xs} weight={700} color={colors.white} style={styles.tabular}>
-                {weight.delta}
-              </AppText>
-            </View>
+            <AppText size={fontSize.md} color={colors.muted} style={styles.tabular}>
+              {weight.delta}
+            </AppText>
           )}
         </View>
       )}
@@ -201,16 +198,16 @@ function Habits({ recap }: SlideProps) {
 /** 5 · Conquistas gentis: comportamentos, sem peso, calorias, comparação ou dias seguidos; compartilhar é opcional. */
 function Wins({ recap, onShare }: SlideProps & { onShare: () => void }) {
   const styles = useStyles();
-  const { scheme } = useTheme();
+  const colors = useThemeColors();
   return (
     <>
       <View role="list" aria-label={recap.slides.wins.title} style={styles.list}>
         {recap.slides.wins.items.map((win) => (
           <View key={win.key} role="listitem" style={styles.line}>
             <View {...HIDDEN}>
-              <CircleCheck size={22} color={themeDomainTone(scheme).food.fg} />
+              <CircleCheck size={24} color={colors.text} />
             </View>
-            <AppText size={fontSize.md} weight={600} style={styles.grow}>
+            <AppText size={fontSize.lg} style={styles.grow}>
               {win.text}
             </AppText>
           </View>
@@ -229,7 +226,7 @@ export function RecapSlide({ recap, index, onShare }: Props) {
   const title = slideTitles(recap)[index] ?? "";
   return (
     <View style={styles.slide}>
-      <AppText heading size={fontSize["2xl"]} weight={800} tracking={-0.02}>
+      <AppText heading size={fontSize["2xl"]}>
         {title}
       </AppText>
       {index === 0 && <Cover recap={recap} />}
@@ -251,13 +248,13 @@ const useStyles = makeStyles((colors) => ({
   ringCenter: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, alignItems: "center", justifyContent: "center" },
   bars: { flexDirection: "row", alignItems: "flex-end", gap: 6, height: BARS_HEIGHT, marginTop: 10 },
   bar: { flex: 1, height: "100%", justifyContent: "flex-end" },
-  fill: { width: "100%", borderRadius: radius.pill },
-  emptyBar: { width: "100%", height: "14%", borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.border, borderRadius: radius.pill },
-  line: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 32 },
+  fill: { width: "100%", borderRadius: 6 },
+  emptyBar: { width: "100%", height: 2, borderRadius: 1, backgroundColor: colors.border },
+  line: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
   grow: { flex: 1, minWidth: 0 },
-  list: { gap: 10 },
-  item: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: colors.surface2 },
-  weight: { gap: 4, padding: 14, borderRadius: radius.md, backgroundColor: colors.surface2, alignItems: "flex-start" },
-  delta: { paddingVertical: 2, paddingHorizontal: 8, borderRadius: radius.pill, backgroundColor: colors.inverse },
+  list: { gap: 0 },
+  item: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.borderSoft, minHeight: 52 },
+  weight: { gap: 4, alignItems: "flex-start", paddingTop: 6 },
+
   tabular: { fontVariant: ["tabular-nums"] },
 }));

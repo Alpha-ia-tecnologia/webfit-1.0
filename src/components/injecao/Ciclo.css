@@ -4,10 +4,11 @@
   display: grid;
   gap: 4px;
   margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: var(--wf-radius-md);
-  border: 1px solid var(--wf-border-soft);
-  background: var(--wf-surface-2);
+  padding: 14px 0 0;
+  border-radius: 0;
+  border: 0;
+  background: none;
+  border-top: 1px solid var(--wf-border-soft);
 }
 .cycle-tip.is-compact {
   margin-top: 0;
@@ -19,24 +20,24 @@
   margin: 0;
 }
 .cycle-tip-kicker {
-  font-size: var(--wf-fs-2xs);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: var(--wf-text-2);
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--wf-text-muted);
 }
 .cycle-tip.is-compact .cycle-tip-kicker {
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
   color: var(--wf-text);
 }
 .cycle-tip-day,
 .cycle-tip-habit,
 .cycle-phase-sub {
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-base);
   color: var(--wf-text-muted);
 }
 .cycle-tip-text {
-  font-size: var(--wf-fs-base);
-  line-height: 1.5;
+  font-size: var(--wf-fs-lg);
+  line-height: 1.4;
   color: var(--wf-text);
 }
 .cycle-tip-actions {
@@ -52,18 +53,18 @@
 }
 .cycle-tip-phases {
   min-height: 44px;
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
 }
 .cycle-tip-done {
   display: flex;
   align-items: center;
   min-height: 44px;
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
+  font-size: var(--wf-fs-base);
+  font-weight: 400;
   color: var(--wf-text-muted);
 }
 .cycle-tip-done:focus-visible {
-  outline: 2px solid var(--wf-green-700);
+  outline: 2px solid var(--wf-focus-ring);
   outline-offset: 2px;
   border-radius: 8px;
 }
@@ -71,20 +72,21 @@
 /* ---------- Folha "Seu ciclo da semana" ---------- */
 .cycle-phases {
   display: grid;
-  gap: 12px;
+  gap: 0;
   margin-top: 8px;
 }
 .cycle-phase {
   display: grid;
   gap: 4px;
-  padding: 12px 14px;
-  border-radius: var(--wf-radius-md);
-  border: 1px solid var(--wf-border-soft);
-  background: var(--wf-surface);
+  padding: 14px 0;
+  border-radius: 0;
+  border: 0;
+  background: none;
+  border-bottom: 1px solid var(--wf-border-soft);
 }
 .cycle-phase.is-current {
-  border-color: var(--wf-slate-300);
-  background: var(--wf-surface-2);
+  background: none;
+  border-bottom: 2px solid var(--wf-text);
 }
 .cycle-phase-head {
   display: flex;
@@ -93,7 +95,7 @@
 }
 .cycle-phase-head h3 {
   margin: 0;
-  font-size: var(--wf-fs-md);
+  font-size: var(--wf-fs-xl);
 }
 .cycle-phase p {
   margin: 0;

@@ -2,7 +2,7 @@
 .theme-options {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0;
 }
 .theme-option {
   display: flex;
@@ -10,31 +10,30 @@
   gap: 12px;
   width: 100%;
   min-height: 64px;
-  padding: 10px 12px;
-  border-radius: var(--wf-radius-md);
-  border: 1px solid var(--wf-border);
-  background: var(--wf-surface-3);
-  color: var(--wf-text-2);
+  padding: 10px 0;
+  border-radius: 0;
+  border: 0;
+  background: none;
+  color: var(--wf-text);
   text-align: left;
   transition:
     border-color 0.16s,
     background 0.16s,
     transform 0.12s;
+  border-top: 1px solid var(--wf-border-soft);
 }
 .theme-option:hover {
-  border-color: var(--wf-slate-300);
+  background: var(--wf-mesa-wash);
 }
 .theme-option:active {
   transform: scale(0.99);
 }
 .theme-option:focus-visible {
-  outline: 3px solid var(--wf-mint-300);
+  outline: 3px solid var(--wf-focus-ring);
   outline-offset: 2px;
 }
 .theme-option.on {
-  border-color: var(--wf-tone-food-fg);
-  background: var(--wf-tone-food-bg);
-  box-shadow: inset 0 0 0 1px var(--wf-tone-food-fg);
+  background: none;
   color: var(--wf-text);
 }
 /* Marca de rádio à direita: aro vazio; marcado, aro e miolo na cor da escolha. */
@@ -45,8 +44,8 @@
   height: 20px;
   margin-left: auto;
   border-radius: 50%;
-  border: 2px solid var(--wf-slate-300);
-  background: var(--wf-surface);
+  border: 1.5px solid var(--wf-mesa-ink-off);
+  background: none;
 }
 .theme-option.on::after {
   border-color: var(--wf-tone-food-fg);
@@ -64,12 +63,12 @@
 }
 .theme-option strong {
   font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-md);
-  font-weight: 800;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   line-height: 1.25;
 }
 .theme-option small {
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-base);
   line-height: 1.35;
   color: var(--wf-text-muted);
 }
@@ -91,21 +90,17 @@
   bottom: 8px;
   height: 6px;
   border-radius: 999px;
-  background: var(--wf-emerald);
+  background: var(--wf-mesa-tomato);
 }
 .theme-swatch.is-claro {
-  background: var(--wf-art-paper);
+  background: var(--wf-mesa-plate);
 }
 .theme-swatch.is-escuro {
-  border-color: var(--wf-navy-soft);
-  background: var(--wf-navy);
+  border-color: transparent;
+  background: var(--wf-mesa-night);
 }
 .theme-swatch.is-sistema {
-  background: linear-gradient(
-    135deg,
-    var(--wf-art-paper) 50%,
-    var(--wf-navy) 50%
-  );
+  background: linear-gradient(135deg, var(--wf-mesa-plate) 50%, var(--wf-mesa-night) 50%);
 }
 @media (prefers-reduced-motion: reduce) {
   .theme-option {

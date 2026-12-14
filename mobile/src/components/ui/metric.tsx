@@ -66,10 +66,10 @@ function DeltaPill({ delta }: { delta: MetricDelta }) {
   const text = fmtDelta(delta.value, delta.unit, delta.digits);
   return (
     <View style={styles.delta} accessible accessibilityLabel={delta.caption ? `${text} ${delta.caption}` : text} testID="metric-delta">
-      <AppText size={fontSize.xs} weight={700} color={colors.text2} style={styles.tabular}>
+      <AppText size={fontSize.xs} style={styles.tabular}>
         {text}
         {delta.caption ? (
-          <AppText size={fontSize.xs} weight={500} color={colors.muted}>
+          <AppText size={fontSize.xs} color={colors.muted}>
             {` ${delta.caption}`}
           </AppText>
         ) : null}
@@ -111,8 +111,6 @@ export function Metric({
     <AppText
       heading
       size={textSize}
-      weight={800}
-      tracking={-0.03}
       lineHeight={Math.round(textSize * LINE[size])}
       style={styles.tabular}
       accessibilityLabel={exact}
@@ -120,7 +118,7 @@ export function Metric({
     >
       {shown === null ? "—" : format(shown)}
       {unit && shown !== null ? (
-        <AppText size={size === "hero" ? fontSize["2xl"] : fontSize.base} weight={size === "hero" ? 600 : 500} tracking={0} color={colors.muted}>
+        <AppText size={size === "hero" ? fontSize["2xl"] : fontSize.base} color={colors.muted}>
           {` ${unit}`}
         </AppText>
       ) : null}
@@ -129,7 +127,7 @@ export function Metric({
   return (
     <View style={styles.block}>
       {label ? (
-        <AppText size={fontSize.xs} weight={700} tracking={0.04} upper color={colors.muted}>
+        <AppText size={fontSize.xs} color={colors.muted}>
           {label}
         </AppText>
       ) : null}

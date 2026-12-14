@@ -1,6 +1,6 @@
-// Verificação da Onda 3 · Lote 2 ("Meu espaço") no export web do app nativo, a 390 e 360 px: hub
-// "Seu perfil de saúde" com o editor de uma seção (descartar, perfil calmo), "Precisa de atenção",
-// cartão "Corpo", exames com resultados estruturados e alerta urgente (agente simulado), consultas
+// Verificação do "Meu espaço" no export web do app nativo, a 390 e 360 px (e a frente também a 320): "Suas respostas"
+// com o editor de uma seção (descartar, perfil calmo), "Precisa de atenção", as metas no anel de três alças, a água em
+// copos, os ícones do que o app sabe e os atalhos (gestos simulados), exames com resultados estruturados e alerta urgente (agente simulado), consultas
 // como agenda com "Lembrar-me" (.ics), preferências em lista com folhas e "Avançado: servidor do
 // agente", e o início visual do primeiro acesso. Alvos de 44 px, sem rolagem lateral, sem rosa em
 // valores de exame ou corpo, sem erros de página. Só o export web do app pode ser testado aqui.
@@ -16,16 +16,17 @@ import { DatabaseSync } from "node:sqlite";
 import { chromium, expect as baseExpect } from "@playwright/test";
 import { HABIT_SUGGESTIONS } from "../../src/data/habit-suggestions.ts";
 import { questionnaire } from "../../src/data/questionnaire.ts";
-import { domainTone, palette } from "../../src/design/tokens.ts";
+import { domainTone, mesa, palette } from "../../src/design/tokens.ts";
 import { appointmentWhen } from "../../src/lib/appointments.ts";
 import { goalsFor, initialState, localDate, shiftDate, uid, updateProfile } from "../../src/lib/domain.ts";
 import { fmtNumber } from "../../src/lib/format.ts";
 import { sectionIndexOf } from "../../src/lib/profile-summary.ts";
-import { bodySummary, fmtInterval } from "../../src/lib/space.ts";
+import { fmtInterval } from "../../src/lib/space.ts";
 import { startWithHabits } from "../../src/lib/starter.ts";
 import { appointmentSchema, profileSchema } from "../../src/types.ts";
 import { profileFixture } from "../../tests/fixtures.ts";
 import { EXAM_REPLY, EXAM_RESULT, EXAM_URGENT_REPLY } from "../../tests/structured-fixtures.ts";
+import { goTab } from "./home-nav.mjs";
 
 const target = path.resolve(process.argv[2] ?? "dist/o3l2");
 const shots = path.resolve(process.argv[3] ?? path.join(target, "..", "o3l2-shots"));
@@ -88,13 +89,13 @@ let seeds = 0;
  * Abre o app com o estado gravado no SQLite do navegador e vai para a rota pedida. /api/status
  * responde "pronto" (DeepSeek e OpenAI) ou falha; /api/agent responde com `agent(body)` ou falha.
  */
-async function open(state, { width = 390, route = "/espaco", ready, status = "ready", agent = null } = {}) {
+async function open(state, { width = 390, route = "/espaco", ready, status = "ready", agent = null, hasTouch = false } = {}) {
   const seedFile = path.join(seedsDir, `seed-${++seeds}.sqlite`);
   const db = new DatabaseSync(seedFile);
   db.exec("DROP TABLE IF EXISTS storage; CREATE TABLE storage (key TEXT PRIMARY KEY NOT NULL, value TEXT); PRAGMA user_version=1;");
   db.prepare("INSERT INTO storage VALUES (?, ?)").run("webfit-personal-v1", JSON.stringify(state));
   db.close();
-  const context = await browser.newContext({ viewport: { width, height: 844 }, acceptDownloads: true });
+  const context = await browser.newContext({ viewport: { width, height: 844 }, acceptDownloads: true, hasTouch });
   const page = await context.newPage();
   const errors = [];
   const agentCalls = [];
@@ -177,12 +178,13 @@ const button = (page, name) => page.getByRole("button", { name, exact: true });
 const hub = (page) => page.getByTestId("profile-hub");
 const hubCard = (page, title) => hub(page).getByRole("button", { name: new RegExp(`^${esc(title)}\\.`) });
 const toastWith = (page, message) => page.getByText(message, { exact: true }).locator("xpath=..");
-/** Conceito 11: as etapas ficam na linha "Anamnese completa" do mosaico "Perfil de saúde" (recolhida ao abrir). */
-const hubReady = (page) => page.getByTestId("health-hub-toggle");
+/** As etapas ficam na folha "Suas respostas", aberta pela linha da pessoa. */
+const hubReady = (page) => page.getByTestId("space-face");
 async function openHub(page) {
-  const toggle = hubReady(page);
-  await expect(toggle).toBeVisible();
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+  await expect(hubReady(page)).toBeVisible();
+  // No navegador, a folha fechada ao ir para a anamnese termina de sumir só na volta.
+  await page.waitForTimeout(500);
+  if (!(await hub(page).isVisible())) await page.getByRole("button", { name: /^Suas respostas/ }).click();
   await expect(hub(page)).toBeVisible();
 }
 const noErrors = (errors) => {
@@ -222,7 +224,7 @@ const stateWith = (change = {}) => updateProfile(initialState(), profileSchema.p
 /** Metas automáticas (sem calorias manuais): a prévia da meta aparece ao editar o objetivo. */
 const AUTO = { manualCalories: null };
 
-// ---------- (1) Hub "Seu perfil de saúde" e editor de uma seção ----------
+// ---------- (1) "Suas respostas" e editor de uma seção ----------
 for (const width of [390, 360]) {
   const before = profileSchema.parse({ ...profileFixture(), ...AUTO });
   const after = { ...before, goal: "perder" };
@@ -250,15 +252,17 @@ for (const width of [390, 360]) {
     await touch44(button(page, "Editar esta seção"), "Editar esta seção");
     if (width === 390) await shoot(page, "390-secao-folha.png");
     // O fundo escurecido fecha a folha (canto de cima, fora do painel).
-    await page.getByRole("button", { name: "Fechar painel", exact: true }).click({ position: { x: 12, y: 12 } });
+    await page.getByRole("button", { name: "Fechar painel", exact: true }).last().click({ position: { x: 12, y: 12 } });
     await expect(heading(page, TITLES[0])).toHaveCount(0);
+    await expect(heading(page, "Suas respostas")).toBeVisible();
   });
-  await check(`${width} (1) hub e Corpo: sem rolagem lateral`, () => noSideScroll(page, "Meu espaço"));
+  await check(`${width} (1) hub: sem rolagem lateral`, () => noSideScroll(page, "Meu espaço"));
   if (width === 390) await shoot(page, "390-hub.png", hub(page));
   await check(`${width} (1) "Editar esta seção" abre só a seção: "Editar seção", sem barra de etapas nem "Salvar e continuar"`, async () => {
     await hubCard(page, TITLES[0]).click();
     await button(page, "Editar esta seção").click();
     await expect(page).toHaveURL(/\/anamnese\?secao=0$/);
+    await expect(heading(page, "Suas respostas")).toHaveCount(0);
     await expect(heading(page, TITLES[0])).toBeVisible();
     await expect(page.getByTestId("anamnese-bar-text")).toHaveText("Editar seção");
     await expect(page.getByRole("progressbar")).toHaveCount(0);
@@ -325,6 +329,7 @@ for (const width of [390, 360]) {
     await expect(heading(page, "Sono, movimento e bem-estar")).toBeVisible();
     page.once("dialog", (dialog) => void dialog.accept());
     await button(page, "Cancelar").click();
+    await expect(page).toHaveURL(/\/espaco/);
     await openHub(page);
   });
   await check('(2) sensível: editar o objetivo não mostra "Sua meta passa de"', async () => {
@@ -336,6 +341,7 @@ for (const width of [390, 360]) {
     await expect(page.getByText(/Sua meta/)).toHaveCount(0);
     page.once("dialog", (dialog) => void dialog.accept());
     await button(page, "Cancelar").click();
+    await expect(page).toHaveURL(/\/espaco/);
     await openHub(page);
   });
   await check("(2) sem erros de página nem de console", () => noErrors(errors));
@@ -351,17 +357,15 @@ for (const width of [390, 360]) {
 {
   const old = { allergies: "nao_sei", allergyDetails: "", fluidRestriction: "nao_sei", measurementDate: shiftDate(today, -90) };
   const { page, context, errors } = await open(stateWith(old), { ready: hubReady });
-  await openHub(page);
   const attention = page.getByTestId("profile-attention");
-  await check('(3) atenção: alergias, líquidos e "Última medição", em tom âmbar (nunca rosa)', async () => {
-    await expect(attention).toContainText("Alergias estão como “não sei”.");
-    await expect(attention).toContainText("Restrição de líquidos está como “não sei”.");
-    await expect(attention).toContainText("Última medição");
-    const bg = await attention.evaluate((el) => getComputedStyle(el).backgroundColor);
-    if (bg !== rgb(domainTone.attention.bg)) throw Error(`fundo ${bg}`);
+  const alert = (name) => attention.getByRole("button", { name: new RegExp(`^${esc(name)}\\.`) });
+  await check('(3) atenção: uma linha curta para alergias, líquidos e última medição (nunca rosa)', async () => {
+    await expect(attention.getByRole("button")).toHaveCount(3);
+    for (const text of ["Confirme suas alergias", "Confirme a restrição de líquidos", "Última medição há 90 dias"])
+      await expect(attention.getByText(text, { exact: true })).toBeVisible();
     await noRose(attention, "atenção");
-    for (const name of ["Revisar alergias", "Revisar restrição de líquidos", "Registrar medidas na Evolução"])
-      await touch44(attention.getByRole("button", { name, exact: true }), name);
+    for (const name of ["Revisar alergias", "Revisar restrição de líquidos", "Registrar medidas na Evolução"]) await touch44(alert(name), name);
+    await expect(alert("Revisar alergias")).toHaveAttribute("aria-label", /^Revisar alergias\. Alergias estão como “não sei”\./);
   });
   await shoot(page, "390-atencao.png", attention);
   await check('(3) "Revisar alergias" abre o editor de "Sua alimentação"; voltar sem mudanças não pergunta', async () => {
@@ -370,15 +374,15 @@ for (const width of [390, 360]) {
       dialogs.push(dialog.message());
       void dialog.dismiss();
     });
-    await attention.getByRole("button", { name: "Revisar alergias", exact: true }).click();
+    await alert("Revisar alergias").click();
     await expect(page).toHaveURL(new RegExp(`/anamnese\\?secao=${sectionIndexOf("allergies")}$`));
     await expect(heading(page, "Sua alimentação")).toBeVisible();
     await button(page, "Voltar para Meu espaço").click();
-    await openHub(page);
+    await expect(hubReady(page)).toBeVisible();
     if (dialogs.length) throw Error(`diálogo inesperado: ${dialogs[0]}`);
   });
-  await check('(3) "Registrar medidas na Evolução" do hub abre Evolução', async () => {
-    await attention.getByRole("button", { name: "Registrar medidas na Evolução", exact: true }).click();
+  await check('(3) "Última medição" abre Evolução', async () => {
+    await alert("Registrar medidas na Evolução").click();
     await expect(page).toHaveURL(/\/evolucao/);
   });
   await check("(3) sem erros de página nem de console", () => noErrors(errors));
@@ -386,72 +390,175 @@ for (const width of [390, 360]) {
 }
 {
   const { page, context } = await open(stateWith({ allergies: "nao_sei", allergyDetails: "", eatingDisorder: "sim", measurementDate: shiftDate(today, -90) }), { ready: hubReady });
-  await openHub(page);
-  await check('(3) sensível: sem "Última medição" nem "Registrar medidas" na atenção', async () => {
+  await check('(3) sensível: sem "Última medição" na atenção', async () => {
     const attention = page.getByTestId("profile-attention");
-    await expect(attention).toContainText("Alergias estão como “não sei”.");
-    await expect(attention).not.toContainText("Última medição");
-    await expect(attention.getByRole("button", { name: "Registrar medidas na Evolução", exact: true })).toHaveCount(0);
+    await expect(attention.getByRole("button")).toHaveCount(1);
+    await expect(attention).toContainText("Confirme suas alergias");
+    await expect(attention).not.toContainText("medição");
   });
   await context.close();
 }
 
-// ---------- (4) Corpo ----------
-/** Oito pesagens semanais de 76,4 a 72,4 kg, a última hoje. */
-function withJourney(change = {}) {
-  const state = stateWith({ weight: 72.4, ...change });
-  state.measurements = Array.from({ length: 8 }, (_, i) => ({
-    ...state.measurements[0],
-    id: uid(),
-    date: shiftDate(today, -7 * (7 - i)),
-    weight: Number((76.4 - (4 / 7) * i).toFixed(1)),
-  }));
-  return state;
+// ---------- (4) Metas no anel, água em copos, ícones e atalhos ----------
+/** Metas informadas: 1.800 kcal com proteína, carboidratos e gorduras. */
+const GOALS = { manualCalories: 1800, manualProtein: 135, manualCarbs: 180, manualFat: 60, manualWater: 2000 };
+const ringKcal = (page) => page.getByTestId("ring-kcal");
+const knob = (page, name) => page.getByRole("slider", { name, exact: true });
+const FIRST_KNOB = "Entre proteína e carboidratos";
+const water = (page) => page.getByRole("slider", { name: "Meta de água", exact: true });
+const savedToast = (page) => page.getByText("Metas atualizadas.", { exact: true });
+/** Dedo simulado: arrasta de um ponto a outro; `isHeld` deixa o dedo na tela. */
+async function finger(page) {
+  const session = await page.context().newCDPSession(page);
+  const send = (type, points) => session.send("Input.dispatchTouchEvent", { type, touchPoints: points });
+  return {
+    async drag(from, to, { isHeld = false } = {}) {
+      await send("touchStart", [from]);
+      for (let i = 1; i <= 10; i++) {
+        await send("touchMove", [{ x: from.x + ((to.x - from.x) * i) / 10, y: from.y + ((to.y - from.y) * i) / 10 }]);
+        await page.waitForTimeout(16);
+      }
+      if (!isHeld) await send("touchEnd", []);
+    },
+    lift: () => send("touchEnd", []),
+  };
 }
-for (const width of [390, 360]) {
-  const state = withJourney();
-  const s = bodySummary(state, today);
-  const { page, context, errors } = await open(state, { width, ready: (p) => p.getByTestId("body-card") });
-  const card = page.getByTestId("body-card");
-  await check(`${width} (4) Corpo: peso "${s.weight} kg", chip "${s.trend?.chip}" (o "desde" na fala), mini tendência e IMC ${s.bmi?.value}`, async () => {
-    if (!s.trend || !s.bmi) throw Error("resumo sem tendência ou IMC");
-    await expect(page.getByTestId("body-weight")).toHaveText(`${s.weight} kg`);
-    // Chip neutro do conceito 11 (como o web); o "desde" segue no texto para leitor de tela.
-    await expect(page.getByTestId("body-trend")).toHaveText(s.trend.chip);
-    await expect(page.getByTestId("body-sparkline")).toBeVisible();
-    // Rótulo e número em linhas próprias no bloco do IMC (conceito 11): o texto junta sem espaço.
-    await expect(page.getByTestId("body-bmi")).toContainText(new RegExp(`IMC\\s*${s.bmi.value}`));
-    await expect(page.getByTestId("body-bmi")).toContainText("Referência: 18,5 a 24,9");
-    await expect(page.getByTestId("body-height")).toHaveText("165 cm");
-    await expect(card.getByText(s.trend.speech, { exact: true })).toHaveCount(1);
+async function centerOf(locator) {
+  await locator.scrollIntoViewIfNeeded();
+  const box = await locator.boundingBox();
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2, width: box.width };
+}
+const undoGoals = async (page) => {
+  await toastWith(page, "Metas atualizadas.").getByRole("button", { name: "Desfazer", exact: true }).click();
+  await expect(savedToast(page)).toHaveCount(0);
+};
+for (const width of [390, 320]) {
+  const { page, context, errors } = await open(stateWith(GOALS), { width, ready: hubReady, hasTouch: true });
+  const touch = await finger(page);
+  await check(`${width} (4) anel: energia no miolo, três alças de 44 px e as gramas com o alimento de cada macro`, async () => {
+    await expect(ringKcal(page)).toHaveText("1.800");
+    await expect(page.getByTestId("goal-ring").getByRole("slider")).toHaveCount(3);
+    await touch44(knob(page, FIRST_KNOB), "alça");
+    await expect(knob(page, FIRST_KNOB)).toHaveAttribute("aria-valuetext", "proteína 30%, carboidratos 40%");
+    for (const name of ["Menos 25 kcal", "Mais 25 kcal", "Como calculamos?", "Editar metas"]) await touch44(button(page, name), name);
+    await expect(page.getByLabel("Proteína: 135 gramas, 30%", { exact: true })).toBeVisible();
+    await noSideScroll(page, "frente");
   });
-  await check(`${width} (4) régua do IMC: ponto navy na posição da faixa, sem categoria nem rosa`, async () => {
-    const dot = page.getByTestId("body-bmi-dot");
-    const bg = await dot.evaluate((el) => getComputedStyle(el).backgroundColor);
-    if (bg !== rgb(palette.navy)) throw Error(`ponto ${bg}`);
-    const text = await card.innerText();
-    if (/sobrepeso|obesidade|normal|adequado|abaixo do peso/i.test(text)) throw Error(`categoria no cartão: ${text}`);
-    await noRose(card, "Corpo");
-    await touch44(card.getByRole("button", { name: "Registrar medidas na Evolução", exact: true }), "Registrar medidas");
+  await check(`${width} (4) puxar a alça muda as gramas na hora e salva uma vez, ao soltar, com "Desfazer"`, async () => {
+    const from = await centerOf(knob(page, FIRST_KNOB));
+    await touch.drag(from, { x: from.x - 40, y: from.y + 50 }, { isHeld: true });
+    await expect(knob(page, FIRST_KNOB)).not.toHaveAttribute("aria-valuetext", "proteína 30%, carboidratos 40%");
+    await page.waitForTimeout(1100);
+    await expect(savedToast(page)).toHaveCount(0);
+    await touch.lift();
+    await expect(savedToast(page)).toHaveCount(1);
+    await undoGoals(page);
+    await expect(knob(page, FIRST_KNOB)).toHaveAttribute("aria-valuetext", "proteína 30%, carboidratos 40%");
   });
-  if (width === 390) await shoot(page, "390-corpo.png", card);
-  await check(`${width} (4) Corpo: sem erros de página nem de console`, () => noErrors(errors));
+  await check(`${width} (4) três toques em + somam 75 kcal numa gravação só, 0,9 s depois`, async () => {
+    for (let i = 0; i < 3; i++) await button(page, "Mais 25 kcal").click();
+    await expect(ringKcal(page)).toHaveText("1.875");
+    await expect(savedToast(page)).toHaveCount(0);
+    await expect(savedToast(page)).toHaveCount(1);
+    await undoGoals(page);
+    await expect(ringKcal(page)).toHaveText("1.800");
+  });
+  await check(`${width} (4) água: rolar sobre os copos não muda; deslizar de lado muda e salva ao soltar`, async () => {
+    const from = await centerOf(water(page));
+    await touch.drag(from, { x: from.x + 2, y: from.y - 90 });
+    await page.waitForTimeout(300);
+    await expect(water(page)).toHaveAttribute("aria-valuetext", "2 L, 8 copos");
+    const now = await centerOf(water(page));
+    await touch.drag(now, { x: now.x + now.width / 4, y: now.y }, { isHeld: true });
+    await expect(water(page)).toHaveAttribute("aria-valuetext", "3 L, 12 copos");
+    await expect(savedToast(page)).toHaveCount(0);
+    await touch.lift();
+    await expect(savedToast(page)).toHaveCount(1);
+  });
+  await check(`${width} (4) sair no meio do ajuste também salva; a aba aberta devolve a frente`, async () => {
+    await undoGoals(page);
+    await button(page, "Menos 25 kcal").click();
+    // Pelo nó, sem a rolagem do Playwright: ela passaria dos 900 ms, e a meta já estaria salva antes de sair.
+    await button(page, "Exames e consultas").evaluate((el) => el.click());
+    await expect(savedToast(page)).toHaveCount(1);
+    await expect(heading(page, "Exames e consultas")).toBeVisible();
+    await goTab(page, "Meu espaço");
+    await expect(ringKcal(page)).toHaveText("1.775");
+  });
+  if (width === 390) await shoot(page, "390-frente.png");
+  await check(`${width} (4) sem erros de página nem de console`, () => noErrors(errors));
+  await check(`${width} (4) estado: energia e meta do dia gravadas, água de volta aos 2 L`, async () => {
+    const saved = await readState(page, `metas-${width}`);
+    if (saved.profile.manualCalories !== 1775 || saved.profile.manualWater !== 2000) throw Error(`${saved.profile.manualCalories} kcal, ${saved.profile.manualWater} ml`);
+    if (saved.goalHistory.find((h) => h.date === today)?.profile.manualCalories !== 1775) throw Error("meta do dia sem a mudança");
+  });
   await context.close();
 }
 {
-  const year = Number(today.slice(0, 4)) - 16;
-  const { page, context, errors } = await open(withJourney({ birthDate: `${year}-01-15` }), { ready: (p) => p.getByTestId("body-card") });
-  await check("(4) menor de 18: só o peso, medidas e \"Medido\"; sem tendência, IMC nem peso nos cartões", async () => {
-    await expect(page.getByTestId("body-weight")).toHaveText("72,4 kg");
-    for (const id of ["body-trend", "body-sparkline", "body-bmi"]) await expect(page.getByTestId(id)).toHaveCount(0);
-    const text = await page.getByTestId("body-card").innerText();
-    if (/IMC/.test(text)) throw Error("IMC no cartão");
-    await expect(page.getByTestId("profile-attention")).toHaveCount(0);
-    const labels = await hub(page).getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label") ?? ""));
-    const bad = labels.filter((label) => /\bpeso\b|\bkg\b|IMC/i.test(label));
-    if (bad.length) throw Error(bad.join(" | "));
+  const { page, context, errors } = await open(stateWith({ ...GOALS, allergies: "sim", allergyDetails: "Amendoim", avoidedFoods: "Camarão", conditionTags: ["hipertensao"] }), { ready: hubReady });
+  const facts = page.getByTestId("space-facts");
+  await check("(4) ícones: alergia e o que evita com a comida desenhada; condições nunca escritas; cada um abre a folha", async () => {
+    for (const name of ["Alergia: Amendoim", "Evita: Camarão", "Cuidados do seu perfil"]) {
+      await touch44(facts.getByRole("button", { name, exact: true }), name);
+      await facts.getByRole("button", { name, exact: true }).click();
+      await expect(button(page, "Fechar")).toBeVisible();
+      await button(page, "Fechar").click();
+      await expect(button(page, "Fechar")).toHaveCount(0);
+    }
+    await expect(facts).not.toContainText(/hipertens/i);
+    await noRose(facts, "ícones");
   });
-  await check("(4) menor de 18: sem erros de página nem de console", () => noErrors(errors));
+  await check('(4) atalhos: sem consulta marcada, "Consulta" abre "Exames e consultas", e o voltar devolve o foco', async () => {
+    const tools = page.getByTestId("space-tools");
+    await expect(tools.getByRole("button")).toHaveCount(4);
+    await button(page, "Registrar consulta combinada").click();
+    await expect(heading(page, "Exames e consultas")).toBeVisible();
+    await expect(button(page, "Voltar para Meu espaço")).toBeFocused();
+    await button(page, "Voltar para Meu espaço").click();
+    await expect(button(page, "Registrar consulta combinada")).toBeFocused();
+    noErrors(errors);
+  });
+  await context.close();
+}
+/** Antes dos 18 a meta também sai da anamnese: o anel aparece, como em qualquer perfil. */
+const MINOR = { ...AUTO, manualProtein: null, manualCarbs: null, manualFat: null, birthDate: `${Number(today.slice(0, 4)) - 16}-01-15` };
+{
+  const minor = profileSchema.parse({ ...profileFixture(), ...GOALS, ...MINOR });
+  const { page, context, errors } = await open(stateWith({ ...GOALS, ...MINOR }), { ready: hubReady });
+  await check("(4) menor de 18 sem metas informadas: o anel traz a meta da anamnese", async () => {
+    await expect(ringKcal(page)).toHaveText(fmtNumber(goalsFor(minor, today).calories));
+    await expect(page.getByTestId("ring-calm")).toHaveCount(0);
+    await shoot(page, "390-menor.png");
+    noErrors(errors);
+  });
+  await context.close();
+}
+{
+  const { page, context, errors } = await open(stateWith({ ...GOALS, eatingDisorder: "sim" }), { ready: hubReady });
+  await check("(4) perfil sensível: sem anel, sem passos e sem medidas; a água não desliza", async () => {
+    await expect(page.getByTestId("ring-calm")).toBeVisible();
+    await expect(page.getByRole("button", { name: /25 kcal/ })).toHaveCount(0);
+    await expect(page.getByRole("slider")).toHaveCount(0);
+    await expect(page.getByRole("img", { name: "Meta de água: 2 L, 8 copos", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /medidas/i })).toHaveCount(0);
+    const text = await hubReady(page).innerText();
+    if (/\bkg\b|IMC/.test(text)) throw Error(text.slice(0, 120));
+    noErrors(errors);
+  });
+  await context.close();
+}
+{
+  const { page, context, errors } = await open(stateWith({ ...GOALS, hideCalories: true, hideBodyNumbers: true }), { ready: hubReady });
+  await check("(4) calorias e números do corpo ocultos: só gramas no anel, sem kcal, %, kg nem cm à vista ou lidos", async () => {
+    await expect(knob(page, FIRST_KNOB)).toHaveAttribute("aria-valuetext", "proteína 135 gramas, carboidratos 180 gramas");
+    await expect(page.getByLabel("Proteína: 135 gramas", { exact: true })).toBeVisible();
+    const text = await hubReady(page).evaluate((el) =>
+      [el.innerText, ...[...el.querySelectorAll("*")].flatMap((n) => [n.getAttribute("aria-label"), n.getAttribute("aria-valuetext")])].join("\n"),
+    );
+    const bad = /.*(kcal|\d%(?! da anamnese)|\d\s*(?:kg|cm)\b).*/.exec(text);
+    if (bad) throw Error(bad[0]);
+    noErrors(errors);
+  });
   await context.close();
 }
 
@@ -512,13 +619,13 @@ const examCard = (page, name) => page.getByTestId("exam-card").filter({ hasText:
     await expect(card.getByRole("heading", { name: "Bioquímica", exact: true })).toBeVisible();
   });
   const glicose = card.getByTestId("biomarker").filter({ hasText: "Glicose" });
-  await check('(5) Glicose: "Referência do laudo: 70 a 99 mg/dL" e "Laudo: H"; ponto navy e faixa menta', async () => {
+  await check('(5) Glicose: "Referência do laudo: 70 a 99 mg/dL" e "Laudo: H"; ponto tinta e faixa verde-clara da mesa', async () => {
     await expect(glicose).toContainText("Referência do laudo: 70 a 99 mg/dL");
     await expect(glicose).toContainText("Laudo: H");
     const dot = await glicose.getByTestId("biomarker-dot").evaluate((el) => getComputedStyle(el).backgroundColor);
     const zone = await glicose.getByTestId("biomarker-zone").evaluate((el) => getComputedStyle(el).backgroundColor);
-    if (dot !== rgb(palette.navy)) throw Error(`ponto ${dot}`);
-    if (zone !== rgb(palette.slate300)) throw Error(`faixa ${zone}`);
+    if (dot !== rgb(mesa.ink)) throw Error(`ponto ${dot}`);
+    if (zone !== rgb(mesa.panelLine)) throw Error(`faixa ${zone}`);
   });
   await check("(5) Triglicerídeos (referência por meta) fica só em texto, sem barra", async () => {
     const row = card.getByTestId("biomarker").filter({ hasText: "Triglicerídeos" });
@@ -790,11 +897,11 @@ for (const width of [390, 360]) {
   const { page, context, errors, agentCalls } = await open(state, { width, route: "/anamnese", ready: (p) => heading(p, "Olá, Ana.") });
   const total = page.getByTestId("starter-water-total");
   const cups = page.getByTestId("starter-cup");
-  await check(`${width} (9) combinado: caixa nativa com o título, círculo de 32 px e alvo de 44 px`, async () => {
+  await check(`${width} (9) combinado: caixa nativa com o título, círculo de 28 px e alvo de 44 px`, async () => {
     const habit = page.getByRole("checkbox", { name: HABIT, exact: true });
     await touch44(habit, "combinado");
     const box = await page.getByTestId("starter-check").first().boundingBox();
-    if (Math.round(box.width) !== 32 || Math.round(box.height) !== 32) throw Error(`${box.width}×${box.height}`);
+    if (Math.round(box.width) !== 28 || Math.round(box.height) !== 28) throw Error(`${box.width}×${box.height}`);
     await habit.click();
     await expect(habit).toHaveAttribute("aria-checked", "true");
     await expect(page.getByText("Feito hoje", { exact: true })).toBeVisible();

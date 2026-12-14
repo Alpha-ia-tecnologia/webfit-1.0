@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp } from "../icons";
 import { useApp } from "../../lib/context";
 import {
   moveHomeSection,
@@ -9,12 +9,13 @@ import {
   type HomeSection,
   type HomeSectionKey,
 } from "../../lib/home-layout";
+import { isHomeRow } from "../../lib/home-tools";
 import { Modal } from "../UI";
 
 /**
- * "Editar Hoje" (HOJE-01): subir, descer e ocultar as seções abaixo dos anéis.
- * Salva em profile.homeLayout; "Desfazer" devolve a ordem anterior. Seções que não se aplicam
- * (medicação sem caneta) ficam fora da lista, guardadas no fim da ordem.
+ * "Editar Hoje" (HOJE-01): subir, descer e ocultar os combinados e os atalhos abaixo da mesa.
+ * Salva em profile.homeLayout; "Desfazer" devolve a ordem anterior. O que não se aplica (medicação sem
+ * caneta) ou já está na mesa (refeições e água) fica fora da lista, guardado no fim da ordem.
  */
 export function HomeLayoutSheet({
   unavailable = [],
@@ -26,8 +27,9 @@ export function HomeLayoutSheet({
   const { state, commit } = useApp();
   const [sections, setSections] = useState<HomeSection[]>(() => parseHomeLayout(state.profile?.homeLayout));
   const [busy, setBusy] = useState(false);
-  const shown = sections.filter((s) => !unavailable.includes(s.key));
-  const kept = sections.filter((s) => unavailable.includes(s.key));
+  const isListed = (s: HomeSection) => isHomeRow(s.key) && !unavailable.includes(s.key);
+  const shown = sections.filter(isListed);
+  const kept = sections.filter((s) => !isListed(s));
   const update = (next: HomeSection[]) => setSections([...next, ...kept]);
   const save = async () => {
     const next = serializeHomeLayout(sections);
@@ -55,7 +57,7 @@ export function HomeLayoutSheet({
   return (
     <Modal title="Editar Hoje" onClose={onClose}>
       <div className="stack">
-        <p className="muted">A semana, os anéis e o resumo do dia ficam sempre no topo.</p>
+        <p className="muted">A ordem da gaveta do Hoje.</p>
         <ol className="home-layout-list">
           {shown.map((section, i) => (
             <li key={section.key} className={`home-layout-item ${section.isHidden ? "is-hidden" : ""}`}>

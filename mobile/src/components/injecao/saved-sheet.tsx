@@ -1,4 +1,4 @@
-import { CalendarClock, Smile } from "lucide-react-native";
+import { CalendarClock, Smile } from "@/components/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import { Easing, Platform, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
@@ -49,12 +49,12 @@ function DrawnCheck() {
   return (
     <View testID="saved-check" style={styles.check} aria-hidden importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       <Svg width={CHECK_SIZE} height={CHECK_SIZE} viewBox="0 0 56 56">
-        <Circle cx={28} cy={28} r={28} fill={colors.mint50} />
+        <Circle cx={28} cy={28} r={28} fill={colors.surface2} />
         <Path
           d="M17 29 L25 37 L40 21"
           fill="none"
-          stroke={colors.green700}
-          strokeWidth={4}
+          stroke={colors.text}
+          strokeWidth={2.5}
           strokeLinecap="round"
           strokeLinejoin="round"
           strokeDasharray={`${CHECK_LENGTH}`}
@@ -95,24 +95,28 @@ function SavedBody({ model, nextSpot, cycle, stock, onPhases }: BodyProps) {
   const colors = useThemeColors();
   return (
     <View style={styles.body}>
-      <DrawnCheck />
-      <View style={styles.copy}>
-        <AppText heading size={fontSize.md} weight={800} align="center">
-          {model.lead}
-        </AppText>
-        <AppText size={fontSize.sm} color={colors.muted} align="center">
-          {model.when}
-        </AppText>
+      <View style={styles.head}>
+        <DrawnCheck />
+        <View style={styles.copy}>
+          <AppText size={fontSize.xl} lineHeight={fontSize.xl * 1.35}>
+            {model.lead}
+          </AppText>
+          <AppText size={fontSize.md} color={colors.muted}>
+            {model.when}
+          </AppText>
+        </View>
       </View>
       {model.nextDose && (
         <View style={styles.row}>
-          <CalendarClock size={20} color={colors.violet600} />
+          <View style={styles.icon}>
+            <CalendarClock size={24} color={colors.text} />
+          </View>
           <View style={styles.grow}>
-            <AppText size={fontSize.base} weight={700}>
+            <AppText size={fontSize.lg}>
               {model.nextDose}
             </AppText>
             {model.nextDoseHint && (
-              <AppText size={fontSize.xs} color={colors.muted}>
+              <AppText color={colors.muted}>
                 {model.nextDoseHint}
               </AppText>
             )}
@@ -121,7 +125,7 @@ function SavedBody({ model, nextSpot, cycle, stock, onPhases }: BodyProps) {
       )}
       <View style={styles.row}>
         <SitePictogram site={nextSpot.site} side={nextSpot.side} />
-        <AppText size={fontSize.base} weight={700} style={styles.grow}>
+        <AppText size={fontSize.lg} style={styles.grow}>
           {model.nextSite}
         </AppText>
       </View>
@@ -130,7 +134,7 @@ function SavedBody({ model, nextSpot, cycle, stock, onPhases }: BodyProps) {
           <View style={styles.stockHead}>
             <StockArt method={stock.method} level={stock.level} aria={stock.aria} size={32} />
             <View style={styles.grow}>
-              <AppText size={fontSize.base} weight={700}>
+              <AppText size={fontSize.lg}>
                 {`Estoque: ${stock.amount}`}
               </AppText>
               <StockChips model={stock} />
@@ -200,28 +204,14 @@ export function SavedSheet({ model, nextSpot, cycle, stock, onDiary, onMood, onM
 }
 
 const useStyles = makeStyles((colors) => ({
-  body: { gap: 14 },
-  check: { alignSelf: "center" },
-  copy: { gap: 4 },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    padding: 12,
-    borderRadius: 14,
-    backgroundColor: colors.surface3,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-  },
+  body: {},
+  head: { flexDirection: "row", alignItems: "center", gap: 14, paddingBottom: 10 },
+  check: { flexShrink: 0 },
+  copy: { flex: 1, minWidth: 0, gap: 2 },
+  icon: { width: 28, alignItems: "center" },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 60, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
   grow: { flex: 1, minWidth: 0 },
-  stock: {
-    gap: 10,
-    padding: 12,
-    borderRadius: 14,
-    backgroundColor: colors.surface3,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-  },
+  stock: { gap: 8, paddingVertical: 10, marginBottom: 4 },
   stockHead: { flexDirection: "row", alignItems: "center", gap: 12 },
   footer: { gap: 8 },
   secondary: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

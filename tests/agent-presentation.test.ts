@@ -11,6 +11,7 @@ import {
   PROFILE_ANALYSIS_REQUEST,
   PROFILE_REPORT_TITLES,
   profileReport,
+  promptIcon,
   providerLabel,
   replyViews,
   visibleProfileReport,
@@ -99,39 +100,40 @@ test("chips de contexto contam o que realmente vai para a IA", () => {
 
 test("provedor descrito sem expor chaves", () => {
   assert.equal(
-    providerLabel({ deepseek: true, openai: true }),
+    providerLabel({ anthropic: false, deepseek: true, openai: true }),
     "DeepSeek, com a OpenAI como alternativa",
   );
-  assert.equal(providerLabel({ deepseek: false, openai: true }), "OpenAI");
-  assert.equal(providerLabel(null), "o provedor configurado no servidor");
+  assert.equal(providerLabel({ anthropic: false, deepseek: false, openai: true }), "OpenAI");
+  assert.equal(providerLabel(null), "um provedor configurado no servidor");
 });
 
-test("atalhos do chat: dieta primeiro, refeição do horário, água quando atrasada", () => {
-  const morning = chatSuggestions({
-    time: "08:10",
-    hasPlan: true,
-    waterBehind: false,
-    missingInformation: 0,
-  });
+test("atalhos do chat: refeição do horário, um copo d'água, a semana e a dieta, cada um com ícone", () => {
+  const morning = chatSuggestions({ time: "08:10", hasPlan: true, waterMl: 250, missingInformation: 0 });
   assert.deepEqual(
-    morning.map((s) => s.label),
-    ["Minha dieta", "Ideias de café da manhã", "Revisar meus registros"],
+    morning.map((s) => [s.kind, s.icon, s.label]),
+    [
+      ["send", "coffee", "Ideias de café"],
+      ["water", "drop", "Bebi 250 ml"],
+      ["send", "chartBar", "Minha semana"],
+      ["diet", "bowlFood", "Minha dieta"],
+    ],
   );
-  const evening = chatSuggestions({
-    time: "19:30",
-    hasPlan: false,
-    waterBehind: true,
-    missingInformation: 2,
-  });
+  // Com restrição de líquidos não há copo de um toque.
+  const evening = chatSuggestions({ time: "19:30", hasPlan: false, waterMl: null, missingInformation: 2 });
   assert.deepEqual(
     evening.map((s) => s.label),
-    ["Criar minha dieta", "Sugira um jantar", "Bater a meta de água", "Completar anamnese"],
+    ["Ideias de jantar", "Minha semana", "Criar minha dieta", "Completar anamnese"],
   );
   for (const s of [...morning, ...evening])
-    assert.doesNotMatch(
-      s.label + ("prompt" in s ? s.prompt : ""),
-      /kcal|calori|proteína/i,
-    );
+    assert.doesNotMatch(s.label + ("prompt" in s ? s.prompt : ""), /kcal|calori|proteína/i);
+});
+
+test("ícone da pergunta pronta pelo assunto; sem assunto, um balão", () => {
+  assert.equal(promptIcon("Como beber mais água?"), "drop");
+  assert.equal(promptIcon("Quero ideias de lanche"), "forkKnife");
+  assert.equal(promptIcon("Como dormir melhor?"), "moon");
+  assert.equal(promptIcon("Como foi minha semana?"), "chartBar");
+  assert.equal(promptIcon("Me conte mais"), "chatText");
 });
 
 test("resposta com blocos vira 'blocks'; com erro ou após pedido de dieta, não", () => {
@@ -302,7 +304,7 @@ test("replyViews: relatório após o pedido de análise na estrutura, recado ap�
     { ...msg("2", "ai", "Boa constância..."), blocks: REPORT_SECTIONS },
     msg("3", "user", PROFILE_ANALYSIS_REQUEST),
     msg("4", "ai", "Análise em texto corrido."),
-    msg("5", "user", `${DAILY_COMMENT_REQUEST} O que o app observou: Água abaixo.`),
+    msg("5", "user", `${DAILY_COMMENT_REQUEST} O que o app observou: Pouca água nestes dias.`),
     msg("6", "ai", "Inclua uma fruta no lanche da tarde."),
     msg("7", "user", DAILY_COMMENT_REQUEST, "error"),
     msg("8", "ai", "Resposta solta."),

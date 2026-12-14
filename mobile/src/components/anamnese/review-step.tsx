@@ -67,7 +67,7 @@ export function ReviewStep({
         <PlanReveal
           profile={result.data}
           goals={goals}
-          variant={planVariant(result.data, goals, today)}
+          variant={planVariant(result.data, goals)}
           today={today}
           animate={animateReveal}
           pending={pending}
@@ -88,11 +88,11 @@ export function ReviewStep({
         consentAi={!!answers.consentAi}
         onBusy={onExamBusy}
       />
-      <AppText size={fontSize.xs} lineHeight={18} color={colors.muted}>
+      <AppText size={fontSize.sm} color={colors.muted}>
         {`${planIntro(answers.consentAi === true && aiReady)} ${REVIEW_DISCLAIMER}`}
       </AppText>
       {hasErrors && (
-        <AppText size={fontSize.xs} color={colors.rose600} accessibilityRole="alert">
+        <AppText size={fontSize.sm} color={colors.rose600} accessibilityRole="alert">
           Revise as respostas pendentes antes de concluir.
         </AppText>
       )}

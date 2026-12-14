@@ -176,7 +176,7 @@ export interface RecommendedModel {
   origin:
     | "Pela sua anamnese"
     | "Definida por você"
-    | "Aguardando orientação profissional";
+    | "Sem contas";
   /** "1.645"; null com hideCalories, sem meta ou perfil sensível. */
   calories: string | null;
   /** "110 g"; null no perfil sensível ou sem macros. */
@@ -203,20 +203,16 @@ export function recommendedModel(
   const origin: RecommendedModel["origin"] = hasManualEnergyOrMacro(g)
     ? "Definida por você"
     : goals.reason
-      ? "Aguardando orientação profissional"
+      ? "Sem contas"
       : "Pela sua anamnese";
-  const macros = sensitive
-    ? []
-    : (["protein", "carbs", "fat"] as const).flatMap((key) => {
-        const grams = goals[key];
-        return grams === null
-          ? []
-          : [{ key, label: MACRO_LABELS[key], grams: `${fmtNumber(grams)} g` }];
-      });
+  const macros = (["protein", "carbs", "fat"] as const).flatMap((key) => {
+    const grams = goals[key];
+    return grams === null ? [] : [{ key, label: MACRO_LABELS[key], grams: `${fmtNumber(grams)} g` }];
+  });
   return {
     origin,
     calories:
-      hide || sensitive || goals.calories === null
+      hide || goals.calories === null
         ? null
         : fmtNumber(goals.calories),
     macros: macros.length ? macros : null,

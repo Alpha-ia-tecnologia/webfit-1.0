@@ -8,11 +8,11 @@
   margin: 0;
   padding: 10px 14px;
   border-radius: var(--wf-radius-sm);
-  border: 1px solid var(--wf-tone-neutral-border);
-  background: var(--wf-tone-neutral-bg);
+  border: 0;
+  background: var(--wf-mesa-wash);
   color: var(--wf-text);
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
 }

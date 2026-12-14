@@ -5,7 +5,7 @@ import { webAttrs } from "@/components/refeicao/web-a11y";
 import { AppText, Sheet } from "@/components/ui";
 import { selectionHaptic } from "@/lib/haptics";
 import { makeStyles, useTheme, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone } from "@/theme/tokens";
+import { fontSize, radius } from "@/theme/tokens";
 
 /** Altura mínima de cada opção (.theme-option do web): o alvo de toque fica bem acima de 44 pt. */
 const OPTION_MIN_HEIGHT = 64;
@@ -22,7 +22,7 @@ const RADIO_DOT = 8;
  */
 export function AppearanceSheet({ onClose }: { onClose: () => void }) {
   const styles = useStyles();
-  const { pref, setPref, colors } = useTheme();
+  const { pref, setPref } = useTheme();
   const choose = (option: ThemePref) => {
     if (option === pref) return;
     selectionHaptic();
@@ -30,7 +30,7 @@ export function AppearanceSheet({ onClose }: { onClose: () => void }) {
   };
   return (
     <Sheet visible title={THEME_COPY.title} onClose={onClose}>
-      <AppText size={fontSize.sm} color={colors.text2} lineHeight={20}>
+      <AppText size={fontSize.md}>
         {THEME_COPY.hint}
       </AppText>
       <View accessibilityRole="radiogroup" accessibilityLabel={THEME_COPY.group} style={styles.options}>
@@ -55,14 +55,14 @@ function ThemeOption({ option, isOn, onPress }: { option: ThemePref; isOn: boole
       {...webAttrs({ "aria-checked": isOn })}
       onPress={onPress}
       testID={`theme-option-${option}`}
-      style={({ pressed }) => [styles.option, isOn && styles.optionOn, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.option, pressed && styles.pressed]}
     >
       <Swatch option={option} />
       <View style={styles.text}>
-        <AppText heading size={fontSize.md} weight={800} lineHeight={19} color={isOn ? colors.text : colors.text2}>
+        <AppText heading size={fontSize.lg} >
           {THEME_COPY.options[option]}
         </AppText>
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={16}>
+        <AppText size={fontSize.sm} color={colors.muted}>
           {THEME_COPY.details[option]}
         </AppText>
       </View>
@@ -71,7 +71,7 @@ function ThemeOption({ option, isOn, onPress }: { option: ThemePref; isOn: boole
   );
 }
 
-/** Amostra: papel claro, azul-marinho ou os dois na diagonal (Sistema), com a faixa verde embaixo. */
+/** Amostra: papel claro, página escura ou os dois na diagonal (Sistema), com a faixa da comida embaixo. */
 function Swatch({ option }: { option: ThemePref }) {
   const styles = useStyles();
   const colors = useThemeColors();
@@ -84,7 +84,7 @@ function Swatch({ option }: { option: ThemePref }) {
     >
       {option === "sistema" ? (
         <LinearGradient
-          colors={[colors.artPaper, colors.artPaper, colors.navy, colors.navy]}
+          colors={[colors.plate, colors.plate, colors.night, colors.night]}
           locations={[0, 0.5, 0.5, 1]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
@@ -97,25 +97,18 @@ function Swatch({ option }: { option: ThemePref }) {
 }
 
 // Espelha .theme-option / .theme-swatch de src/components/espaco/Appearance.css.
-const useStyles = makeStyles((colors, scheme) => ({
-  options: { gap: 8 },
+const useStyles = makeStyles((colors) => ({
+  options: { gap: 0 },
   option: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     minHeight: OPTION_MIN_HEIGHT,
     paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface3,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
   },
-  optionOn: {
-    borderColor: themeDomainTone(scheme).food.fg,
-    backgroundColor: themeDomainTone(scheme).food.bg,
-    boxShadow: "inset 0px 0px 0px 1px " + themeDomainTone(scheme).food.fg,
-  },
+
   pressed: { transform: [{ scale: 0.99 }] },
   text: { flex: 1, minWidth: 0, gap: 2 },
   swatch: {
@@ -127,8 +120,8 @@ const useStyles = makeStyles((colors, scheme) => ({
     borderWidth: 1,
     borderColor: colors.artLine,
   },
-  swatchLight: { backgroundColor: colors.artPaper },
-  swatchDark: { borderColor: colors.navySoft, backgroundColor: colors.navy },
+  swatchLight: { backgroundColor: colors.plate },
+  swatchDark: { borderColor: "transparent", backgroundColor: colors.night },
   fill: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
   swatchBar: {
     position: "absolute",
@@ -137,7 +130,7 @@ const useStyles = makeStyles((colors, scheme) => ({
     bottom: 8,
     height: 6,
     borderRadius: radius.pill,
-    backgroundColor: colors.emerald,
+    backgroundColor: colors.tomato,
   },
   radio: {
     width: RADIO_SIZE,
@@ -146,15 +139,10 @@ const useStyles = makeStyles((colors, scheme) => ({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: RADIO_SIZE / 2,
-    borderWidth: 2,
-    borderColor: colors.slate300,
+    borderWidth: 1.5,
+    borderColor: colors.inkOff,
     backgroundColor: colors.surface,
   },
-  radioOn: { borderColor: themeDomainTone(scheme).food.fg },
-  radioDot: {
-    width: RADIO_DOT,
-    height: RADIO_DOT,
-    borderRadius: RADIO_DOT / 2,
-    backgroundColor: themeDomainTone(scheme).food.fg,
-  },
+  radioOn: { borderColor: colors.text },
+  radioDot: { width: RADIO_DOT, height: RADIO_DOT, borderRadius: RADIO_DOT / 2, backgroundColor: colors.text },
 }));

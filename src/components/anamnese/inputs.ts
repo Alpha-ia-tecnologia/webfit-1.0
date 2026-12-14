@@ -52,8 +52,6 @@ export interface ChoiceConfig {
   hideOther?: boolean;
   /** Pílulas comuns em grupos com título, todas à vista (sem "Ver mais"). */
   sections?: readonly ChoiceSection[];
-  /** Texto do divisor entre as excludentes e as demais pílulas ("ou escolha" por padrão). */
-  divider?: string;
 }
 export const CHOICE_SEPARATOR = ", ";
 
@@ -243,6 +241,8 @@ export interface RulerConfig {
   /** Posição inicial da régua quando o campo ainda está vazio. */
   initial: number;
   allowNone?: boolean;
+  /** Limites de quem digita ou usa −/+, quando o cadastro aceita mais do que a régua desenha. */
+  limits?: { min: number; max: number };
 }
 export const PX_PER_TICK = 12;
 
@@ -289,6 +289,47 @@ export function formatValue(value: number, decimals: number): string {
     maximumFractionDigits: decimals,
   });
 }
+/** Faixa aceita ao digitar ou usar −/+ (a régua desenhada pode ser mais curta). */
+export const rulerLimits = (cfg: RulerConfig): { min: number; max: number } =>
+  cfg.limits ?? { min: cfg.min, max: cfg.max };
+
+/** −/+ a partir do valor atual, digitado ou não: 172,5 + 1 = 173,5, sem pular para o traço. */
+export function nudgeRuler(value: number, delta: number, cfg: RulerConfig): number {
+  const { min, max } = rulerLimits(cfg);
+  return round(Math.min(max, Math.max(min, value + delta)), cfg.decimals);
+}
+
+/** Convite sob a régua ainda sem resposta (o ponteiro no meio não é um valor). */
+export const RULER_EMPTY_HELPER = "Arraste a régua ou toque no número para digitar.";
+
+/** Abaixo disto, uma medida em cm foi escrita em metros ("1,72"). */
+const METERS_BELOW = 3;
+
+/** O que a pessoa digitou na régua: valor pronto para gravar ou o limite que falta respeitar. */
+export function readTyped(
+  text: string,
+  cfg: RulerConfig,
+): { value: number | null; message: string | null } {
+  const raw = text.trim();
+  if (!raw) return { value: null, message: null };
+  const { min, max } = rulerLimits(cfg);
+  const number = raw.slice(0, raw.toLowerCase().endsWith(cfg.unit) ? -cfg.unit.length : undefined).trim();
+  // Campos sem casas decimais usam o ponto como milhar ("1.800 kcal").
+  const plain =
+    cfg.decimals === 0 && /^\d{1,3}(\.\d{3})+$/.test(number)
+      ? number.replace(/\./g, "")
+      : number.replace(",", ".");
+  if (/^\d+(\.\d*)?$/.test(plain)) {
+    const n = Number(plain);
+    const value = round(cfg.unit === "cm" && n >= 1 && n < METERS_BELOW ? n * 100 : n, cfg.decimals);
+    if (value >= min && value <= max) return { value, message: null };
+  }
+  return {
+    value: null,
+    message: `Digite um valor entre ${formatValue(min, 0)} e ${formatValue(max, 0)} ${cfg.unit}.`,
+  };
+}
+
 /** Número gravado no rascunho ("72", 72, "" ou null) como número ou null. */
 export function toNumber(value: unknown): number | null {
   if (value === "" || value === null || value === undefined) return null;

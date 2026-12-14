@@ -1,12 +1,12 @@
 import { useRouter } from "expo-router";
-import { History } from "lucide-react-native";
+import { History } from "@/components/ui/icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, Platform, ScrollView, View, type LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import foodsJson from "@shared/data/foods.json";
 import { localDate, localTime, uid } from "@shared/lib/domain";
+import { CATALOG_FOODS, catalogTitle } from "@shared/lib/food-catalog";
 import { ALL_CATEGORIES, categoriesIn, filterByCategory } from "@shared/lib/food-categories";
-import { friendlyName, isTacoFood, searchFoods, type FoodGroup } from "@shared/lib/food-search";
+import { friendlyName, isCatalogFood, searchFoods, type FoodGroup } from "@shared/lib/food-search";
 import { fmtNumber, fmtRelDate, plural } from "@shared/lib/format";
 import { defaultPortion, inferUnit, measureById, type PortionUnit } from "@shared/lib/household-measures";
 import {
@@ -50,7 +50,6 @@ import { useApp } from "@/state/app-context";
 import { makeStyles, useThemeColors } from "@/theme/theme";
 import { fontSize } from "@/theme/tokens";
 
-const TACO_FOODS = foodsJson as FoodItem[];
 const TACO_PAGE = 20;
 const FREQUENT_IN_SEARCH = 5;
 const MINE_WHEN_IDLE = 6;
@@ -163,7 +162,7 @@ function MealComposer() {
     itemsRef.current = items;
   });
 
-  const allFoods = useMemo(() => [...state.foods, ...TACO_FOODS], [state.foods]);
+  const allFoods = useMemo(() => [...state.foods, ...CATALOG_FOODS], [state.foods]);
   const frequent = useMemo(() => frequentFoods(state.diary, category, today), [state.diary, category, today]);
   const boost = useMemo(
     () => new Map(frequentFoods(state.diary, category, today, BOOST_POOL).map((f) => [f.food.id, f.count])),
@@ -542,8 +541,8 @@ function MealComposer() {
     .slice(0, FREQUENT_IN_SEARCH);
   const shownKeys = new Set(frequentGroups.map((g) => g.key));
   const otherGroups = shownGroups.filter((g) => !shownKeys.has(g.key));
-  const mineGroups = otherGroups.filter((g) => !isTacoFood(g.selected));
-  const tacoGroups = otherGroups.filter((g) => isTacoFood(g.selected));
+  const mineGroups = otherGroups.filter((g) => !isCatalogFood(g.selected));
+  const tacoGroups = otherGroups.filter((g) => isCatalogFood(g.selected));
   const idleFrequent = frequent.filter((f) => !itemOf(f.food.id));
   const frequentIds = new Set(idleFrequent.map((f) => f.food.id));
   const idleMine = state.foods
@@ -553,7 +552,7 @@ function MealComposer() {
 
   const searchSections = !results.total ? (
     <View style={styles.empty}>
-      <AppText size={fontSize.base} color={colors.muted} align="center">
+      <AppText size={fontSize.md} color={colors.muted} align="center">
         Nada encontrado para “{query}”.
       </AppText>
       <Button label="Cadastrar alimento do rótulo" variant="secondary" onPress={() => setLabelOpen(true)} />
@@ -561,7 +560,7 @@ function MealComposer() {
   ) : (
     <>
       {results.partial && (
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={19} style={styles.hint}>
+        <AppText size={fontSize.base} color={colors.muted}>
           {PARTIAL_HINT}
         </AppText>
       )}
@@ -585,9 +584,10 @@ function MealComposer() {
       )}
       {tacoGroups.length > 0 && (
         <FoodSection
-          title="Tabela TACO"
+          title={catalogTitle(tacoGroups.map((g) => g.selected))}
           head={
             <TacoHead
+              title={catalogTitle(tacoGroups.map((g) => g.selected))}
               count={plural(tacoGroups.length, "resultado", "resultados")}
               onInfo={() => setTacoInfoOpen(true)}
             />
@@ -611,7 +611,7 @@ function MealComposer() {
     <>
       {quickStatus ? (
         <Notice>
-          <AppText size={fontSize.sm} lineHeight={22} color={colors.green800}>
+          <AppText size={fontSize.md}>
             {quickStatus}
           </AppText>
         </Notice>
@@ -638,7 +638,7 @@ function MealComposer() {
         </View>
       )}
       {idleFrequent.length > 0 && (
-        <FoodSection title="Seus frequentes" withHistory>
+        <FoodSection title="Seus frequentes">
           {idleFrequent.map((f) => foodRow(f.food, f.grams))}
         </FoodSection>
       )}
@@ -804,18 +804,18 @@ function MealComposer() {
       <Sheet visible={isDishesOpen} title="Seus pratos" onClose={() => setDishesOpen(false)}>
         {isDishesOpen && dishCards(true)}
       </Sheet>
-      <TacoInfoSheet visible={isTacoInfoOpen} total={TACO_FOODS.length} onClose={() => setTacoInfoOpen(false)} />
+      <TacoInfoSheet visible={isTacoInfoOpen} onClose={() => setTacoInfoOpen(false)} />
     </Screen>
   );
 }
 
 const useStyles = makeStyles(() => ({
   fill: { flex: 1 },
-  content: { padding: 16, paddingBottom: 24, gap: 16 },
-  top: { gap: 16 },
-  section: { gap: 10 },
-  list: { gap: 10 },
-  hint: { marginHorizontal: 4 },
+  content: { padding: 16, paddingBottom: 24, gap: 20 },
+  top: { gap: 20 },
+  section: { gap: 4 },
+  list: { gap: 0 },
+
   empty: { alignItems: "center", gap: 10, paddingVertical: 20, paddingHorizontal: 12 },
-  more: { alignSelf: "center" },
+  more: { alignSelf: "center", marginTop: 14 },
 }));

@@ -1,5 +1,5 @@
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-speech-recognition";
-import { Mic, Square } from "lucide-react-native";
+import { Mic, Square } from "@/components/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable } from "react-native";
 import { LiveAnnouncement } from "@/components/ui";
@@ -137,7 +137,7 @@ export function DictationButton({ onTranscript, onUnavailable, onError, disabled
           pressed && styles.pressed,
         ]}
       >
-        {isRecording ? <Square size={16} color={colors.white} /> : <Mic size={19} color={colors.text2} />}
+        {isRecording ? <Square size={16} color={colors.white} /> : <Mic size={19} color={colors.text} />}
       </Pressable>
       <LiveAnnouncement message={isRecording ? LISTENING : ""} />
     </>
@@ -148,13 +148,13 @@ const useStyles = makeStyles((colors) => ({
   button: {
     width: 44,
     height: 44,
-    borderRadius: 22,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.surface2,
   },
   // Gravando: verde da marca (vermelho fica para ações destrutivas e erros).
-  recording: { backgroundColor: colors.green600 },
+  recording: { backgroundColor: colors.fill },
   disabled: { opacity: 0.4 },
   pressed: { transform: [{ scale: 0.94 }] },
 }));

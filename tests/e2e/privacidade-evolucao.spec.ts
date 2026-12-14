@@ -5,6 +5,7 @@ import { localDate, shiftDate, withMeasurements } from "../../src/lib/domain";
 import { stateSchema, type AppState, type Measurement, type Profile } from "../../src/types";
 import { contrastIssues } from "./contrast";
 import { EVOLUCAO_TITLE } from "../../src/lib/copy";
+import { goTab } from "./home-nav";
 
 /**
  * Onda 4 · Lote 4 · ESPACO-13 na Evolução (B3): com "Ocultar números do corpo" a jornada vira
@@ -48,8 +49,12 @@ function evolutionState(change: Partial<Profile> = {}): AppState {
 async function putState(page: Page, state: AppState) {
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open("webfit-personal-v1", 1);
-      req.onupgradeneeded = () => req.result.createObjectStore("state");
+      const req = indexedDB.open("webfit-personal-v1", 2);
+      req.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!req.result.objectStoreNames.contains("state")) req.result.createObjectStore("state");
+        if (!req.result.objectStoreNames.contains("files")) req.result.createObjectStore("files");
+      };
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const db = req.result;
@@ -72,7 +77,7 @@ async function savedState(page: Page): Promise<AppState> {
   return page.evaluate(
     () =>
       new Promise<AppState>((resolve, reject) => {
-        const req = indexedDB.open("webfit-personal-v1", 1);
+        const req = indexedDB.open("webfit-personal-v1", 2);
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
           const db = req.result;
@@ -94,14 +99,14 @@ async function savedState(page: Page): Promise<AppState> {
 /**
  * Contraste medido com a tela parada: os botões animam cor e fundo (0,18 s), então logo depois de
  * trocar o tema (ou de um clique) a medida pegaria a cor no meio do caminho. Espera as transições
- * CSS em andamento terminarem e tira o ponteiro de cima de qualquer linha com hover.
+ * e as entradas (a folha surge em 0,3 s) terminarem e tira o ponteiro de cima de qualquer linha com hover.
  */
 async function stableContrast(page: Page, root: string) {
   await page.mouse.move(0, 0);
   await page.waitForFunction(() =>
     document
       .getAnimations()
-      .filter((a) => a instanceof CSSTransition)
+      .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
       .every((a) => a.playState !== "running"),
   );
   return contrastIssues(page, root);
@@ -116,7 +121,7 @@ async function openEvolucao(page: Page, state: AppState) {
   await putState(page, state);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Olá, Pessoa.", exact: true })).toBeVisible();
-  await page.getByRole("navigation").getByRole("button", { name: "Evolução", exact: true }).click();
+  await goTab(page, "Evolução");
   await expect(page.getByRole("heading", { name: EVOLUCAO_TITLE, level: 1 })).toBeVisible();
 }
 
@@ -126,23 +131,24 @@ test("Evolução oculta: jornada sem números, pesagens sem valor e medidas com 
   await page.setViewportSize(PHONE);
   await openEvolucao(page, evolutionState({ hideBodyNumbers: true }));
   const main = page.getByRole("main");
-  await expect(page.getByTestId("journey-hidden")).toHaveText(hiddenJourneyText(3));
+  // Com os números ocultos a tela abre na comida; o peso fica num toque, sem curva.
+  const tabs = page.getByRole("group", { name: "O que mostrar" });
+  await expect(tabs.getByRole("button", { name: "Calorias", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await tabs.getByRole("button", { name: "Peso", exact: true }).click();
+  await expect(page.getByTestId("journey-hidden")).toContainText(hiddenJourneyText(3));
   await expect(main).not.toContainText(BODY_NUMBER);
-  await expect(page.getByRole("group", { name: /^Peso:/ })).toHaveCount(0);
-  await expect(page.getByRole("group", { name: "Período do gráfico de peso" })).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Medidas", exact: true })).toHaveCount(0);
-  await expect(page.locator(".evol-more-list").getByRole("button", { name: /^Medidas/ })).toHaveCount(0);
+  await expect(page.getByRole("slider")).toHaveCount(0);
 
-  const history = page.locator(".evol-history");
-  await expect(page.getByRole("heading", { name: BODY_PRIVACY_COPY.weighIns, exact: true })).toBeVisible();
-  await history.locator("summary").click();
-  await expect(history.locator("summary")).toHaveText("3 pesagens");
+  await page.getByRole("button", { name: BODY_PRIVACY_COPY.weighIns, exact: true }).click();
+  const history = page.getByRole("dialog", { name: "Pesagens" });
   await expect(history.getByText(BODY_PRIVACY_COPY.weighIn, { exact: true })).toHaveCount(3);
+  await expect(history).not.toContainText(BODY_NUMBER);
+  await page.keyboard.press("Escape");
   await expect(main).not.toContainText(BODY_NUMBER);
-  expect(await stableContrast(page, ".journey-card")).toEqual([]);
+  expect(await stableContrast(page, ".stage")).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath("evolucao-oculta-claro.png"), fullPage: true });
   await page.emulateMedia({ colorScheme: "dark" });
-  expect(await stableContrast(page, ".journey-card")).toEqual([]);
+  expect(await stableContrast(page, ".stage")).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath("evolucao-oculta-escuro.png"), fullPage: true });
   await page.emulateMedia({ colorScheme: "light" });
 
@@ -161,7 +167,7 @@ test("Evolução oculta: jornada sem números, pesagens sem valor e medidas com 
   await expect
     .poll(async () => (await savedState(page)).measurements.find((m) => m.date === today)?.weight)
     .toBe(72.5);
-  await expect(page.getByTestId("journey-hidden")).toHaveText(hiddenJourneyText(4));
+  await expect(page.getByTestId("journey-hidden")).toContainText(hiddenJourneyText(4));
   await expect(main).not.toContainText(BODY_NUMBER);
 
   await page.setViewportSize({ width: 360, height: 780 });
@@ -198,38 +204,38 @@ test("Evolução oculta em perfil calmo (menor de 18): sem lembrete de pesagem n
       ),
     );
   await openEvolucao(page, overdue({ hideBodyNumbers: true }));
-  const card = page.locator(".journey-card");
-  await expect(page.getByTestId("journey-hidden")).toHaveText(hiddenJourneyText(3));
-  await expect(card.locator(".journey-next")).toHaveText("Pesagem sugerida hoje");
+  const weight = page.getByRole("group", { name: "O que mostrar" }).getByRole("button", { name: "Peso", exact: true });
+  const next = page.locator(".hidden-weight-next");
+  await weight.click();
+  await expect(page.getByTestId("journey-hidden")).toContainText(hiddenJourneyText(3));
+  await expect(next).toHaveText("Pesagem sugerida hoje");
 
   const minor = `${Number(today.slice(0, 4)) - 16}${today.slice(4)}`;
   await putState(page, overdue({ hideBodyNumbers: true, birthDate: minor }));
   await page.reload();
   await expect(page.getByRole("heading", { name: "Olá, Pessoa.", exact: true })).toBeVisible();
-  await page.getByRole("navigation").getByRole("button", { name: "Evolução", exact: true }).click();
-  await expect(page.getByTestId("journey-hidden")).toHaveText(hiddenJourneyText(3));
-  await expect(card.locator(".journey-next")).toHaveCount(0);
+  await goTab(page, "Evolução");
+  await weight.click();
+  await expect(page.getByTestId("journey-hidden")).toContainText(hiddenJourneyText(3));
+  await expect(next).toHaveCount(0);
   await expect(page.getByRole("main")).not.toContainText(/Pesagem sugerida|Próxima pesagem/);
   await expect(page.getByRole("main")).not.toContainText(BODY_NUMBER);
 });
 
-test("Evolução oculta na primeira pesagem: início só com a data", async ({ page }) => {
+test("Evolução oculta na primeira pesagem: os anéis do começo, sem número do corpo", async ({ page }) => {
   const state = evolutionState({ hideBodyNumbers: true });
   await openEvolucao(page, { ...state, measurements: state.measurements.slice(-1) });
-  await expect(page.getByRole("heading", { name: "Sua linha de partida" })).toBeVisible();
-  await expect(page.locator(".start-flag")).toContainText("Início · ");
+  await expect(page.getByRole("group", { name: "Sua linha de partida" }).getByRole("button")).toHaveCount(3);
   await expect(page.getByRole("main")).not.toContainText(BODY_NUMBER);
 });
 
 test("Evolução completa segue com peso, medidas e o relatório no fim", async ({ page }) => {
   await openEvolucao(page, evolutionState());
   await expect(page.getByTestId("journey-hidden")).toHaveCount(0);
-  await expect(page.getByRole("group", { name: /^Peso:/ })).toBeVisible();
-  // Conceito 09: medidas e relatório em "Mais da sua evolução" (linhas que abrem folhas).
-  await page.locator(".evol-more-list").getByRole("button", { name: /^Medidas/ }).click();
+  await expect(page.getByRole("slider", { name: "Peso: escolha o dia" })).toBeVisible();
+  await page.getByRole("button", { name: "Medidas", exact: true }).click();
   const measures = page.getByRole("dialog", { name: "Medidas", exact: true });
-  await expect(measures.getByRole("heading", { name: "Medidas", exact: true }).first()).toBeVisible();
-  await expect(measures.getByTestId("measures-card")).toBeVisible();
+  await expect(measures.getByRole("slider", { name: "Cintura", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(measures).toHaveCount(0);
   await page.getByRole("button", { name: REPORT_COPY.title, exact: true }).click();

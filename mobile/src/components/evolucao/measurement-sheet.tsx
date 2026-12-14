@@ -174,7 +174,7 @@ function MeasurementForm({ visible, onClose }: { visible: boolean; onClose: () =
         )}
         <ChoiceChips label="Método ou origem da medição" value={method} config={MEASURE_METHODS} onChange={setMethod} />
         {error ? (
-          <AppText size={fontSize.xs} color={colors.errorText} accessibilityRole="alert">
+          <AppText size={fontSize.sm} color={colors.errorText} accessibilityRole="alert">
             {error}
           </AppText>
         ) : null}

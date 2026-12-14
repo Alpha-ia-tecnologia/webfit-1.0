@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus } from "../icons";
 import { useApp } from "../../lib/context";
 import { localDate, uid } from "../../lib/domain";
 import {

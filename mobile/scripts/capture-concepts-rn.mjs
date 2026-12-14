@@ -20,6 +20,7 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { chromium } from "@playwright/test";
+import { openQuick } from "./home-nav.mjs";
 import {
   anamnesePlanState,
   anamneseStepState,
@@ -73,11 +74,12 @@ const MIME = {
 
 const text = (content) => (page) => page.getByText(content).filter({ visible: true }).first();
 const heading = (name) => (page) => page.getByRole("heading", { name }).filter({ visible: true }).first();
-const greeting = heading(/^Olá,/);
+/** O prato do Hoje com os alimentos no lugar. */
+const dayPlate = (page) => page.getByTestId("plate-center");
 
 /** Jantar com feijão e arroz integral no prato, a busca "arroz" aberta e o arroz em "Seus frequentes". */
 async function openMealWithPlate(page) {
-  await page.getByRole("button", { name: "Registro rápido", exact: true }).click();
+  await openQuick(page);
   await page.getByRole("button", { name: "Refeição", exact: true }).click();
   const search = page.getByLabel("Buscar alimento", { exact: true });
   await search.waitFor({ timeout: BOOT_TIMEOUT_MS });
@@ -96,8 +98,8 @@ const main = conceptState;
  * última mensagem); `keepFocus` mantém o foco (o Registro fica com a busca ativa, como no conceito).
  */
 const SCENES = [
-  { key: "hoje", time: AFTERNOON, state: main, route: "/", ready: greeting },
-  { key: "registro", time: "19:31", state: main, route: "/", ready: greeting, open: openMealWithPlate, keepFocus: true },
+  { key: "hoje", time: AFTERNOON, state: main, route: "/", ready: dayPlate },
+  { key: "registro", time: "19:31", state: main, route: "/", ready: dayPlate, open: openMealWithPlate, keepFocus: true },
   { key: "diario", time: AFTERNOON, state: main, route: "/diario", ready: text(/registros neste dia/) },
   { key: "dieta", time: AFTERNOON, state: main, route: "/dieta", ready: text("Seu plano de refeições") },
   { key: "agente", time: "18:14", state: main, route: "/agente", ready: text("Jantares rápidos"), opensAtEnd: true },
@@ -121,7 +123,7 @@ const SCENES = [
   { key: "anamnese-plano", time: AFTERNOON, state: anamnesePlanState, route: "/anamnese", ready: heading(/Seu plano inicial/) },
   { key: "evolucao", time: AFTERNOON, state: main, route: "/evolucao", ready: text(/Sua jornada/i) },
   { key: "seringa", time: AFTERNOON, state: main, route: "/injecao", ready: text("Minha dose de sempre") },
-  { key: "espaco", time: AFTERNOON, state: main, route: "/espaco", ready: text("Minhas metas diárias") },
+  { key: "espaco", time: AFTERNOON, state: main, route: "/espaco", ready: (page) => page.getByTestId("space-facts") },
 ];
 
 // ---------- Entrada ----------

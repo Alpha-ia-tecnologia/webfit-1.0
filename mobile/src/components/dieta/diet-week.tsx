@@ -4,8 +4,8 @@ import { PLAN_DAY_COPY, type WeekDay } from "@shared/lib/diet-week";
 import { webAttrs } from "@/components/refeicao/web-a11y";
 import { AppText } from "@/components/ui";
 import { selectionHaptic } from "@/lib/haptics";
-import { makeStyles, useTheme } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize } from "@/theme/tokens";
 
 type Props = {
   days: readonly WeekDay[];
@@ -18,12 +18,11 @@ const STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -
 
 /**
  * "Semana do plano" (IA-X5): segunda a domingo da semana atual como rádios; o ponto marca os dias
- * com as trocas revisadas do plano e hoje fica contornado. Escolher outro dia mostra a prévia dele.
+ * com as trocas revisadas do plano e hoje fica sublinhado. Escolher outro dia mostra a prévia dele.
  */
 export function DietWeek({ days, value, onChange }: Props) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const tone = themeDomainTone(scheme).food;
+  const colors = useThemeColors();
   const chips = useRef<(View | null)[]>([]);
   const index = Math.max(0, days.findIndex((d) => d.date === value));
   const pick = (next: number, focus: boolean) => {
@@ -45,14 +44,13 @@ export function DietWeek({ days, value, onChange }: Props) {
   };
   return (
     <View testID="diet-week" style={styles.root}>
-      {/* Conceito 04: "Outros dias do plano" depois da linha do tempo (o grupo continua "Semana do plano"). */}
-      <AppText heading size={fontSize.lg} weight={800} accessibilityRole="header">
+      {/* "Outros dias do plano" depois da linha do tempo (o grupo continua "Semana do plano"). */}
+      <AppText heading size={fontSize["2xl"]} accessibilityRole="header">
         {PLAN_DAY_COPY.otherDays}
       </AppText>
       <View role="radiogroup" aria-label={PLAN_DAY_COPY.week} style={styles.strip}>
         {days.map((day, i) => {
           const isChecked = day.date === value;
-          const ink = isChecked ? colors.white : day.isToday ? colors.green800 : colors.text2;
           return (
             <Pressable
               key={day.date}
@@ -69,22 +67,22 @@ export function DietWeek({ days, value, onChange }: Props) {
               style={({ pressed }) => [
                 styles.chip,
                 isChecked && styles.checked,
-                day.isToday && styles.today,
+                day.isToday && !isChecked && styles.today,
                 pressed && styles.pressed,
               ]}
             >
-              <AppText size={fontSize["2xs"]} weight={700} color={isChecked ? colors.onFillMint : colors.muted} lineHeight={14}>
+              <AppText size={fontSize.sm} color={isChecked ? colors.onFillSoft : colors.muted}>
                 {day.letter}
               </AppText>
-              <AppText heading size={fontSize.sm} weight={800} color={ink} lineHeight={18} style={styles.tabular}>
+              <AppText heading size={fontSize.lg} color={isChecked ? colors.white : colors.text} style={styles.tabular}>
                 {day.day}
               </AppText>
-              <View style={[styles.dot, day.hasVariation && { backgroundColor: isChecked ? colors.onFillMint : tone.fg }]} />
+              <View collapsable={false} style={[styles.dot, day.hasVariation && { backgroundColor: isChecked ? colors.onFillSoft : colors.tomato }]} />
             </Pressable>
           );
         })}
       </View>
-      <AppText size={fontSize.xs} color={colors.muted}>
+      <AppText size={fontSize.sm} color={colors.muted}>
         {PLAN_DAY_COPY.legend}
       </AppText>
     </View>
@@ -92,25 +90,22 @@ export function DietWeek({ days, value, onChange }: Props) {
 }
 
 const useStyles = makeStyles((colors) => ({
-  root: { gap: 8, alignSelf: "stretch", maxWidth: 440, width: "100%" },
+  root: { gap: 10, alignSelf: "stretch", maxWidth: 440, width: "100%" },
   strip: { flexDirection: "row", gap: 3 },
   /** 38 × 56 px a 320 px (mesma exceção da faixa da semana do Hoje); 44 px de largura a partir de ~360. */
   chip: {
     flex: 1,
     minWidth: 0,
-    height: 56,
+    height: 60,
     alignItems: "center",
     justifyContent: "center",
-    gap: 1,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.hairline,
+    gap: 2,
+    borderRadius: 14,
   },
   /** Dia escolhido: preenchido no verde de destaque, texto branco (como o web). */
-  checked: { backgroundColor: colors.accentFill, borderColor: colors.accentFill },
-  today: { borderWidth: 2, borderColor: colors.marker },
+  checked: { backgroundColor: colors.fill },
+  today: { borderRadius: 0, borderBottomWidth: 2, borderBottomColor: colors.text },
   pressed: { transform: [{ scale: 0.95 }] },
-  dot: { width: 6, height: 6, borderRadius: 3, marginTop: 2 },
+  dot: { width: 4, height: 4, borderRadius: 2, marginTop: 2 },
   tabular: { fontVariant: ["tabular-nums"] },
 }));

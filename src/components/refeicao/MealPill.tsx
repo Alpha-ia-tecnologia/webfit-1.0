@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { Apple, ChevronDown, Coffee, Moon, MoonStar, Sun, type LucideIcon } from "lucide-react";
+import { Apple, ChevronDown, Coffee, Moon, MoonStar, Sun, type AppIcon } from "../icons";
 import { Field, Modal } from "../UI";
-import { MEAL_CATEGORIES } from "../../lib/meals";
+import { mealChoices } from "../../lib/meals";
 import { localDate, shiftDate } from "../../lib/domain";
 
-const ICONS: Record<string, LucideIcon> = {
+const ICONS: Record<string, AppIcon> = {
   "Café da manhã": Coffee,
+  "Lanche da manhã": Apple,
   Almoço: Sun,
+  "Lanche da tarde": Apple,
   Lanche: Apple,
   Jantar: Moon,
   Ceia: MoonStar,
@@ -58,7 +60,7 @@ export function MealPill({
         <Modal title="Quando foi a refeição?" onClose={() => setOpen(false)}>
           <div className="stack">
             <div className="meal-type-chips" role="group" aria-label="Tipo de refeição">
-              {MEAL_CATEGORIES.map((c) => {
+              {mealChoices(category).map((c) => {
                 const TypeIcon = ICONS[c] ?? Sun;
                 return (
                   <button

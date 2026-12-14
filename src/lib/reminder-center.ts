@@ -35,6 +35,7 @@ const PREVIEW_TITLE_MAX = 24;
 /** Desempate no mesmo horário. */
 export const REMINDER_TYPE_ORDER: readonly ReminderType[] = [
   "injecao",
+  "conversa",
   "refeicao",
   "habito",
   "agua",
@@ -48,12 +49,14 @@ export const REMINDER_TONE: Record<ReminderType, Domain> = {
   medicao: "body",
   injecao: "medication",
   despensa: "food",
+  conversa: "habit",
 };
 export const REMINDER_COPY = {
   sections: { agora: "Agora", hoje: "Hoje", proximos: "Próximos" },
   markAll: "Marcar todos como lidos",
   markedAll: "Lembretes marcados como lidos.",
   open: "Abrir registro",
+  openChat: "Abrir conversa",
   read: "Lido",
   unread: "Não lido",
   markRead: (title: string) => `Marcar como lido: ${title}`,
@@ -80,6 +83,10 @@ export const REMINDER_COPY = {
   noticeNative:
     "Os lembretes chegam como notificações do celular, mesmo com o app fechado, e respeitam seu horário de silêncio.",
 } as const;
+
+/** O botão diz para onde leva. */
+export const openLabel = (type: ReminderType): string =>
+  type === "conversa" ? REMINDER_COPY.openChat : REMINDER_COPY.open;
 
 export type ReminderStatus = "due" | "read" | "planned";
 export type ReminderQuick =

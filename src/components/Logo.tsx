@@ -1,7 +1,7 @@
 /**
  * Marca WebFit recriada em SVG a partir do logotipo oficial:
  * três barras esmeralda inclinadas, duas barras azuis e o selo circular.
- * As cores vêm dos tokens da marca (--wf-emerald / --wf-blue) com fallback.
+ * As cores da marca (--wf-mesa-logo-*) não mudam com o tema nem com a mesa.
  */
 export function LogoMark({
   size = 32,
@@ -23,7 +23,7 @@ export function LogoMark({
       focusable="false"
     >
       {title && <title>{title}</title>}
-      <g fill="var(--wf-emerald, #00d084)">
+      <g fill="var(--wf-mesa-logo-green)">
         <rect
           x="9"
           y="22"
@@ -49,13 +49,13 @@ export function LogoMark({
           transform="rotate(22 56 52)"
         />
       </g>
-      <g fill="var(--wf-blue, #00a3ff)" transform="skewX(-22)">
+      <g fill="var(--wf-mesa-logo-blue)" transform="skewX(-22)">
         <rect x="88" y="14" width="32" height="12" rx="6" />
         <rect x="88" y="33" width="32" height="12" rx="6" />
       </g>
       <g
         fill="none"
-        stroke="var(--wf-emerald, #00d084)"
+        stroke="var(--wf-mesa-logo-green)"
         strokeWidth="2.4"
         strokeLinecap="round"
       >

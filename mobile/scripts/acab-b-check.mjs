@@ -1,9 +1,9 @@
 // Verificação do lote "acabamento B" (espelho do sistema visual do web no app) no export web, a 390 px:
-// aviso v2 (mini anel na água e nos combinados, nunca em refeições; vermelho só na falha ao gravar),
+// aviso v2 (mini anel na água, nunca em refeições; vermelho só na falha ao gravar),
 // estados vazios ilustrados (Diário, Combinados, refeições), esqueleto de abertura, validade da Despensa
 // (pílula curta de ok e perto do fim, vencido sem pílula e com o texto completo; laranja "warn" e nunca
-// vermelho, desde a Onda 2 · Lote 7), campo de busca único ("Limpar busca"), rótulo
-// "kcal consumidas" inteiro dentro do anel, alvos de toque de 44 px sem hitSlop e nenhuma celebração
+// vermelho, desde a Onda 2 · Lote 7), campo de busca único ("Limpar busca"), o miolo do prato inteiro dentro
+// do anel, o desenho de cada aba do prato, alvos de toque de 44 px sem hitSlop e nenhuma celebração
 // ao excluir um combinado pendente. Fotografa as telas na pasta indicada.
 // Uso (na pasta mobile):
 //   node node_modules/expo/bin/cli export --platform web --output-dir dist/acab-b
@@ -18,9 +18,10 @@ import { arcDash } from "../../src/lib/charts.ts";
 import { localDate, mealTotals, shiftDate } from "../../src/lib/domain.ts";
 import { expiryStatus } from "../../src/lib/pantry.ts";
 import { expiryPill } from "../../src/lib/pantry-view.ts";
-import { domainTone, palette, semantic } from "../../src/design/tokens.ts";
+import { domainTone, mesa, palette, semantic } from "../../src/design/tokens.ts";
 import { diarySchema } from "../../src/types.ts";
 import { stateFixture } from "../../tests/fixtures.ts";
+import { closeRest, goTab, openQuick, openRest } from "./home-nav.mjs";
 
 const target = path.resolve(process.argv[2] ?? "dist/acab-b");
 const shots = path.resolve(process.argv[3] ?? path.join(target, "..", "acab-b-shots"));
@@ -109,8 +110,7 @@ function baseState({ habits = [habit("h1", WALK, false)], diary = true, extra = 
         water("agua-2", "09:00", 500),
       ].map((e) => ({ ...e, userId: state.userId }))
     : [];
-  // Água à vista no Hoje (oculta por padrão em Editar Hoje): o copo +250 ml e "Registrar água" moram no cartão dela.
-  return { ...state, profile: { ...state.profile, homeLayout: "water" }, diary: entries, habits, ...extra };
+  return { ...state, diary: entries, habits, ...extra };
 }
 
 let passed = 0;
@@ -146,8 +146,8 @@ async function writeSqlite(page, bytes) {
   }, bytes);
 }
 
-const hojeWeek = (page) => page.getByRole("group", { name: "Esta semana" });
-const diaryReady = (page) => page.getByRole("heading", { name: "Meu diário", exact: true });
+const hojeReady = (page) => page.getByTestId("one-stage");
+const diaryReady = (page) => page.getByRole("heading", { name: "Diário", exact: true });
 
 let seeds = 0;
 /**
@@ -175,14 +175,20 @@ async function open(state, { route = "/", ready, beforeRoute } = {}) {
   await writeSqlite(page, [...readFileSync(seedFile)]);
   if (beforeRoute) await beforeRoute(context, page);
   await page.goto(url + route);
-  if (ready !== null) await expect(ready ? ready(page) : hojeWeek(page)).toBeVisible({ timeout: 30000 });
+  if (ready !== null) await expect(ready ? ready(page) : hojeReady(page)).toBeVisible({ timeout: 30000 });
   await page.waitForTimeout(600);
   return { page, context, errors };
 }
 
 const sheetTitle = (page, title) => page.getByRole("heading", { name: title, exact: true });
 const toastWith = (page, message) => page.getByText(message, { exact: true }).locator("xpath=..");
-const ring = (page) => page.getByTestId("calories-total");
+/** Aberta a folha dos combinados, "+" no fim dos círculos. */
+async function openDeals(page) {
+  await openRest(page);
+  await page.getByRole("button", { name: "Combinados: criar ou excluir", exact: true }).click();
+  await expect(page.getByLabel("Nome do combinado", { exact: true })).toBeVisible();
+  await page.waitForTimeout(450);
+}
 const rgb = (hex) => {
   const n = parseInt(hex.slice(1), 16);
   return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
@@ -252,7 +258,7 @@ async function toastRing(toast) {
         await r.continue();
       }),
   });
-  await check("abertura: esqueleto com três cartões e o status para o leitor de tela", async () => {
+  await check("abertura: esqueleto com três blocos e o status para o leitor de tela", async () => {
     const boot = page.getByTestId("app-skeleton");
     await expect(boot).toBeVisible({ timeout: 5000 });
     // A foto vem primeiro: o banco atrasado só segura a abertura por uns 2,5 s.
@@ -262,13 +268,13 @@ async function toastRing(toast) {
     // Texto só para o leitor de tela (.sr-only): 1 px e transparente, fora da vista.
     const box = await boot.getByRole("status").boundingBox();
     if (!box || box.width > 1.5 || box.height > 1.5) throw Error(`status à vista: ${JSON.stringify(box)}`);
-    // Três cartões: título, número grande e linhas (ou barras).
-    const cards = await boot.evaluate((el) => [...el.children].filter((c) => getComputedStyle(c).borderTopWidth === "1px").length);
-    if (cards !== 3) throw Error(`${cards} cartões`);
+    // Três blocos depois do logo e do status: título, número grande e linhas (ou barras), sem moldura.
+    const blocks = await boot.evaluate((el) => [...el.children].filter((c) => c.getAttribute("role") !== "status" && c.children.length >= 3 && c.getBoundingClientRect().height > 60).length);
+    if (blocks !== 3) throw Error(`${blocks} blocos`);
     await expect(boot).toBeVisible();
   });
   await check("abertura: o esqueleto dá lugar ao Hoje", async () => {
-    await expect(hojeWeek(page)).toBeVisible({ timeout: 30000 });
+    await expect(hojeReady(page)).toBeVisible({ timeout: 30000 });
     await expect(page.getByTestId("app-skeleton")).toHaveCount(0);
   });
   await check("abertura: sem erros de página nem de console", async () => {
@@ -280,15 +286,23 @@ async function toastRing(toast) {
 // ---------- Hoje: aviso v2, anel, alvos de 44 px e celebração ----------
 {
   const { page, context, errors } = await open(baseState({ habits: [habit("h1", WALK, true), habit("h2", TEA, false)] }));
-  await check('aviso: "Copo +250 ml" mostra o mini anel azul em 50% no lugar do ícone', async () => {
-    await page.getByRole("button", { name: "Copo +250 ml", exact: true }).click();
+  await check("copo: no Hoje o agente comenta e o \"Desfazer\" fica no fio do dia, com 44 px, sem faixa sobre a mesa", async () => {
+    await page.getByTestId("day-cup").click();
+    await touch44(page.getByTestId("thread-undo"), "Desfazer");
+    await expect(page.getByRole("button", { name: "Fechar mensagem", exact: true })).toHaveCount(0);
+    await page.getByTestId("thread-undo").click();
+    await expect(page.getByTestId("thread-undo")).toHaveCount(0);
+  });
+  await goTab(page, "Diário");
+  await check('aviso: um copo anotado no Diário mostra o mini anel azul em 50% no lugar do ícone', async () => {
+    await page.getByRole("button", { name: "Adicionar 250 ml de água", exact: true }).click();
     const toast = toastWith(page, "+250 ml registrados.");
     await expect(toast).toBeVisible();
     await expect(toast).toHaveAttribute("data-testid", "toast-success");
     await expect(toast.getByRole("button", { name: "Desfazer", exact: true })).toBeVisible();
     const arc = await toastRing(toast);
     if (!arc) throw Error("sem arco no anel");
-    if (arc.stroke !== rgb(palette.blue)) throw Error(`traço ${arc.stroke}`);
+    if (arc.stroke !== rgb(mesa.waterDeep)) throw Error(`traço ${arc.stroke}`);
     if (arc.dash?.replace(/,/g, " ") !== arcDash(9, 50)) throw Error(`dasharray ${arc.dash} (esperado ${arcDash(9, 50)})`);
     const box = await toast.getByTestId("toast-ring").boundingBox();
     if (Math.round(box.width) !== 24 || Math.round(box.height) !== 24) throw Error(`anel ${box.width}×${box.height}`);
@@ -301,16 +315,26 @@ async function toastRing(toast) {
     await toast.getByRole("button", { name: "Fechar mensagem", exact: true }).click();
     await expect(page.getByText("+250 ml registrados.", { exact: true })).toHaveCount(0);
   });
-  await check('toque de 44 px: "Como calculamos", "Opções dos combinados" e "Alterar data e horário"', async () => {
-    await touch44(page.getByRole("button", { name: "Como calculamos", exact: true }), "Como calculamos");
-    await touch44(page.getByRole("button", { name: "Opções dos combinados", exact: true }), "Opções dos combinados");
-    await page.getByRole("button", { name: "Registrar água", exact: true }).click();
+  await goTab(page, "Hoje");
+  await check("toque de 44 px: o copo, os alimentos em volta, a barra, a gaveta e as ferramentas da folha de água", async () => {
+    await touch44(page.getByTestId("day-cup"), "copo");
+    await touch44(page.getByTestId("orb").first(), "alimento em volta do prato");
+    await touch44(page.getByTestId("day-thread").getByRole("button").first(), "ponto do fio");
+    for (const button of await page.getByTestId("dock").getByRole("button").all()) await touch44(button, "barra da mesa");
+    await touch44(page.getByTestId("rest-handle"), "alça da gaveta");
+    await openRest(page);
+    await touch44(page.getByRole("button", { name: "Combinados: criar ou excluir", exact: true }), "Combinados");
+    await closeRest(page);
+    await openQuick(page);
+    await page.getByRole("button", { name: "Água", exact: true }).click();
     await expect(sheetTitle(page, "Registrar água")).toBeVisible();
-    await touch44(page.getByRole("button", { name: "Alterar data e horário", exact: true }), "Alterar data e horário");
+    for (const name of [/^Data e horário: /, /^Observações$/, /^Diminuir 50 ml$/, /^Aumentar 50 ml$/])
+      await touch44(page.getByRole("button", { name }), String(name));
     await sheetTitle(page, "Registrar água").locator("xpath=..").getByRole("button", { name: "Fechar", exact: true }).click();
     await expect(sheetTitle(page, "Registrar água")).toHaveCount(0);
   });
   await check('escala: "Como calculamos" com números da escala (32 px) e rótulos de 12 px, sem rolagem lateral', async () => {
+    await page.getByRole("button", { name: "Minha meta", exact: true }).click();
     await page.getByRole("button", { name: "Como calculamos", exact: true }).click();
     await expect(sheetTitle(page, "Como calculamos")).toBeVisible();
     await noSideScroll(page);
@@ -319,85 +343,39 @@ async function toastRing(toast) {
     await shoot(page, "390-como-calculamos.png");
     await sheetTitle(page, "Como calculamos").locator("xpath=..").getByRole("button", { name: "Fechar", exact: true }).click();
     await expect(sheetTitle(page, "Como calculamos")).toHaveCount(0);
+    await page.getByRole("button", { name: "Voltar à mesa", exact: true }).click();
   });
-  await check("toque de 44 px: o \"⋯\" dos combinados desenha um círculo de 36 px (conceito 01) e o cabeçalho não cresce", async () => {
-    const button = page.getByRole("button", { name: "Opções dos combinados", exact: true });
-    const inner = await button.evaluate((el) => {
-      const box = el.firstElementChild?.getBoundingClientRect();
-      return box ? [box.width, box.height] : null;
+  await check('prato: "faltam", o número e "kcal" cabem inteiros dentro do anel', async () => {
+    const geometry = await page.getByTestId("plate-center").evaluate((el) => {
+      const texts = [...el.querySelectorAll("*")].filter((n) => n.childNodes[0]?.nodeType === 3 && n.textContent.trim());
+      const arc = document.querySelector('[data-testid="day-plate"] svg circle');
+      return { texts: texts.map((n) => n.getBoundingClientRect().toJSON()), ring: arc.getBoundingClientRect().toJSON() };
     });
-    if (!inner || Math.round(inner[0]) !== 36 || Math.round(inner[1]) !== 36) throw Error(`desenho ${inner}`);
-  });
-  await check('anel: "kcal consumidas" em duas linhas inteiras, dentro do anel de gordura', async () => {
-    await ring(page).click();
-    const caption = ring(page).getByText("kcal consumidas", { exact: true });
-    await expect(caption).toBeVisible();
-    const geometry = await caption.evaluate((el) => {
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      const lines = [...range.getClientRects()].filter((r) => r.width > 0);
-      const svg = el.closest('[data-testid="calories-total"]').querySelector("svg").getBoundingClientRect();
-      return {
-        lines: lines.map((r) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom })),
-        box: el.getBoundingClientRect().toJSON(),
-        center: { x: svg.left + svg.width / 2, y: svg.top + svg.height / 2 },
-        scale: svg.width / 164,
-      };
-    });
-    const rows = [...new Set(geometry.lines.map((l) => Math.round(l.top)))];
-    if (rows.length !== 2) throw Error(`${rows.length} linhas: ${JSON.stringify(geometry.lines)}`);
-    // Anel de 164 px do web (DayHero): rótulo de até 80 px; borda interna do anel de gordura = raio 42 menos meio traço (3,5).
-    if (geometry.box.width > 80.5) throw Error(`largura ${geometry.box.width}`);
-    const inner = 38.5 * geometry.scale;
-    for (const line of geometry.lines) {
-      const dx = Math.max(Math.abs(line.left - geometry.center.x), Math.abs(line.right - geometry.center.x));
-      const dy = Math.max(Math.abs(line.top - geometry.center.y), Math.abs(line.bottom - geometry.center.y));
-      if (dx > inner || dy > inner) throw Error(`linha fora do anel: dx ${dx.toFixed(1)} dy ${dy.toFixed(1)} (raio ${inner})`);
-    }
-    await shoot(page, "390-anel-consumidas.png", ring(page));
-    await ring(page).click();
-  });
-  await check("macros: MacroStat com o ponto na cor fixa de cada macro", async () => {
-    for (const [key, hex] of [["protein", palette.green500], ["carbs", palette.blue], ["fat", palette.amber500]]) {
-      const stat = page.getByTestId(`macro-stat-${key}`).first();
-      await expect(stat).toBeVisible();
-      const dot = await stat.evaluate((el) => {
-        const found = [...el.querySelectorAll("div")].find((n) => {
-          const box = n.getBoundingClientRect();
-          return Math.round(box.width) === 8 && Math.round(box.height) === 8;
-        });
-        return found ? getComputedStyle(found).backgroundColor : "sem ponto";
-      });
-      if (dot !== rgb(hex)) throw Error(`${key}: ${dot}`);
-    }
+    if (geometry.texts.length < 3) throw Error(`${geometry.texts.length} textos no miolo`);
+    const radius = geometry.ring.width / 2 - 4;
+    const center = { x: geometry.ring.left + geometry.ring.width / 2, y: geometry.ring.top + geometry.ring.height / 2 };
+    for (const box of geometry.texts)
+      for (const x of [box.left, box.right]) for (const y of [box.top, box.bottom]) {
+        const distance = Math.hypot(x - center.x, y - center.y);
+        if (distance > radius) throw Error(`texto a ${distance.toFixed(1)} px do centro (anel: ${radius.toFixed(1)})`);
+      }
   });
   await check("celebração: excluir o combinado pendente fecha o dia sem brilho", async () => {
-    const card = page.getByTestId("habits-card");
-    await card.scrollIntoViewIfNeeded();
-    // Como no web: "⋯" → "Editar combinados" mostra o "⋯" de cada linha; "Concluir" fecha a edição.
-    await page.getByRole("button", { name: "Opções dos combinados", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Editar combinados", exact: true }).click();
-    await page.getByRole("button", { name: `Opções de ${TEA}`, exact: true }).click();
-    await page.getByRole("menuitem", { name: "Excluir combinado", exact: true }).click();
-    await card.getByRole("button", { name: "Concluir", exact: true }).click();
-    await expect(card.getByText("Tudo feito hoje", { exact: true })).toBeVisible();
-    await page.waitForTimeout(600);
-    await expect(card.getByTestId("celebration-glow")).toHaveCount(0);
+    await openDeals(page);
+    await page.getByRole("button", { name: `Excluir combinado ${TEA}`, exact: true }).click();
+    await expect(page.getByRole("button", { name: `Excluir combinado ${TEA}`, exact: true })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByLabel("Nome do combinado", { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("deals").getByTestId("celebration-glow")).toHaveCount(0);
+    await closeRest(page);
   });
   await check("celebração: desfazer e marcar o combinado acende o brilho (controle)", async () => {
-    const card = page.getByTestId("habits-card");
     await toastWith(page, "Combinado excluído.").getByRole("button", { name: "Desfazer", exact: true }).click();
-    await card.getByRole("button", { name: /^Tudo feito hoje\. Ver combinados$/ }).waitFor({ state: "detached" });
-    await page.getByRole("checkbox", { name: new RegExp(`^${TEA}, `) }).click();
-    await expect(card.getByTestId("celebration-glow")).toHaveCount(1);
-  });
-  await check('aviso: marcar o combinado mostra o anel esmeralda cheio ("Combinado concluído!")', async () => {
-    const toast = toastWith(page, "Combinado concluído!");
-    await expect(toast).toBeVisible();
-    const arc = await toastRing(toast);
-    if (arc?.stroke !== rgb(palette.emerald)) throw Error(`traço ${arc?.stroke}`);
-    if (arc.dash?.replace(/,/g, " ") !== arcDash(9, 100)) throw Error(`dasharray ${arc.dash}`);
-    await shoot(page, "390-aviso-combinado.png", toast);
+    await openRest(page);
+    const habit = page.getByRole("checkbox", { name: new RegExp(`^${TEA}, `) });
+    await expect(habit).toHaveAttribute("aria-checked", "false");
+    await habit.click();
+    await expect(page.getByTestId("deals").getByTestId("celebration-glow")).toHaveCount(1);
   });
   await check("Hoje: sem erros de página nem de console", async () => {
     if (errors.length) throw Error(errors.join(" | "));
@@ -409,8 +387,8 @@ async function toastRing(toast) {
 {
   const { page, context, errors } = await open(baseState(), { route: "/diario", ready: diaryReady });
   await check('aviso: "Repetir agora" de uma refeição mostra o ícone, nunca o anel', async () => {
-    await page.getByRole("button", { name: "Mais ações: Café da manhã das 07:30", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Repetir agora", exact: true }).click();
+    await page.getByTestId("diary-entry-cafe").getByRole("button", { name: /^Café da manhã, 07:30, / }).click();
+    await page.getByRole("button", { name: /^Repetir agora/ }).click();
     const message = page.getByText(/^Refeição registrada: .+, hoje às \d{2}:\d{2}\.$/);
     await expect(message).toBeVisible();
     const toast = message.locator("xpath=..");
@@ -445,8 +423,7 @@ async function toastRing(toast) {
   const hundred = Array.from({ length: 100 }, (_, i) => habit(`hh${i}`, `Combinado ${i + 1}`, false));
   const { page, context, errors } = await open(baseState({ habits: hundred }));
   await check("aviso de erro: gravar além do limite mostra o aviso rose-800 com alerta", async () => {
-    await page.getByRole("button", { name: "Opções dos combinados", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Novo combinado", exact: true }).click();
+    await openDeals(page);
     await page.getByLabel("Nome do combinado", { exact: true }).fill("Alongar pela manhã");
     await page.getByRole("button", { name: "Salvar combinado", exact: true }).click();
     const toast = page.getByTestId("toast-error");
@@ -470,16 +447,15 @@ async function toastRing(toast) {
 // ---------- Estados vazios ilustrados ----------
 {
   const { page, context, errors } = await open(baseState({ habits: [], diary: false }));
-  await check("vazio: Combinados com o desenho de combinados e o texto de sempre", async () => {
-    const card = page.getByTestId("habits-card");
-    await card.scrollIntoViewIfNeeded();
-    await expect(card.getByTestId("empty-art-habits")).toBeVisible();
-    await expect(card.getByText("Escolha um pequeno passo para começar.", { exact: true })).toBeVisible();
-    const box = await card.getByTestId("empty-art-habits").boundingBox();
-    if (Math.round(box.width) !== 88) throw Error(`desenho ${box.width}`);
-    const fill = await card.getByTestId("empty-art-habits").evaluate((el) => el.querySelector("circle")?.getAttribute("fill"));
-    if (fill?.toLowerCase() !== domainTone.habit.bg) throw Error(`fundo do desenho ${fill}`);
-    await shoot(page, "390-vazio-combinados.png", card);
+  await check("vazio: sem combinados, três sugestões com o desenho; um toque já combina", async () => {
+    await openRest(page);
+    const ideas = page.getByRole("button", { name: /^Combinar: .+, às \d{2}:\d{2}$/ });
+    await expect(ideas).toHaveCount(3);
+    for (const idea of await ideas.all()) await expect(idea.locator("svg").first()).toBeVisible();
+    await shoot(page, "390-vazio-combinados.png", page.getByTestId("deals"));
+    const title = /^Combinar: (.+), às/.exec(await ideas.first().getAttribute("aria-label"))[1];
+    await ideas.first().click();
+    await expect(page.getByRole("checkbox", { name: new RegExp(`^${title}, `) })).toBeVisible();
   });
   await check("vazio: Hoje sem erros de página nem de console", async () => {
     if (errors.length) throw Error(errors.join(" | "));
@@ -488,12 +464,10 @@ async function toastRing(toast) {
 }
 {
   const { page, context, errors } = await open(baseState({ habits: [], diary: false }), { route: "/diario", ready: diaryReady });
-  await check("vazio: dia sem registros no Diário com o desenho do diário", async () => {
-    await expect(page.getByTestId("empty-art-diary")).toBeVisible();
-    await expect(
-      page.getByText("Nenhum registro encontrado para este dia. Seus primeiros registros aparecerão aqui.", { exact: true }),
-    ).toBeVisible();
-    await expect(page.getByTestId("empty-art-diary")).toHaveAttribute("aria-hidden", "true");
+  await check("vazio: dia sem registros no Diário com a frase e as refeições por registrar", async () => {
+    await expect(page.getByText("Nada registrado neste dia", { exact: true })).toBeVisible();
+    for (const name of ["Adicionar café da manhã", "Adicionar almoço", "Adicionar jantar"])
+      await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
     await shoot(page, "390-vazio-diario.png");
   });
   await check("vazio: Diário sem erros de página nem de console", async () => {
@@ -554,20 +528,20 @@ async function toastRing(toast) {
     await expect(page.getByTestId("pantry-expired-pill")).toHaveAttribute("aria-label", /— não usado nas receitas$/);
     await expect(page.getByTestId("pantry-expired-meta")).toContainText("Ainda está bom?");
   });
-  // Conceito 06: âmbar perto do fim, menta em dia; o rosa é só da pílula do vencido (é sobre o alimento, não o consumo).
-  await check("validade: perto do fim em âmbar, em dia em menta; rosa só na pílula do vencido", async () => {
+  // Mesa limpa: aviso em amarelo claro com texto em tinta (perto do fim e vencido); em dia, só o texto apagado. Nunca vermelho.
+  await check("validade: perto do fim e vencido no fundo de aviso, em dia só o texto; nada em vermelho", async () => {
     const look = async (locator) =>
       locator.evaluate((el) => {
         const text = el.childNodes[0]?.nodeType === 3 ? el : [...el.querySelectorAll("*")].find((n) => n.childNodes[0]?.nodeType === 3);
         return { color: getComputedStyle(text).color, background: getComputedStyle(el).backgroundColor };
       });
     const soon = await look(page.getByTestId("pantry-expiry-soon"));
-    if (soon.color !== rgb(palette.amber900)) throw Error(`soon: cor ${soon.color}`);
-    if (soon.background !== rgb(palette.amber100)) throw Error(`soon: fundo ${soon.background}`);
+    if (soon.color !== rgb(mesa.ink)) throw Error(`soon: cor ${soon.color}`);
+    if (soon.background !== rgb(mesa.sunWash)) throw Error(`soon: fundo ${soon.background}`);
     const expired = await look(page.getByTestId("pantry-expired-pill"));
-    if (expired.color !== rgb(palette.rose700)) throw Error(`vencido: cor ${expired.color}`);
+    if (expired.color !== rgb(mesa.ink) || expired.background !== rgb(mesa.sunWash)) throw Error(`vencido: ${JSON.stringify(expired)}`);
     const ok = await look(page.getByTestId("pantry-expiry-ok"));
-    if (ok.color !== rgb(palette.green700)) throw Error(`ok: cor ${ok.color}`);
+    if (ok.color !== rgb(mesa.ink2) || ok.background !== "rgba(0, 0, 0, 0)") throw Error(`ok: ${JSON.stringify(ok)}`);
     const reds = [palette.rose600, palette.rose700, palette.rose800].map(rgb);
     const all = await page
       .locator('[data-testid^="pantry-expiry-"] *, [data-testid="pantry-expired-meta"] *')

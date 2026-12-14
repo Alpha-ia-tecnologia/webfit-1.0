@@ -1,4 +1,4 @@
-import { Check, ChevronUp } from "lucide-react-native";
+import { Check, ChevronUp } from "@/components/ui/icons";
 import { Platform, Pressable, ScrollView, useWindowDimensions, View, type LayoutChangeEvent } from "react-native";
 import { mealTotals } from "@shared/lib/domain";
 import { friendlyName } from "@shared/lib/food-search";
@@ -40,8 +40,8 @@ type Props = {
 const NARROW_MAX_WIDTH = 380;
 
 /**
- * Um item da bandeja (conceito 02): emoji, desenho da medida e "4 col." à vista; o mais recente vem primeiro e
- * destacado. O leitor de tela ouve a medida por extenso ("4 colheres de sopa de Arroz integral"), nunca a abreviação.
+ * Um item da bandeja (conceito 02): o alimento, o desenho da medida e "4 col." à vista; o mais recente vem primeiro, em
+ * tinta cheia. O leitor de tela ouve a medida por extenso ("4 colheres de sopa de Arroz integral"), nunca a abreviação.
  */
 function TrayChip({ item, unit, isPending, isLatest }: { item: MealItem; unit: PortionUnit; isPending: boolean; isLatest: boolean }) {
   const styles = useStyles();
@@ -52,19 +52,19 @@ function TrayChip({ item, unit, isPending, isLatest }: { item: MealItem; unit: P
   const isWeb = Platform.OS === "web";
   return (
     <View
-      style={[styles.chip, isLatest && styles.chipLatest]}
+      style={styles.chip}
       role="listitem"
       accessible
       accessibilityLabel={isWeb ? undefined : spoken}
     >
-      <FoodThumb food={item.food} size={28} shape="circle" />
-      <MeasureIcon unit={unit} size={14} color={isLatest ? colors.green700 : colors.muted} />
-      <AppText size={fontSize.base} weight={800} color={isLatest ? colors.green800 : colors.text2} lineHeight={18} aria-hidden importantForAccessibility="no">
+      <FoodThumb food={item.food} size={28} />
+      <MeasureIcon unit={unit} size={14} color={isLatest ? colors.text : colors.muted} />
+      <AppText size={fontSize.md} color={isLatest ? colors.text : colors.muted} aria-hidden importantForAccessibility="no">
         {shortPortion(qty, measure)}
       </AppText>
       {isPending ? <View style={styles.pendingDot} testID="tray-dot" /> : null}
       {isWeb ? (
-        <AppText size={fontSize.xs} style={srOnly}>
+        <AppText size={fontSize.sm} style={srOnly}>
           {spoken}
         </AppText>
       ) : null}
@@ -93,7 +93,7 @@ export function MealTray({
   const macroColor = themeMacroColor(scheme);
   const isNarrow = useWindowDimensions().width <= NARROW_MAX_WIDTH;
   if (!items.length) return null;
-  // O último alimento adicionado vem primeiro e destacado (é o que está sendo ajustado).
+  // O último alimento adicionado vem primeiro, em tinta cheia (é o que está sendo ajustado).
   const newestFirst = [...items].reverse();
   const pendingCount = pendingIds ? items.filter((i) => pendingIds.has(i.food.id)).length : 0;
   const totals = mealTotals(items);
@@ -125,27 +125,27 @@ export function MealTray({
           onPress={onShowPlate}
           style={({ pressed }) => [styles.see, pressed && styles.pressed]}
         >
-          <AppText heading size={fontSize.sm} weight={800} color={colors.green700}>
+          <AppText heading size={fontSize.md}>
             Ver prato
           </AppText>
-          <ChevronUp size={16} color={colors.green700} />
+          <ChevronUp size={16} color={colors.text} />
         </Pressable>
       </View>
       <View style={styles.bottom}>
         <View style={styles.summary}>
-          <AppText size={fontSize.md} weight={600} color={colors.muted} lineHeight={isNarrow ? 28 : 34} numberOfLines={1}>
+          <AppText size={fontSize.md} color={colors.muted} lineHeight={isNarrow ? 30 : 34} numberOfLines={isNarrow ? 2 : 1}>
             {!hideCalories && (
               <>
-                <AppText heading size={isNarrow ? fontSize["2xl"] : fontSize["3xl"]} weight={800} tracking={-0.02} style={styles.tabular}>
+                <AppText heading size={isNarrow ? fontSize["3xl"] : fontSize["4xl"]} lineHeight={isNarrow ? 30 : 34} style={styles.tabular}>
                   {fmtNumber(totals.calories)}
-                </AppText>{" "}
-                kcal ·{" "}
+                </AppText>
+                {"\u00a0 kcal · "}
               </>
             )}
             {plural(items.length, "item", "itens")}
           </AppText>
           {pendingCount ? (
-            <AppText size={fontSize.xs} weight={700} color={colors.amber900} lineHeight={16} testID="tray-pending">
+            <AppText size={fontSize.sm} testID="tray-pending">
               {MEAL_TEXT_COPY.trayMissing(pendingCount)}
             </AppText>
           ) : null}
@@ -165,19 +165,11 @@ export function MealTray({
           size="lg"
           busy={busy}
           onPress={() => !busy && onSave()}
-          style={styles.save}
+          style={[styles.save, isNarrow && styles.saveNarrow]}
         />
       </View>
       {error ? (
-        <AppText
-          size={fontSize.sm}
-          weight={600}
-          lineHeight={19}
-          color={colors.amber900}
-          accessibilityRole="alert"
-          accessibilityLiveRegion="assertive"
-          style={styles.error}
-        >
+        <AppText size={fontSize.md} accessibilityRole="alert" accessibilityLiveRegion="assertive" style={styles.error}>
           {error}
         </AppText>
       ) : null}
@@ -187,20 +179,19 @@ export function MealTray({
 
 const useStyles = makeStyles((colors) => ({
   tray: {
-    gap: 10,
+    gap: 12,
     marginHorizontal: 12,
     marginBottom: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    backgroundColor: colors.glassBar,
-    boxShadow: shadows.floatingBar,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+    backgroundColor: colors.bg,
+    boxShadow: shadows.bar,
+    paddingTop: 12,
+    paddingBottom: 16,
   },
   top: { flexDirection: "row", alignItems: "center", gap: 10 },
   chipsScroll: { flex: 1, minWidth: 0 },
-  chips: { flexDirection: "row", gap: 6 },
+  chips: { flexDirection: "row", gap: 14 },
   /** 4 px entre emoji, medida e porção: "4 col." e "1 concha" cabem inteiros ao lado de "Ver prato" (conceito 02). */
   chip: {
     flexDirection: "row",
@@ -208,29 +199,26 @@ const useStyles = makeStyles((colors) => ({
     gap: 4,
     minHeight: 36,
     paddingVertical: 3,
-    paddingLeft: 4,
-    paddingRight: 10,
-    borderRadius: 14,
-    backgroundColor: colors.surface2,
+    paddingLeft: 0,
+    paddingRight: 0,
   },
-  /** O mais recente: superfície com o contorno menta de 2 px. */
-  chipLatest: { backgroundColor: colors.surface, borderWidth: 2, borderColor: colors.mint300, paddingVertical: 1, paddingLeft: 2, paddingRight: 8 },
-  pendingDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.amber500 },
+  pendingDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.sun },
   // 44 px de toque reais (o web ignora hitSlop); a margem negativa mantém a faixa com a mesma altura.
   see: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, marginVertical: -2, paddingHorizontal: 6 },
   pressed: { opacity: 0.7 },
   bottom: { flexDirection: "row", alignItems: "center", gap: 12 },
   summary: { flex: 1, minWidth: 0, gap: 6 },
-  tabular: { fontVariant: ["tabular-nums"] },
+  tabular: { fontVariant: ["lining-nums", "tabular-nums"] },
   macro: { flexDirection: "row", gap: 3, height: 6 },
   share: { minWidth: 6, height: 6, borderRadius: radius.pill },
-  save: { flexShrink: 0, paddingHorizontal: 18 },
+  save: { flexShrink: 0, paddingHorizontal: 20 },
+  saveNarrow: { paddingHorizontal: 14 },
   // .tray-error: tom de atenção (âmbar), não de erro grave, junto do botão de salvar.
   error: {
     paddingVertical: 8,
     paddingHorizontal: 12,
     borderRadius: 12,
-    backgroundColor: colors.amber50,
+    backgroundColor: colors.sunWash,
     overflow: "hidden",
   },
 }));

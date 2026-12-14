@@ -1,4 +1,4 @@
-import { ArrowRightLeft, MessageCircle, Plus, SlidersHorizontal } from "lucide-react";
+import { ArrowRightLeft, MessageCircle, Plus, SlidersHorizontal } from "../icons";
 import type { DietSlot } from "../../lib/diet-plan";
 import { PLAN_DAY_COPY } from "../../lib/diet-week";
 

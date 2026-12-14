@@ -1,3 +1,4 @@
+import type { PortionTargets } from "../../src/lib/portion-fit";
 import { z } from "zod";
 import { Send } from "@langchain/langgraph";
 import { visibleText } from "../../src/lib/text";
@@ -205,6 +206,23 @@ export function deriveFacts(
       `Aplicações de medicamento injetável registradas nos últimos 30 dias: ${c.injections?.length ?? 0}; última em ${str(injection.date) || "data não informada"} (${str(injection.medication) || "medicamento não informado"}, ${injection.doseMg ?? "?"} mg, local: ${str(injection.site) || "não informado"}). Registro feito pela pessoa: não valide nem ajuste doses.`,
     );
   return facts;
+}
+
+const positive = (value: unknown) =>
+  typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
+
+/**
+ * Metas-base de calorias e proteína para a dieta: o cardápio vale para vários dias, então sai o ajuste
+ * que o app fez só para hoje. null sem as duas metas (quem precisa de acompanhamento não as tem).
+ */
+export function portionTargets(context: Record<string, unknown>): PortionTargets | null {
+  const goals = (context.goals ?? {}) as Record<string, unknown>;
+  const calories = positive(goals.calories);
+  const protein = positive(goals.protein);
+  if (calories === null || protein === null) return null;
+  const adjustment = typeof goals.adjustment === "number" ? goals.adjustment : 0;
+  const boost = typeof goals.proteinBoost === "number" ? goals.proteinBoost : 0;
+  return { calories: calories - adjustment, protein: protein - boost };
 }
 
 const ACTIVITY_WORDS: Record<string, string> = {

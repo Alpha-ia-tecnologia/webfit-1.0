@@ -1,5 +1,6 @@
 import "@/polyfills";
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold, useFonts } from "@expo-google-fonts/inter";
+import { AlegreyaSans_400Regular } from "@expo-google-fonts/alegreya-sans/400Regular";
 import { PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, PlusJakartaSans_800ExtraBold } from "@expo-google-fonts/plus-jakarta-sans";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
@@ -8,7 +9,7 @@ import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppProvider } from "@/state/app-context";
-import { ThemeProvider, useTheme } from "@/theme/theme";
+import { LookProvider, ThemeProvider, useTheme } from "@/theme/theme";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -24,6 +25,7 @@ export default function RootLayout() {
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
     PlusJakartaSans_800ExtraBold,
+    AlegreyaSans_400Regular,
   });
   useEffect(() => {
     if (fontsLoaded || fontError) void SplashScreen.hideAsync();
@@ -31,19 +33,21 @@ export default function RootLayout() {
   if (!fontsLoaded && !fontError) return null;
   return (
     <ThemeProvider>
-      <ThemedRoot />
+      <LookProvider look="papel">
+        <ThemedRoot />
+      </LookProvider>
     </ThemeProvider>
   );
 }
 
-/** Fundo da raiz e das telas e a barra de status no tema atual (claro enquanto o tema escuro está desligado). */
+/** Fundo da raiz e das telas e a barra de status na mesa (a clara enquanto o tema escuro está desligado). */
 function ThemedRoot() {
   const { scheme, colors } = useTheme();
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <SafeAreaProvider>
-        <StatusBar style={scheme === "dark" ? "light" : "dark"} />
         <AppProvider>
+          <StatusBar style={scheme === "escura" ? "light" : "dark"} />
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: "slide_from_right" }}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="anamnese" options={{ animation: "fade", gestureEnabled: false }} />

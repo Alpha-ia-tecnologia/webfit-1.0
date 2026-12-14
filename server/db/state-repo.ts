@@ -3,8 +3,11 @@
  * normalizadas, numa transação, e o remonta igual ao ler. O aparelho continua sendo a fonte do dia a dia;
  * aqui fica a cópia que /api/sync envia e restaura.
  *
- * - Revisão: users.revision só avança. Um estado com revisão menor ou igual à guardada é recusado
- *   (StateConflict), a não ser com `force` (a pessoa escolheu enviar a cópia do aparelho).
+ * - Revisão: users.revision é do servidor e só avança (+1 a cada gravação aceita). Cada aparelho conta as
+ *   próprias gravações, então o número do aparelho não diz se ele viu a cópia atual. Por isso cada envio
+ *   diz de qual revisão do servidor partiu (`base`) e só grava se ela ainda for a guardada (compare-and-swap);
+ *   senão StateConflict, e nada muda, a não ser com `force` (a pessoa escolheu enviar a cópia do aparelho).
+ *   Sem cópia guardada, qualquer envio cria a primeira.
  * - Coleções sem tabela própria (dieta, despensa, receitas, básicos, compras, pratos salvos) vão para
  *   device_data, um documento por pessoa.
  * - A ordem das listas volta igual (coluna position).
@@ -25,9 +28,15 @@ export class StateError extends Error {
   }
 }
 
-/** O servidor já tem uma revisão igual ou mais nova que a enviada. */
+/**
+ * A cópia do servidor mudou desde a revisão de que o aparelho partiu. `serverUpdatedAt` (o updatedAt do estado
+ * guardado) deixa o aparelho reconhecer a própria gravação quando a resposta se perdeu e ele reenviou.
+ */
 export class StateConflict extends StateError {
-  constructor(readonly serverRevision: number) {
+  constructor(
+    readonly serverRevision: number,
+    readonly serverUpdatedAt: string | null = null,
+  ) {
     super(409, "O servidor tem uma cópia mais nova que a deste aparelho.");
     this.name = "StateConflict";
   }
@@ -70,7 +79,7 @@ async function selectRows(client: pg.ClientBase, table: string, order: string, u
 export const MAX_SYNC_USERS = 50;
 
 // Preferências e marcas do app sem coluna própria (ajuste dinâmico, comentário diário da IA, sinais
-// dispensados) também moram no documento: o stateSchema dá o padrão quando faltam (cópias antigas).
+// dispensados, leituras do relógio) também moram no documento: o stateSchema dá o padrão quando faltam (cópias antigas).
 const DEVICE_KEYS = [
   "dietPlan",
   "pantry",
@@ -83,19 +92,25 @@ const DEVICE_KEYS = [
   "aiDailyComment",
   "aiDailyCommentDate",
   "signalDismissals",
+  "activityReadings",
   "updatedAt",
 ] as const;
 
 // ---------- Gravação ----------
 
 /**
- * Grava o estado (validado aqui pelo stateSchema) e devolve a revisão guardada. Recusa revisão antiga com
- * StateConflict; dados que o banco não aceita viram StateError 422 e nada muda no servidor.
+ * Grava o estado (validado aqui pelo stateSchema) e devolve a nova revisão do servidor. `base` é a revisão do
+ * servidor de que o aparelho partiu (null: nunca sincronizou); se a guardada for outra, StateConflict. Dados
+ * que o banco não aceita viram StateError 422 e nada muda no servidor.
  */
 export async function saveUserState(
   client: pg.ClientBase,
   input: unknown,
-  { force = false, maxUsers = MAX_SYNC_USERS } = {},
+  {
+    force = false,
+    base = null,
+    maxUsers = MAX_SYNC_USERS,
+  }: { force?: boolean; base?: number | null; maxUsers?: number } = {},
 ): Promise<number> {
   const parsed = stateSchema.safeParse(input);
   if (!parsed.success) throw new StateError(422, "Os dados enviados não passaram na validação do aplicativo.");
@@ -122,16 +137,24 @@ export async function saveUserState(
     );
     if (!seen.rows[0].known && Number(seen.rows[0].total) >= maxUsers)
       throw new StateError(507, "O servidor atingiu o limite de cópias guardadas.");
+    // Compare-and-swap: a linha só muda se a revisão guardada ainda for a de partida do aparelho. A trava
+    // da linha (on conflict … do update) serializa dois envios simultâneos: o segundo vê a revisão nova.
     const user = await client.query<{ revision: number }>(
-      `insert into webfit.users (id, revision) values ($1, $2)
-       on conflict (id) do update set revision = excluded.revision
-       where webfit.users.revision < excluded.revision or $3
+      `insert into webfit.users (id, revision) values ($1, 1)
+       on conflict (id) do update set revision = webfit.users.revision + 1
+       where webfit.users.revision = $2::integer or $3
        returning revision`,
-      [userId, state.revision, force],
+      [userId, base, force],
     );
     if (!user.rowCount) {
-      const current = await client.query<{ revision: number }>("select revision from webfit.users where id = $1", [userId]);
-      throw new StateConflict(current.rows[0]?.revision ?? 0);
+      const current = await client.query<{ revision: number; updated_at: string | null }>(
+        `select u.revision, d.data->>'updatedAt' as updated_at
+         from webfit.users u left join webfit.device_data d on d.user_id = u.id
+         where u.id = $1`,
+        [userId],
+      );
+      const row = current.rows[0];
+      throw new StateConflict(row?.revision ?? 0, row?.updated_at ?? null);
     }
     // Troca tudo da pessoa numa instrução só (CTEs de exclusão com o id como parâmetro): uma ida ao banco.
     const deletes = [
@@ -325,7 +348,7 @@ async function writeCollections(client: pg.ClientBase, state: AppState) {
   await insertRows(
     client,
     "chat_messages",
-    ["id", "user_id", "sender", "text", "sent_at", "status", "meta", "blocks", "position"],
+    ["id", "user_id", "sender", "text", "sent_at", "status", "meta", "blocks", "turn", "position"],
     state.messages.map((m, position) => ({
       id: m.id,
       user_id: userId,
@@ -335,6 +358,7 @@ async function writeCollections(client: pg.ClientBase, state: AppState) {
       status: m.status ?? null,
       meta: m.meta ?? null,
       blocks: m.blocks ?? null,
+      turn: m.turn ?? null,
       position,
     })),
   );
@@ -396,6 +420,25 @@ export async function deleteUserState(client: pg.ClientBase, userId: string): Pr
 }
 
 // ---------- Leitura ----------
+
+/**
+ * Revisão e updatedAt da cópia guardada (null sem cópia). O updatedAt deixa o aparelho reconhecer que o
+ * conteúdo dele é o mesmo da cópia (acabou de baixá-la, ou a resposta do próprio envio se perdeu).
+ */
+export async function userCopy(
+  client: pg.ClientBase,
+  userId: string,
+): Promise<{ revision: number; updatedAt: string | null } | null> {
+  if (!UUID.test(userId)) return null;
+  const result = await client.query<{ revision: number; updated_at: string | null }>(
+    `select u.revision, d.data->>'updatedAt' as updated_at
+     from webfit.users u left join webfit.device_data d on d.user_id = u.id
+     where u.id = $1`,
+    [userId],
+  );
+  const row = result.rows[0];
+  return row ? { revision: row.revision, updatedAt: row.updated_at ?? null } : null;
+}
 
 /** Revisão guardada da pessoa (null quando o servidor ainda não tem cópia). */
 export async function userRevision(client: pg.ClientBase, userId: string): Promise<number | null> {
@@ -510,7 +553,7 @@ async function readUserState(client: pg.ClientBase, userId: string): Promise<App
       completedDates: (datesByHabit.get(String(h.id)) ?? []).map((c) => c.date),
     })),
     messages: messages.map((m) =>
-      compact({ id: m.id, sender: m.sender, text: m.text, timestamp: iso(m.sent_at), status: m.status, meta: m.meta, blocks: m.blocks }),
+      compact({ id: m.id, sender: m.sender, text: m.text, timestamp: iso(m.sent_at), status: m.status, meta: m.meta, blocks: m.blocks, turn: m.turn }),
     ),
     dietPlan: device.dietPlan ?? null,
     pantry: device.pantry ?? [],
@@ -561,6 +604,7 @@ async function readUserState(client: pg.ClientBase, userId: string): Promise<App
     aiDailyComment: device.aiDailyComment ?? true,
     aiDailyCommentDate: device.aiDailyCommentDate ?? null,
     signalDismissals: device.signalDismissals ?? {},
+    activityReadings: device.activityReadings ?? [],
     updatedAt: device.updatedAt ?? new Date().toISOString(),
   };
   const parsed = stateSchema.safeParse(state);

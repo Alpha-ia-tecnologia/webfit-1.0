@@ -5,7 +5,6 @@ import {
   coachSummary,
   dateStrip,
   humanDate,
-  liters,
   longDate,
   macroBars,
   mealTone,
@@ -13,25 +12,11 @@ import {
   encouragementFor,
   weekDays,
   weekStart,
-  weekWater,
   type Totals,
 } from "../src/lib/today";
 import { dailyTargets, localDate, shiftDate } from "../src/lib/domain";
 import type { AppState, DiaryEntry, Goals } from "../src/types";
 import { stateFixture } from "./fixtures";
-
-const water = (date: string, amountMl: number): DiaryEntry => ({
-  id: `${date}-${amountMl}`,
-  userId: "u",
-  date,
-  time: "10:00",
-  createdAt: "x",
-  updatedAt: "x",
-  type: "agua",
-  title: "Água",
-  description: "",
-  amountMl,
-});
 
 const goals: Goals = {
   basal: 1400,
@@ -46,6 +31,7 @@ const goals: Goals = {
   strategy: "manutencao",
   note: null,
   careNotes: [],
+  blockers: [],
 };
 const totals = (partial: Partial<Totals> = {}): Totals => ({
   calories: 0,
@@ -145,33 +131,6 @@ test("resumo do agente usa só dados registrados e respeita calorias ocultas", (
     isToday: true,
   });
   assert.match(reached, /atingiu a meta calórica/);
-});
-
-test("semana de água começa na segunda, soma por dia e marca hoje e o futuro", () => {
-  const today = "2026-09-12"; // sábado
-  const week = weekWater(
-    [
-      water("2026-09-06", 500),
-      water("2026-09-07", 750),
-      water("2026-09-12", 1000),
-      water("2026-09-12", 750),
-    ],
-    today,
-  );
-  assert.equal(week.length, 7);
-  assert.deepEqual(
-    week.map((d) => d.label),
-    ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"],
-  );
-  assert.equal(week[0].date, "2026-09-07");
-  assert.equal(week[0].ml, 750);
-  assert.equal(week[5].isToday, true);
-  assert.equal(week[5].ml, 1750);
-  assert.equal(week[6].date, "2026-09-13");
-  assert.equal(week[6].isFuture, true);
-  assert.equal(week[6].ml, 0);
-  assert.equal(liters(1750), "1,8");
-  assert.equal(liters(0), "0,0");
 });
 
 test("tom da refeição vem da categoria e, sem ela, do horário", () => {
@@ -291,19 +250,6 @@ test("weekDays: segunda a domingo da semana que contém a data (domingo fecha a 
   ]);
   assert.equal(weekStart("2026-09-27"), "2026-09-21");
   assert.equal(weekStart("2026-09-21"), "2026-09-21");
-});
-
-test("dateStrip range week: a semana do Hoje com os dias futuros marcados e sem cobrança", () => {
-  const today = "2026-09-24";
-  const days = dateStrip(today, today, undefined, "week");
-  assert.equal(days.length, 7);
-  assert.equal(days[0].date, "2026-09-21");
-  assert.equal(days.at(-1)?.date, "2026-09-27");
-  assert.deepEqual(days.map((d) => d.isFuture), [false, false, false, false, true, true, true]);
-  assert.equal(days[3].weekday, "Hoje");
-  assert.equal(days[4].aria, "sexta-feira, 25 de setembro, ainda não chegou");
-  // A faixa "trailing" nunca tem futuro.
-  assert.ok(dateStrip(today, today).every((d) => !d.isFuture));
 });
 
 test("longDate: dia da semana sem \"-feira\", maiúscula e sem \"Hoje,\"", () => {

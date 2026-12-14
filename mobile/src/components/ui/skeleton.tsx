@@ -10,7 +10,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { makeStyles } from "@/theme/theme";
-import { radius, shadows } from "@/theme/tokens";
+import { radius } from "@/theme/tokens";
 
 /** Meio ciclo do brilho: o web leva 1,4 s para atravessar o bloco (skeleton-shimmer). */
 const SHIMMER_MS = 700;
@@ -125,15 +125,7 @@ const useStyles = makeStyles((colors) => ({
   long: { width: "80%" },
   chart: { flexDirection: "row", alignItems: "flex-end", gap: 8, height: 72 },
   bar: { flex: 1, borderRadius: radius.xs },
-  card: {
-    gap: 14,
-    padding: 16,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    backgroundColor: colors.surface,
-    boxShadow: shadows.card,
-  },
+  card: { gap: 14, padding: 0 },
   title: { width: "40%", height: 12 },
   hero: { width: "60%", height: 28, borderRadius: radius.xs },
 }));

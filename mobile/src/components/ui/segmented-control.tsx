@@ -1,4 +1,4 @@
-import type { LucideIcon } from "lucide-react-native";
+import type { AppIcon } from "@/components/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import {
   Pressable,
@@ -14,7 +14,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, shadows } from "@/theme/tokens";
+import { fontSize, radius } from "@/theme/tokens";
 import { AppText } from "./text";
 
 export type Segment<T extends string> = {
@@ -22,7 +22,7 @@ export type Segment<T extends string> = {
   /** Rótulo curto visível; o nome acessível completo vai em accessibilityLabel e deve contê-lo. */
   label: string;
   accessibilityLabel?: string;
-  icon?: LucideIcon;
+  icon?: AppIcon;
 };
 
 type Props<T extends string> = {
@@ -40,10 +40,10 @@ type Props<T extends string> = {
   showIcons?: boolean;
   /** Só no xs: largura de cada segmento (padrão 40, o 1M · 3M · 6M · Tudo; "Frente | Costas" da Seringa usa 56). */
   segmentWidth?: number;
+  /** Abas de uma tela (Saúde · Exames · Ajustes): linha inteira com um traço embaixo da aberta, em vez do fundo. */
+  isTabs?: boolean;
 };
 
-const PADDING = { md: 4, sm: 3, xs: 3 } as const;
-const BORDER = 1;
 /** Altura visível de cada segmento; o toque do sm vai a 44 px com margem negativa (o web usa ::after). */
 const SEGMENT_HEIGHT = { md: 42, sm: 30, xs: 26 } as const;
 /** Largura de cada segmento no xs (o controle fica na largura do conteúdo, não da linha). */
@@ -55,7 +55,7 @@ const EASE = Easing.bezier(0.16, 1, 0.3, 1);
 /** Como no web, os ícones só aparecem acima de 420 pt de largura. */
 const ICONS_ABOVE = 420;
 
-/** Abas de uma tela (.segmented) com indicador deslizante; sem animação com movimento reduzido. */
+/** Escolha lado a lado (.segmented): o fundo claro desliza até a escolhida, sem trilho; sem animação com movimento reduzido. */
 export function SegmentedControl<T extends string>({
   label,
   segments,
@@ -64,6 +64,7 @@ export function SegmentedControl<T extends string>({
   size = "md",
   showIcons = false,
   segmentWidth: tinyWidth = XS_SEGMENT_WIDTH,
+  isTabs = false,
 }: Props<T>) {
   const styles = useStyles();
   const colors = useThemeColors();
@@ -78,7 +79,7 @@ export function SegmentedControl<T extends string>({
   );
   const segmentWidth =
     trackWidth > 0
-      ? (trackWidth - (PADDING[size] + BORDER) * 2) / segments.length
+      ? trackWidth / segments.length
       : 0;
   useEffect(() => {
     if (segmentWidth <= 0) return;
@@ -104,12 +105,12 @@ export function SegmentedControl<T extends string>({
       onLayout={(event: LayoutChangeEvent) =>
         setTrackWidth(event.nativeEvent.layout.width)
       }
-      style={[styles.track, isSmall && styles.trackSmall, isTiny && styles.trackTiny]}
+      style={[styles.track, isTiny && styles.trackTiny, isTabs && styles.trackTabs]}
     >
       {segmentWidth > 0 && (
         <Animated.View
           pointerEvents="none"
-          style={[styles.indicator, (isSmall || isTiny) && styles.indicatorSmall, isTiny && styles.indicatorTiny, { width: segmentWidth }, indicatorStyle]}
+          style={[styles.indicator, isTiny && styles.indicatorTiny, isTabs && styles.indicatorTabs, { width: segmentWidth }, indicatorStyle]}
         />
       )}
       {segments.map(
@@ -125,6 +126,7 @@ export function SegmentedControl<T extends string>({
               onPress={() => onChange(key)}
               style={({ pressed }) => [
                 styles.segment,
+                isTabs && styles.segmentTabs,
                 isSmall && { minHeight: MIN_TOUCH, marginVertical: -touchInset, paddingVertical: 0, paddingHorizontal: 10 },
                 // flex: 0 vira "0 1 0%" no export web (largura zero): base automática com a largura fixa.
                 isTiny && { flexGrow: 0, flexShrink: 0, flexBasis: "auto", width: tinyWidth, minHeight: MIN_TOUCH, marginVertical: -touchInset, paddingVertical: 0, paddingHorizontal: 0 },
@@ -134,12 +136,11 @@ export function SegmentedControl<T extends string>({
               {Icon && hasIcons ? (
                 <Icon
                   size={16}
-                  color={isActive ? colors.green700 : colors.muted}
+                  color={isActive ? colors.text : colors.muted}
                 />
               ) : null}
               <AppText
-                size={isTiny ? fontSize.xs : isSmall ? fontSize.base : fontSize.sm}
-                weight={isActive ? 700 : 600}
+                size={isTiny ? fontSize.sm : isTabs ? fontSize.md : fontSize.base}
                 color={isActive ? colors.text : colors.muted}
                 numberOfLines={1}
               >
@@ -154,29 +155,15 @@ export function SegmentedControl<T extends string>({
 }
 
 const useStyles = makeStyles((colors) => ({
-  track: {
-    flexDirection: "row",
-    padding: PADDING.md,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface3,
-    borderWidth: BORDER,
-    borderColor: colors.borderSoft,
-  },
-  indicator: {
-    position: "absolute",
-    top: PADDING.md,
-    bottom: PADDING.md,
-    left: PADDING.md,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface,
-    boxShadow: shadows.card,
-  },
-  /** Pequeno (ao lado de um título): 36 px no total, segmentos de 30 e toque de 44 (como o .segmented.is-sm). */
-  trackSmall: { padding: PADDING.sm, borderRadius: 14 },
-  indicatorSmall: { top: PADDING.sm, bottom: PADDING.sm, left: PADDING.sm, borderRadius: 11 },
+  track: { flexDirection: "row", borderRadius: 12 },
+  indicator: { position: "absolute", top: 0, bottom: 0, left: 0, borderRadius: 10, backgroundColor: colors.surface2 },
+
   /** Na linha de um título: na largura do conteúdo (4 × 40 + respiro), 32 px de altura. */
-  trackTiny: { alignSelf: "flex-start", padding: PADDING.xs, borderRadius: 12, backgroundColor: colors.slate100 },
+  trackTiny: { alignSelf: "flex-start", borderRadius: 10 },
   indicatorTiny: { borderRadius: 9 },
+  trackTabs: { borderRadius: 0, borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
+  indicatorTabs: { top: "auto", bottom: -1, height: 2, borderRadius: 1, backgroundColor: colors.text },
+  segmentTabs: { minHeight: 50, borderRadius: 0 },
   segment: {
     flex: 1,
     minWidth: 0,

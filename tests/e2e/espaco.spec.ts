@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { stateFixture } from "../fixtures";
 import type { AppState } from "../../src/types";
 import { SETTINGS_TAB } from "../../src/lib/copy";
+import { goTab } from "./home-nav";
 
 async function seed(page: Page, state: AppState) {
   await page.goto("/");
@@ -10,8 +11,12 @@ async function seed(page: Page, state: AppState) {
   ).toBeVisible();
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open("webfit-personal-v1", 1);
-      req.onupgradeneeded = () => req.result.createObjectStore("state");
+      const req = indexedDB.open("webfit-personal-v1", 2);
+      req.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!req.result.objectStoreNames.contains("state")) req.result.createObjectStore("state");
+        if (!req.result.objectStoreNames.contains("files")) req.result.createObjectStore("files");
+      };
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const db = req.result;
@@ -32,10 +37,7 @@ async function seed(page: Page, state: AppState) {
   await expect(
     page.getByRole("heading", { name: "Olá, Pessoa.", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("navigation")
-    .getByRole("button", { name: "Meu espaço", exact: true })
-    .click();
+  await goTab(page, "Meu espaço");
 }
 
 test("meu espaço: identidade, metas visuais, backup lembrado e restauração comparada", async ({
@@ -46,23 +48,15 @@ test("meu espaço: identidade, metas visuais, backup lembrado e restauração co
   await expect(
     page.getByRole("heading", { name: "Pessoa Teste", exact: true }),
   ).toBeVisible();
-  // Topo (conceito 11): anel da anamnese e o chip "Anamnese 100%"; a próxima consulta acima das abas.
-  await expect(page.locator(".profile-hero")).toContainText("Anamnese 100%");
-  await expect(page.getByTestId("consulta-card")).toBeVisible();
-
-  const goals = page.locator(".goals-card");
-  await expect(
-    goals.getByRole("heading", { name: "Minhas metas diárias" }),
-  ).toBeVisible();
-  await expect(goals.getByText("Definida por você", { exact: true })).toBeVisible();
-  await expect(
-    goals.getByText("kcal por dia", { exact: true }),
-  ).toBeVisible();
+  const goals = page.getByRole("region", { name: "Suas metas" });
+  await expect(goals).toContainText("kcal por dia");
+  await expect(goals.getByRole("slider")).toHaveCount(3);
   await goals.getByRole("button", { name: "Como calculamos?", exact: true }).click();
-  const ruler = goals.locator(".goal-ruler");
-  await expect(ruler).toBeVisible();
-  await expect(ruler).toContainText("Basal");
-  await expect(ruler).toContainText("Gasto");
+  const how = page.getByRole("dialog", { name: "Como calculamos?" });
+  await expect(how.getByText("Definida por você", { exact: true })).toBeVisible();
+  await expect(how.locator(".goal-ruler")).toContainText("Basal");
+  await expect(how.locator(".goal-ruler")).toContainText("Gasto");
+  await page.keyboard.press("Escape");
 
   await page
     .getByRole("button", { name: SETTINGS_TAB.ariaLabel, exact: true })
@@ -88,12 +82,11 @@ test("meu espaço: identidade, metas visuais, backup lembrado e restauração co
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await page.setViewportSize({ width: 360, height: 780 });
-  for (const tab of [
-    "Minha saúde",
-    "Exames e consultas",
-    SETTINGS_TAB.ariaLabel,
-  ]) {
-    await page.getByRole("button", { name: tab, exact: true }).click();
+  const back = page.getByRole("button", { name: "Voltar para Meu espaço", exact: true });
+  for (const part of [null, "Exames e consultas", SETTINGS_TAB.ariaLabel]) {
+    // Voltar leva à frente da tela, com o foco no atalho que abriu a parte.
+    if (await back.count()) await back.click();
+    if (part) await page.getByRole("button", { name: part, exact: true }).click();
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -108,12 +101,13 @@ test("meu espaço com calorias ocultas mostra só água e gramas nas metas", asy
   const state = stateFixture();
   state.profile = { ...state.profile!, hideCalories: true };
   await seed(page, state);
-  const goals = page.locator(".goals-card");
-  await expect(goals.getByText("água por dia")).toBeVisible();
-  await expect(goals.getByText("kcal por dia")).toHaveCount(0);
+  const goals = page.getByRole("region", { name: "Suas metas" });
+  await expect(page.getByRole("slider", { name: "Meta de água" })).toBeVisible();
+  await expect(goals).toContainText(/\d+ g/);
+  await expect(goals).not.toContainText(/kcal|%/);
+  await expect(goals.getByRole("slider").first()).toHaveAttribute("aria-valuetext", /gramas/);
   await goals.getByRole("button", { name: "Como calculamos?", exact: true }).click();
-  await expect(goals).not.toContainText(/\d\s*kcal/);
-  await expect(goals).not.toContainText("%");
+  await expect(page.getByRole("dialog", { name: "Como calculamos?" })).not.toContainText(/\d\s*kcal|%/);
 });
 
 test("digitar num formulário em modal mantém o foco no campo (letra a letra)", async ({

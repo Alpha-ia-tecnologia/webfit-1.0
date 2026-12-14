@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from "lucide-react-native";
+import { ChevronLeft, ChevronRight } from "@/components/ui/icons";
 import { View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { sparklinePath } from "@shared/lib/charts";
@@ -39,23 +39,23 @@ export function BiomarkerRow({ row, history }: { row: Biomarker; history: readon
   return (
     <View role="listitem" style={styles.row} testID="biomarker" accessible>
       <View style={styles.head}>
-        <AppText size={fontSize.sm} weight={600} color={colors.text} style={styles.grow}>
+        <AppText size={fontSize.md} style={styles.grow}>
           {row.nome}
         </AppText>
         {spark ? (
           <View testID="biomarker-history" {...HIDDEN}>
             <Svg width={SPARK.width} height={SPARK.height} viewBox={`0 0 ${SPARK.width} ${SPARK.height}`}>
-              <Path d={spark.d} fill="none" stroke={colors.marker} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
-              <Circle cx={spark.last.x} cy={spark.last.y} r={2} fill={colors.marker} />
+              <Path d={spark.d} fill="none" stroke={colors.text} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+              <Circle cx={spark.last.x} cy={spark.last.y} r={2} fill={colors.text} />
             </Svg>
           </View>
         ) : null}
         <AppText style={styles.tabular}>
-          <AppText size={fontSize.base} weight={800} color={colors.text}>
+          <AppText size={fontSize.lg}>
             {row.valor}
           </AppText>
           {row.unidade ? (
-            <AppText size={fontSize.xs} color={colors.muted}>
+            <AppText size={fontSize.sm} color={colors.muted}>
               {` ${row.unidade}`}
             </AppText>
           ) : null}
@@ -71,17 +71,17 @@ export function BiomarkerRow({ row, history }: { row: Biomarker; history: readon
           <View testID="biomarker-dot" style={[styles.dot, { left: `${scale.dot}%` }]} />
           {scale.beyond === "below" ? (
             <View style={[styles.beyond, styles.beyondBelow]}>
-              <ChevronLeft size={12} color={colors.marker} strokeWidth={3} />
+              <ChevronLeft size={12} color={colors.text} strokeWidth={3} />
             </View>
           ) : scale.beyond === "above" ? (
             <View style={[styles.beyond, styles.beyondAbove]}>
-              <ChevronRight size={12} color={colors.marker} strokeWidth={3} />
+              <ChevronRight size={12} color={colors.text} strokeWidth={3} />
             </View>
           ) : null}
         </View>
       ) : null}
       <View style={styles.refRow}>
-        <AppText size={fontSize.xs} color={colors.text2} lineHeight={18} style={styles.shrink}>
+        <AppText size={fontSize.sm} style={styles.shrink}>
           {`${EXAM_COPY.refLabel}: ${row.referencia ?? EXAM_COPY.noRef}`}
         </AppText>
         {row.marcacao ? <TagPill label={EXAM_COPY.labMark(row.marcacao)} tone="neutral" /> : null}
@@ -111,14 +111,14 @@ const useStyles = makeStyles((colors) => ({
     right: 0,
     height: 6,
     borderRadius: 3,
-    backgroundColor: colors.slate100,
+    backgroundColor: colors.surface2,
   },
   zone: {
     position: "absolute",
     top: (DOT - 6) / 2,
     height: 6,
     borderRadius: 3,
-    backgroundColor: colors.slate300,
+    backgroundColor: colors.border,
   },
   dot: {
     position: "absolute",
@@ -130,7 +130,7 @@ const useStyles = makeStyles((colors) => ({
     borderWidth: 2,
     // Anel da cor do cartão (o box-shadow com --wf-surface do web; branco no claro).
     borderColor: colors.surface,
-    backgroundColor: colors.marker,
+    backgroundColor: colors.text,
   },
   beyond: { position: "absolute", top: 0 },
   beyondBelow: { left: -DOT - 2 },

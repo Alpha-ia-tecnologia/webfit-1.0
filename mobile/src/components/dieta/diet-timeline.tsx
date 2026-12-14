@@ -1,4 +1,4 @@
-import { Check } from "lucide-react-native";
+import { Check } from "@/components/ui/icons";
 import { useMemo } from "react";
 import { View } from "react-native";
 import { allergenTokens } from "@shared/lib/allergens";
@@ -26,8 +26,8 @@ const RAIL_GAP = 4;
 const STEP_GAP = 12;
 
 /**
- * Linha do tempo do dia (DietTimeline do web, conceito 04): trilho com o horário e o nó de cada refeição (feita =
- * check verde, próxima = ponto com halo, pendente = aro) e o cartão ao lado. Um item por refeição, na ordem do plano.
+ * Linha do tempo do dia (DietTimeline do web): trilho com o horário e o nó de cada refeição (feita =
+ * ✓, próxima = ponto cheio, pendente = aro) e o cartão ao lado. Um item por refeição, na ordem do plano.
  * Sem `today` (prévia de outro dia ou plano antigo) tudo fica aberto, sem ações.
  */
 export function DietTimeline({
@@ -52,8 +52,6 @@ export function DietTimeline({
   const colors = useThemeColors();
   const tokens = useMemo(() => allergenTokens(allergyDetails), [allergyDetails]);
   const states: readonly PlanCardState[] = today?.states ?? meals.map(() => "preview");
-  // O trilho fica verde até a última refeição feita (ou a próxima); depois, neutro.
-  const lastActive = states.reduce((last, current, index) => (current === "done" || current === "next" ? index : last), -1);
   return (
     <View role="list" aria-label="Refeições do plano" testID="diet-timeline" style={styles.timeline}>
       {meals.map((meal, index) => {
@@ -62,19 +60,19 @@ export function DietTimeline({
         return (
           <View key={`${meal.slot}-${index}`} role="listitem" style={styles.step}>
             <View
-              style={[styles.line, index < lastActive && styles.lineActive, isLast && styles.lineLast]}
+              style={[styles.line, isLast && styles.lineLast]}
               aria-hidden
               importantForAccessibility="no-hide-descendants"
             />
             <View style={styles.rail} aria-hidden importantForAccessibility="no-hide-descendants">
-              <AppText size={fontSize.sm} weight={800} color={current === "next" ? colors.green700 : colors.muted} style={styles.tabular}>
+              <AppText size={fontSize.base} color={current === "next" ? colors.text : colors.muted} style={styles.tabular}>
                 {meal.horario ?? "Livre"}
               </AppText>
               <View style={[styles.node, current === "done" && styles.nodeDone, current === "next" && styles.nodeNext]}>
-                {current === "done" ? <Check size={13} strokeWidth={3.5} color={colors.white} /> : null}
+                {current === "done" ? <Check size={15} strokeWidth={3} color={colors.text} /> : null}
               </View>
             </View>
-            <View style={styles.card}>
+            <View style={[styles.card, (current === "future" || current === "preview") && styles.cardOpen]}>
               <PlanMealCard
                 meal={meal}
                 state={current}
@@ -101,31 +99,24 @@ const useStyles = makeStyles((colors) => ({
   timeline: { gap: STEP_GAP },
   step: { flexDirection: "row", alignItems: "flex-start", gap: RAIL_GAP },
   /** Linha do trilho: desce do nó até o próximo item (passa pelo respiro entre eles); na última, para antes do fim. */
-  line: {
-    position: "absolute",
-    top: 44,
-    bottom: -STEP_GAP,
-    left: RAIL / 2 - 1,
-    width: 2,
-    borderRadius: 1,
-    backgroundColor: colors.border,
-  },
-  lineActive: { backgroundColor: colors.mint200 },
+  line: { position: "absolute", top: 50, bottom: -8, left: RAIL / 2, width: 1, backgroundColor: colors.borderSoft },
   lineLast: { bottom: 16 },
   rail: { width: RAIL, alignItems: "center", gap: 8, paddingTop: 14 },
   tabular: { fontVariant: ["tabular-nums"] },
   node: {
     zIndex: 1,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
+    width: 12,
+    height: 12,
+    borderRadius: 6,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.bg,
-    borderWidth: 2,
-    borderColor: colors.slate300,
+    borderWidth: 1.5,
+    borderColor: colors.inkOff,
   },
-  nodeDone: { width: 22, height: 22, borderRadius: 11, borderWidth: 0, backgroundColor: colors.green500 },
-  nodeNext: { width: 20, height: 20, borderRadius: 10, borderWidth: 0, backgroundColor: colors.emerald, boxShadow: `0px 0px 0px 6px ${colors.mint100}` },
+  nodeDone: { width: 20, height: 20, borderRadius: 10, borderWidth: 0 },
+  nodeNext: { width: 12, height: 12, borderRadius: 6, borderWidth: 0, backgroundColor: colors.text },
   card: { flex: 1, minWidth: 0 },
+  /** Aberta e sem fundo: o mesmo respiro da próxima, para o título ficar na altura do horário. */
+  cardOpen: { paddingVertical: 14 },
 }));

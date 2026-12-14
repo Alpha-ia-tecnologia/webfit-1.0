@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { PlannedItem } from "../lib/agent-blocks";
+import type { BlockMeal, PlannedItem } from "../lib/agent-blocks";
 import { useApp } from "../lib/context";
 import { localDate, localTime } from "../lib/dates";
 import { isSensitive } from "../lib/day";
@@ -7,6 +7,7 @@ import { mealCategoryOf } from "../lib/diary-day";
 import {
   nextPlannedMeal,
   sanitizeDietPlan,
+  SLOT_CATEGORY,
   type DietMeal,
   type DietPlanV2,
   type NextPlannedMeal,
@@ -14,7 +15,7 @@ import {
 import {
   planAnchor,
   planForDay,
-  planMealAction,
+  plannedAction,
   planWeek,
   PLAN_DAY_COPY,
   type DayPlan,
@@ -140,19 +141,24 @@ export function usePlanWeek(today: string): WeekDay[] {
 }
 
 /**
- * "Comi esta" (AGENTE-09): com todo item na TACO e nenhum alérgeno declarado, registra hoje e
- * agora com "Desfazer"; senão abre Registrar refeição com o prato e o aviso (nada é salvo).
+ * Registra hoje e agora os itens sugeridos (dieta e conversa), com "Desfazer", quando todos estão na TACO e nenhum
+ * coincide com a alergia declarada; senão abre Registrar refeição com o prato e o aviso, e nada é salvo. Devolve o id
+ * do registro, ou null quando a pessoa ainda vai conferir.
  */
-export function usePlanMealEat(): (meal: DietMeal) => Promise<boolean> {
+export function usePlannedMealLog(): (
+  category: BlockMeal,
+  itens: readonly PlannedItem[],
+  message: (time: string) => string,
+) => Promise<string | null> {
   const { state, commit, notify, setDate, editMeal } = useApp();
   const allergyDetails = state.profile?.allergyDetails ?? "";
-  return async (meal) => {
-    const action = planMealAction(meal, { allergyDetails });
+  return async (category, itens, message) => {
+    const action = plannedAction(category, itens, { allergyDetails });
     const today = localDate();
     if (action.kind === "review") {
       setDate(today);
       editMeal(null, action.preset);
-      return false;
+      return null;
     }
     const time = localTime();
     const id = uid();
@@ -168,19 +174,20 @@ export function usePlanMealEat(): (meal: DietMeal) => Promise<boolean> {
     });
     if (!result.success) {
       notify("Não foi possível registrar esta refeição.", "warning");
-      return false;
+      return null;
     }
-    return commit(
-      (s) => ({ ...s, diary: [...s.diary, result.entry] }),
-      PLAN_DAY_COPY.logged(meal.slot, time),
-      {
-        label: "Desfazer",
-        onAction: () =>
-          void commit(
-            (s) => ({ ...s, diary: s.diary.filter((entry) => entry.id !== id) }),
-            "Registro desfeito.",
-          ),
-      },
-    );
+    const isSaved = await commit((s) => ({ ...s, diary: [...s.diary, result.entry] }), message(time), {
+      label: "Desfazer",
+      onAction: () =>
+        void commit((s) => ({ ...s, diary: s.diary.filter((entry) => entry.id !== id) }), "Registro desfeito."),
+    });
+    return isSaved ? id : null;
   };
+}
+
+/** "Comi esta" (AGENTE-09): a refeição do plano, registrada num toque. */
+export function usePlanMealEat(): (meal: DietMeal) => Promise<boolean> {
+  const log = usePlannedMealLog();
+  return async (meal) =>
+    (await log(SLOT_CATEGORY[meal.slot], meal.itens, (time) => PLAN_DAY_COPY.logged(meal.slot, time))) !== null;
 }

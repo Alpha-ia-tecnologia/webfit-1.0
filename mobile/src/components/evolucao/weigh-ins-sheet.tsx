@@ -1,67 +1,69 @@
-import { CalendarClock } from "lucide-react-native";
+import { CalendarClock } from "@/components/ui/icons";
 import { View } from "react-native";
-import type { NextWeighIn } from "@shared/lib/evolution";
-import type { WeighInRow } from "@shared/lib/measures";
-import { AppText, Sheet, SheetNotice, type SheetNoticeValue } from "@/components/ui";
-import { makeStyles, useTheme } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone } from "@/theme/tokens";
+import { localDate, withMeasurements } from "@shared/lib/domain";
+import { nextWeighIn } from "@shared/lib/evolution";
+import { weighInRows } from "@shared/lib/measures";
+import type { Measurement } from "@shared/types";
+import { AppText, Sheet, SheetNotice, useSheetNotice } from "@/components/ui";
+import { useApp } from "@/state/app-context";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize } from "@/theme/tokens";
 import { WeighInList } from "./weigh-in-list";
 
-type Props = {
-  visible: boolean;
-  rows: readonly WeighInRow[];
-  /** Próxima pesagem sugerida; null em perfil calmo. */
-  next: NextWeighIn | null;
-  canDelete: boolean;
-  onDelete: (id: string) => void;
-  /** "Medição excluída." com o "Desfazer": o aviso da janela principal ficaria coberto pela folha. */
-  notice: SheetNoticeValue | null;
-  onDismissNotice: () => void;
-  onClose: () => void;
-};
-
 /**
- * Folha "Pesagens" (conceito 09): a próxima pesagem (tom de água, sem cobrança, nunca vermelho) e as pesagens do
- * período em linhas, com excluir e desfazer. Abre pelo "8 pesagens" do cartão de peso.
+ * Folha "Pesagens": a próxima (sem cobrança) e todas as pesagens em linhas, com excluir e desfazer. Perfil calmo vê só
+ * o peso, sem variação; com os números do corpo ocultos, nem ele. O aviso (com o "Desfazer") fica dentro da folha, que
+ * cobriria o da janela principal.
  */
-export function WeighInsSheet({ visible, rows, next, canDelete, onDelete, notice, onDismissNotice, onClose }: Props) {
+export function WeighInsSheet({ visible, calm, hidden, onClose }: { visible: boolean; calm: boolean; hidden: boolean; onClose: () => void }) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
+  const colors = useThemeColors();
+  const { state, commit, notify } = useApp();
+  const sheetNotice = useSheetNotice(notify);
+  const today = localDate();
+  const next = nextWeighIn(state, today);
+  const first = state.measurements.reduce((a, m) => (m.date < a ? m.date : a), today);
+  const rows = weighInRows(state.measurements, first, today, calm || hidden);
+  const restore = async (m: Measurement) => {
+    // Uma medição por data: se outra foi registrada no mesmo dia, ela prevalece.
+    let restored = false;
+    await commit((s) => {
+      if (s.measurements.some((v) => v.id === m.id || v.date === m.date)) return s;
+      restored = true;
+      return withMeasurements(s, [...s.measurements, m], today);
+    });
+    sheetNotice.showLocal(
+      restored ? "Medição restaurada." : "Já existe uma medição nessa data; a anterior não foi restaurada.",
+      restored ? "success" : "info",
+    );
+  };
+  const remove = async (id: string) => {
+    const m = state.measurements.find((v) => v.id === id);
+    if (!m) return;
+    const saved = await commit((s) => withMeasurements(s, s.measurements.filter((v) => v.id !== id), today));
+    if (saved) sheetNotice.showLocal("Medição excluída.", "success", { label: "Desfazer", onAction: () => void restore(m) });
+  };
+  const close = () => {
+    onClose();
+    sheetNotice.clear();
+  };
   return (
-    <Sheet visible={visible} title="Pesagens" onClose={onClose}>
-      {next ? (
+    <Sheet visible={visible} title="Pesagens" onClose={close}>
+      {next && (
         <View style={styles.next} testID="journey-next">
-          <CalendarClock size={16} color={themeDomainTone(scheme).water.fg} />
-          <AppText size={fontSize.sm} weight={600} color={colors.text2} style={styles.tabular}>
+          <CalendarClock size={18} color={colors.text} />
+          <AppText size={fontSize.md} style={styles.tabular}>
             {next.label}
           </AppText>
         </View>
-      ) : null}
-      <SheetNotice notice={notice} onDismiss={onDismissNotice} />
-      {rows.length > 0 ? (
-        <WeighInList rows={[...rows]} canDelete={canDelete} onDelete={onDelete} />
-      ) : (
-        <AppText size={fontSize.sm} color={colors.muted}>
-          Sem pesagens neste período.
-        </AppText>
       )}
+      <SheetNotice notice={sheetNotice.notice} onDismiss={sheetNotice.clear} />
+      <WeighInList rows={rows} canDelete={state.measurements.length > 1} onDelete={(id) => void remove(id)} hidden={hidden} />
     </Sheet>
   );
 }
 
-const useStyles = makeStyles((_, scheme) => ({
-  next: {
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 6,
-    paddingLeft: 10,
-    paddingRight: 12,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: themeDomainTone(scheme).water.border,
-    backgroundColor: themeDomainTone(scheme).water.bg,
-  },
+const useStyles = makeStyles(() => ({
+  next: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 8 },
   tabular: { fontVariant: ["tabular-nums"] },
 }));

@@ -1,4 +1,4 @@
-import { PenLine } from "lucide-react-native";
+import { PenLine } from "@/components/ui/icons";
 import { View } from "react-native";
 import { questionnaire } from "@shared/data/questionnaire";
 import { localDate } from "@shared/lib/domain";
@@ -36,10 +36,10 @@ export function ProfileSectionSheet({ index, onClose, onEdit }: Props) {
       <View role="list" aria-label={`Respostas: ${section.title}`}>
         {rows.map((row) => (
           <View key={row.key} role="listitem" style={styles.answer}>
-            <AppText size={fontSize.xs} color={colors.muted}>
+            <AppText size={fontSize.sm} color={colors.muted}>
               {onDevice(row.label)}
             </AppText>
-            <AppText size={fontSize.sm} weight={600} lineHeight={20}>
+            <AppText size={fontSize.md}>
               {row.value}
             </AppText>
           </View>

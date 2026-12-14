@@ -11,6 +11,7 @@ import {
   type FoodItem,
   type Profile,
 } from "../../src/types";
+import { goTab, openQuick } from "./home-nav";
 
 /**
  * Onda 4 · Lote 4 (web): "Descrever refeição" (DIARIO-07, modo "meal_text") e "Qualidade do dia"
@@ -64,8 +65,12 @@ async function seed(page: Page, state: AppState) {
   ).toBeVisible();
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open("webfit-personal-v1", 1);
-      req.onupgradeneeded = () => req.result.createObjectStore("state");
+      const req = indexedDB.open("webfit-personal-v1", 2);
+      req.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!req.result.objectStoreNames.contains("state")) req.result.createObjectStore("state");
+        if (!req.result.objectStoreNames.contains("files")) req.result.createObjectStore("files");
+      };
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const db = req.result;
@@ -90,7 +95,7 @@ async function savedState(page: Page): Promise<AppState> {
   return page.evaluate(
     () =>
       new Promise<AppState>((resolve, reject) => {
-        const req = indexedDB.open("webfit-personal-v1", 1);
+        const req = indexedDB.open("webfit-personal-v1", 2);
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
           const db = req.result;
@@ -140,7 +145,7 @@ function lunchState(changes: Partial<Profile> = {}): AppState {
 }
 
 async function openMeal(page: Page) {
-  await page.getByRole("button", { name: "Registro rápido", exact: true }).click();
+  await openQuick(page);
   await page.getByRole("button", { name: "Refeição", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Registrar refeição", exact: true })).toBeVisible();
 }
@@ -153,11 +158,8 @@ async function openDescribe(page: Page) {
 }
 
 async function openDiary(page: Page) {
-  await page
-    .getByRole("navigation")
-    .getByRole("button", { name: "Diário", exact: true })
-    .click();
-  await expect(page.getByRole("heading", { name: "Meu diário", exact: true })).toBeVisible();
+  await goTab(page, "Diário");
+  await expect(page.getByRole("heading", { name: "Diário", exact: true })).toBeVisible();
 }
 
 const hasNoSideScroll = (page: Page) =>
@@ -211,7 +213,7 @@ test("descrever refeição: porção dita, alérgeno desmarcado e 'Falta porçã
     page.getByRole("button", { name: "Aumentar Frango, peito, sem pele, grelhado", exact: true }),
   ).toBeFocused();
   await page.getByRole("button", { name: "Salvar refeição", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Meu diário", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Diário", exact: true })).toBeVisible();
   const saved = await savedState(page);
   expect(saved.diary).toHaveLength(1);
   const grams = Object.fromEntries((saved.diary[0].items ?? []).map((i) => [i.food.id, i.grams]));
@@ -225,7 +227,7 @@ test("descrever sem autorização: 'Organizar itens' desligado com o aviso e nad
   await seed(page, readyState({ consentAi: false }));
   await openMeal(page);
   await page.setViewportSize({ width: 320, height: 780 });
-  // Conceito 02: Foto do prato (em destaque), Voz e Rótulo na mesma linha, acima da busca.
+  // Foto do prato, Voz e Rótulo na mesma linha, do mesmo tamanho, acima da busca.
   const photo = (await page.locator(".capture-tile.photo").boundingBox())!;
   const label = (await page.getByRole("button", { name: /^Rótulo/ }).boundingBox())!;
   const voice = page.getByRole("button", { name: /^Descrever/ });
@@ -235,7 +237,7 @@ test("descrever sem autorização: 'Organizar itens' desligado com o aviso e nad
   const search = (await page.getByRole("searchbox", { name: "Buscar alimento" }).boundingBox())!;
   expect(Math.abs(describe.y - photo.y)).toBeLessThan(2);
   expect(Math.abs(label.y - photo.y)).toBeLessThan(2);
-  expect(photo.width).toBeGreaterThanOrEqual(1.8 * label.width);
+  expect(Math.abs(photo.width - label.width)).toBeLessThan(2);
   expect(search.y).toBeGreaterThan(photo.y + photo.height);
   expect(Math.min(describe.width, describe.height, label.width, label.height)).toBeGreaterThanOrEqual(
     44,
@@ -294,7 +296,7 @@ const FORBIDDEN_COLORS = [
   return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
 });
 
-test("qualidade do dia: anel com 3 de 7 grupos, legenda, sem vermelho e sem calorias", async ({
+test("qualidade do dia: 7 desenhos com 3 de 7 em cor, nomes na folha, sem vermelho e sem calorias", async ({
   page,
 }) => {
   await mockAgent(page, () => TEXT_REPLY);
@@ -303,7 +305,12 @@ test("qualidade do dia: anel com 3 de 7 grupos, legenda, sem vermelho e sem calo
     await seed(page, lunchState({ hideCalories }));
     await openDiary(page);
     await expect(page.getByRole("heading", { name: "Qualidade do dia", exact: true })).toBeVisible();
-    await expect(page.getByRole("img", { name: /^Variedade do dia: 3 de 7/ })).toBeVisible();
+    const row = page.getByRole("button", { name: /^Variedade do dia: 3 de 7/ });
+    await expect(row.locator(".food-art")).toHaveCount(7);
+    await expect(row.locator(".food-art.is-idle")).toHaveCount(4);
+    // Tocar nos desenhos abre os nomes e a explicação.
+    await row.click();
+    const info = page.getByRole("dialog", { name: "Qualidade do dia" });
     const legend = page.getByRole("list", { name: "Grupos de alimentos do dia", exact: true });
     await expect(legend.getByRole("listitem")).toHaveCount(7);
     await expect(legend.locator("li.is-present")).toHaveCount(3);
@@ -315,13 +322,11 @@ test("qualidade do dia: anel com 3 de 7 grupos, legenda, sem vermelho e sem calo
     );
     expect(colors.filter((color) => FORBIDDEN_COLORS.includes(color))).toEqual([]);
     if (hideCalories) await expect(page.locator("main")).not.toContainText(/kcal|caloria/i);
-    await page.getByRole("button", { name: "Como contamos a variedade", exact: true }).click();
-    const info = page.getByRole("dialog", { name: "Como contamos" });
     await expect(info).toContainText("Guia Alimentar para a População Brasileira");
     await page.keyboard.press("Escape");
     await expect(info).toHaveCount(0);
     await page.setViewportSize({ width: 360, height: 780 });
-    await expect(page.getByRole("img", { name: /^Variedade do dia: 3 de 7/ })).toBeVisible();
+    await expect(row).toBeVisible();
     expect(await hasNoSideScroll(page)).toBe(true);
   }
 });
@@ -330,6 +335,6 @@ test("qualidade do dia: some num dia sem refeições", async ({ page }) => {
   await mockAgent(page, () => TEXT_REPLY);
   await seed(page, readyState());
   await openDiary(page);
-  await expect(page.getByRole("heading", { name: "Refeições", exact: true })).toBeVisible();
+  await expect(page.getByTestId("diary-water-total")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Qualidade do dia" })).toHaveCount(0);
 });

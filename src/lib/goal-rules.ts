@@ -3,7 +3,7 @@
  * déficit, ajuste para quem usa caneta, piso calórico, proteína por kg com peso ajustado e os
  * cuidados do perfil. Lógica pura; domain.ts reexporta o que as telas usam.
  */
-import type { GoalStrategy, Profile } from "../types";
+import type { GoalBlocker, GoalStrategy, Profile } from "../types";
 import { bmiOf, careNotesFor, parseConditionTags } from "./conditions";
 
 /** Regras das metas automáticas; valores informados pela pessoa sempre prevalecem. */
@@ -21,12 +21,19 @@ export const GOAL_RULES = {
   penExtraPct: 0.05,
   /** Teto absoluto do déficit diário. */
   maxDeficit: 1000,
+  /**
+   * Corte leve para quem marcou uma condição que pede acompanhamento (ou não respondeu a pergunta): vale em qualquer
+   * faixa de IMC, com um pouco mais para quem usa caneta.
+   */
+  gentle: { pct: 0.1, max: 300, penMax: 400 },
+  /** Energia a mais na gestação (média dos trimestres) e na amamentação; nunca com déficit. */
+  extraKcal: { gestacao: 300, amamentacao: 400 },
   /** Superávit moderado para ganho de peso. */
   surplus: 300,
   /** Piso calórico sem acompanhamento individual. */
   calorieFloor: { feminino: 1200, masculino: 1500 },
   /** Proteína por kg: base para manutenção; alta para perda ou ganho; caneta em qualquer objetivo. */
-  proteinPerKg: { base: 1.2, high: 1.6, pen: 1.8 },
+  proteinPerKg: { base: 1.2, high: 1.6, pen: 1.8, amamentacao: 1.3, rins: 0.8 },
   /** Acima deste IMC, a proteína usa o peso de referência (IMC 25) mais 40% do excesso. */
   adjustedWeightBmi: 30,
   referenceBmi: 25,
@@ -84,6 +91,75 @@ export type GoalProfile = Pick<
   | "manualCarbs"
   | "manualFat"
 >;
+/** O que as respostas de saúde mudam na meta. Sem cuidado nenhum, a meta segue só o objetivo e o corpo. */
+export interface GoalCare {
+  /** "sem_corte": a meta nunca fica abaixo do gasto; "leve": corte pequeno; null: regra comum. */
+  cut: "sem_corte" | "leve" | null;
+  extraKcal: number;
+  /** Proteína por kg no lugar da regra comum. */
+  proteinPerKg: number | null;
+}
+export const NO_CARE: GoalCare = { cut: null, extraKcal: 0, proteinPerKg: null };
+/**
+ * Com transtorno alimentar declarado, uma meta digitada abaixo do piso de segurança não vale: o app nunca mostra
+ * como alvo uma restrição que ninguém acompanhou.
+ */
+export const isManualGoalTooLow = (
+  profile: Pick<GoalProfile, "eatingDisorder" | "manualCalories" | "sex">,
+): boolean =>
+  profile.eatingDisorder === "sim" &&
+  profile.manualCalories !== null &&
+  profile.manualCalories < calorieFloorFor(profile);
+export const MANUAL_TOO_LOW_NOTE =
+  "A meta que você informou fica abaixo do mínimo seguro, então vale a da sua anamnese.";
+/** Doença renal escrita à mão ("Outra" ou perfis antigos): a proteína cai do mesmo jeito. */
+const KIDNEY_TEXT = /\brenal|\brenais|\brim\b|\brins\b|nefro|di[aá]lise/i;
+const hasKidneyCare = (profile: Pick<GoalProfile, "conditions" | "conditionTags">) =>
+  parseConditionTags(profile.conditionTags).includes("doenca_renal") || KIDNEY_TEXT.test(profile.conditions);
+
+/** Cuidado a aplicar, a partir das respostas que pedem atenção ou ficaram sem resposta (goalBlockers). */
+export function goalCareFor(profile: GoalProfile, blockers: readonly GoalBlocker[]): GoalCare {
+  const has = (key: GoalBlocker["key"], kind?: GoalBlocker["kind"]) =>
+    blockers.some((b) => b.key === key && (!kind || b.kind === kind));
+  const isNursing = profile.pregnancy === "amamentacao";
+  const isExpecting = profile.pregnancy === "gestacao";
+  // Quem preferiu não responder sobre gestação ou transtorno alimentar também fica sem corte.
+  const isUncut =
+    has("birthDate", "care") ||
+    has("eatingDisorder") ||
+    (has("pregnancy") && (isNursing || isExpecting || profile.sex !== "masculino")) ||
+    parseConditionTags(profile.conditionTags).includes("cancer_tratamento");
+  return {
+    cut: isUncut ? "sem_corte" : has("conditions") ? "leve" : null,
+    extraKcal: isExpecting
+      ? GOAL_RULES.extraKcal.gestacao
+      : isNursing
+        ? GOAL_RULES.extraKcal.amamentacao
+        : // Transtorno alimentar declarado e vontade de ganhar peso: a meta pode subir, nunca descer.
+          has("eatingDisorder", "care") && profile.goal === "ganhar"
+          ? GOAL_RULES.surplus
+          : 0,
+    proteinPerKg: hasKidneyCare(profile)
+      ? GOAL_RULES.proteinPerKg.rins
+      : isNursing
+        ? GOAL_RULES.proteinPerKg.amamentacao
+        : isExpecting || isUncut
+          ? GOAL_RULES.proteinPerKg.base
+          : null,
+  };
+}
+
+/**
+ * Gasto em repouso: Mifflin-St Jeor em adultos (sem o sexo informado, a média das duas fórmulas) e Schofield dos 10
+ * aos 17 anos, que considera o crescimento.
+ */
+export function basalFor(profile: Pick<GoalProfile, "sex" | "weight" | "height">, age: number): number {
+  const bySex = (male: number, female: number) =>
+    profile.sex === "masculino" ? male : profile.sex === "feminino" ? female : (male + female) / 2;
+  if (age < 18) return Math.round(bySex(17.686 * profile.weight + 658.2, 13.384 * profile.weight + 692.6));
+  return Math.round(10 * profile.weight + 6.25 * profile.height - 5 * age + bySex(5, -161));
+}
+
 export interface CaloriePlan {
   calories: number | null;
   strategy: GoalStrategy;
@@ -131,6 +207,7 @@ const deficitBasis = (pen: boolean) =>
 export function caloriePlan(
   profile: GoalProfile,
   expenditure: number | null,
+  care: GoalCare = NO_CARE,
 ): CaloriePlan {
   if (expenditure === null)
     return {
@@ -142,11 +219,13 @@ export function caloriePlan(
   const floor = calorieFloorFor(profile);
   const floorText = `${fmtKcal(floor)} kcal`;
   const maintenance = (note: string | null): CaloriePlan => ({
-    calories: expenditure,
+    calories: expenditure + care.extraKcal,
     strategy: "manutencao",
     source: "Estimativa de manutenção",
     note,
   });
+  if (care.cut === "sem_corte")
+    return maintenance("Pelas suas respostas, a meta cobre todo o seu gasto, sem corte.");
   if (profile.goal === "manter" || profile.goal === "organizar")
     return maintenance(null);
   if (profile.goal === "ganhar")
@@ -165,7 +244,11 @@ export function caloriePlan(
       `Seu gasto estimado já está no piso de ${floorText}; sem acompanhamento individual não aplicamos déficit.`,
     );
   const pen = usesPen(profile);
-  const deficit = deficitFor(expenditure, profileBmi(profile), pen);
+  const { gentle } = GOAL_RULES;
+  const deficit =
+    care.cut === "leve"
+      ? Math.min(pen ? gentle.penMax : gentle.max, Math.round(expenditure * (gentle.pct + (pen ? GOAL_RULES.penExtraPct : 0))))
+      : deficitFor(expenditure, profileBmi(profile), pen);
   const calories = Math.max(floor, expenditure - deficit);
   const applied = expenditure - calories;
   const floorNote =
@@ -174,7 +257,7 @@ export function caloriePlan(
     calories,
     strategy: "deficit",
     source: "Estimativa com déficit ajustado ao seu perfil para perda de peso",
-    note: `Déficit de ${fmtKcal(applied)} kcal/dia sobre o gasto estimado, ${deficitBasis(pen)}${floorNote}.`,
+    note: `Déficit de ${fmtKcal(applied)} kcal/dia sobre o gasto estimado, ${care.cut === "leve" ? "mais leve por causa das suas respostas de saúde" : deficitBasis(pen)}${floorNote}.`,
   };
 }
 
@@ -206,6 +289,7 @@ const proteinPerKg = (profile: GoalProfile) =>
 export function macroPlan(
   profile: GoalProfile,
   calories: number | null,
+  care: GoalCare = NO_CARE,
 ): MacroPlan {
   if (calories === null)
     return {
@@ -229,7 +313,7 @@ export function macroPlan(
   const protein =
     profile.manualProtein ??
     Math.min(
-      Math.round(proteinPerKg(profile) * proteinBaseWeight(profile)),
+      Math.round((care.proteinPerKg ?? proteinPerKg(profile)) * proteinBaseWeight(profile)),
       proteinCap,
       proteinBudget,
     );
@@ -253,14 +337,18 @@ export function macroPlan(
   return { protein, carbs, fat };
 }
 
-/** Cuidados do perfil que acompanham as metas; vazio quando as respostas pedem avaliação individual. */
+/** Cuidados do perfil que acompanham as metas. */
 export function goalCareNotes(
   profile: GoalProfile,
-  restricted: boolean,
+  blockers: readonly GoalBlocker[] = [],
 ): string[] {
-  if (restricted) return [];
+  const tags = parseConditionTags(profile.conditionTags);
   return careNotesFor({
-    conditionTags: parseConditionTags(profile.conditionTags),
+    conditionTags: tags,
+    hasTypedCondition: !tags.length && blockers.some((b) => b.key === "conditions" && b.kind === "care"),
+    pregnancy: profile.pregnancy,
+    isMinor: blockers.some((b) => b.key === "birthDate" && b.kind === "care"),
+    isUncut: blockers.some((b) => b.key === "eatingDisorder" && b.kind === "care"),
     usesPen: usesPen(profile),
     fluidRestriction: profile.fluidRestriction,
     underweightForLoss: isUnderweightForLoss(profile),

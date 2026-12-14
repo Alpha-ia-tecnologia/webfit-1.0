@@ -5,24 +5,21 @@ import {
   addToLabel,
   balanceEquation,
   dayPeriod,
+  diaryMealLines,
   groupDiaryDay,
   latestWeight,
   macroShare,
   mealCategoryOf,
-  MOOD_EMOJI,
-  moodEmoji,
   mealSummary,
-  pendingMealSlot,
+  pendingMealSlots,
   presenceFraction,
   presenceLabel,
   quickWeight,
   searchDiary,
+  shortFoodName,
   STANDARD_MEALS,
   stepWeight,
   waterGlasses,
-  waterLiters,
-  waterSpoken,
-  waterTimes,
   weekPresence,
   wellbeingTitle,
 } from "../src/lib/diary-day";
@@ -146,7 +143,8 @@ test("groupDiaryDay agrupa as refeições em ordem: subtotal em todo grupo, kcal
   // Um registro só: o subtotal do grupo já é o número dele, a linha fica sem kcal.
   assert.equal(day.meals[0].showSubtotal, true);
   assert.equal(day.meals[0].showRowKcal, false);
-  assert.deepEqual(day.pending, ["Jantar"]);
+  // O "Lanche" antigo, sem período, não vira o da manhã nem o da tarde.
+  assert.deepEqual(day.pending, ["Lanche da manhã", "Lanche da tarde", "Jantar"]);
   assert.equal(day.water.totalMl, 350);
   assert.deepEqual(day.water.entries.map((e) => e.time), ["08:00", "10:00"]);
   assert.equal(day.wellbeing.length, 1);
@@ -155,7 +153,7 @@ test("groupDiaryDay agrupa as refeições em ordem: subtotal em todo grupo, kcal
   assert.equal(day.isEmpty, false);
 });
 
-test("dia vazio: nenhum grupo, as quatro refeições pendentes e água zerada", () => {
+test("dia vazio: nenhum grupo, as refeições pendentes e água zerada", () => {
   const day = groupDiaryDay({ diary: [water("10:00", 250, shiftDate(DAY, 1))], injections: [], date: DAY });
   assert.deepEqual(day.meals, []);
   assert.deepEqual(day.pending, [...STANDARD_MEALS]);
@@ -171,6 +169,7 @@ test("mealSummary mostra dois alimentos pelo nome amigável e quantos faltam", (
     more: 2,
     text: "Arroz integral · Feijão carioca +2",
     sentence: "Arroz integral, feijão carioca, peito de frango sem pele…",
+    short: "Arroz, feijão, peito de frango…",
   });
   // O mesmo alimento em dois preparos aparece uma vez.
   const twice = meal("12:00", "Almoço", [rice, item("Arroz, integral, cru", 20)]);
@@ -183,7 +182,47 @@ test("mealSummary mostra dois alimentos pelo nome amigável e quantos faltam", (
     more: 0,
     text: "Pão com manteiga e café com leite",
     sentence: "Pão com manteiga e café com leite",
+    short: "Pão com manteiga e café com leite",
   });
+});
+
+test("shortFoodName: o nome que cabe na linha, sem virar outro alimento", () => {
+  const short = (label: string) => shortFoodName(label);
+  assert.equal(short("Arroz integral"), "Arroz");
+  assert.equal(short("Peito de frango sem pele"), "Peito de frango");
+  assert.equal(short("Suco de laranja"), "Suco de laranja");
+  assert.equal(short("Café com leite"), "Café com leite");
+  assert.equal(short("Maçã Fuji, com casca"), "Maçã");
+  assert.equal(short("Batata doce cozida"), "Batata doce");
+  assert.equal(short("Pão"), "Pão");
+});
+
+test("diaryMealLines: as refeições na ordem do dia, com as que faltam no lugar delas", () => {
+  const times = {
+    breakfastTime: "08:00",
+    morningSnackTime: "10:00",
+    lunchTime: "12:00",
+    afternoonSnackTime: "",
+    dinnerTime: "19:00",
+  };
+  const lines = diaryMealLines(
+    {
+      meals: groupDiaryDay({ diary: [meal("12:20", "Almoço", [rice])], injections: [], date: DAY }).meals,
+      pending: ["Café da manhã", "Lanche da manhã", "Lanche da tarde", "Jantar"],
+    },
+    times,
+  );
+  assert.deepEqual(
+    lines.map((line) => [line.kind, line.category, line.time]),
+    [
+      ["open", "Café da manhã", "08:00"],
+      ["open", "Lanche da manhã", "10:00"],
+      ["meal", "Almoço", "12:20"],
+      // Sem horário informado: entra entre o almoço e o jantar, sem inventar uma hora na tela.
+      ["open", "Lanche da tarde", ""],
+      ["open", "Jantar", "19:00"],
+    ],
+  );
 });
 
 test("mealSummary.sentence: até 3 alimentos em frase, o 1º com maiúscula e \"e\" antes do último", () => {
@@ -209,17 +248,17 @@ test("macroShare divide a energia entre proteína, carboidratos e gorduras soman
   assert.equal(macroShare(undefined), null);
 });
 
-test("pendingMealSlot sugere uma só refeição principal ainda não registrada", () => {
+test("pendingMealSlots, sem lanches ligados, sugere uma só refeição principal ainda não registrada", () => {
   const times = { breakfastTime: "08:00", lunchTime: "12:00", dinnerTime: "19:30" };
   const logged = (...tags: string[]) => tags.map((tag) => meal("08:00", tag, [rice]));
-  assert.deepEqual(pendingMealSlot([], times, "07:00"), { category: "Café da manhã", time: "08:00" });
-  assert.deepEqual(pendingMealSlot([], times, "09:00"), { category: "Café da manhã", time: "08:00" });
-  assert.deepEqual(pendingMealSlot(logged("Café da manhã"), times, "09:00"), { category: "Almoço", time: "12:00" });
+  assert.deepEqual(pendingMealSlots([], times, "07:00"), [{ category: "Café da manhã", time: "08:00" }]);
+  assert.deepEqual(pendingMealSlots([], times, "09:00"), [{ category: "Café da manhã", time: "08:00" }]);
+  assert.deepEqual(pendingMealSlots(logged("Café da manhã"), times, "09:00"), [{ category: "Almoço", time: "12:00" }]);
   // Café já passou da janela: a sugestão pula para o almoço.
-  assert.deepEqual(pendingMealSlot([], times, "10:00"), { category: "Almoço", time: "12:00" });
+  assert.deepEqual(pendingMealSlots([], times, "10:00"), [{ category: "Almoço", time: "12:00" }]);
   // O jantar fica disponível até o fim do dia.
-  assert.deepEqual(pendingMealSlot(logged("Almoço"), times, "22:30"), { category: "Jantar", time: "19:30" });
-  assert.equal(pendingMealSlot(logged("Jantar"), times, "21:30"), null);
+  assert.deepEqual(pendingMealSlots(logged("Almoço"), times, "22:30"), [{ category: "Jantar", time: "19:30" }]);
+  assert.deepEqual(pendingMealSlots(logged("Jantar"), times, "21:30"), []);
 });
 
 test("searchDiary procura em todo o histórico, sem acento, e agrupa por data", () => {
@@ -348,23 +387,7 @@ test("waterGlasses: 10 copos da meta (7 de 10 em 1,75 de 2,5 L); sem meta, copos
   assert.deepEqual(waterGlasses(500, 0), { filled: 2, total: 8 });
 });
 
-test("água em litros e horários da linha: '1,75', '1,75 de 2,5 L', até 3 horários", () => {
-  assert.equal(waterLiters(1750), "1,75");
-  assert.equal(waterLiters(350), "0,35");
-  assert.equal(waterLiters(2500), "2,5");
-  assert.equal(waterSpoken(1750, 2500), "1,75 de 2,5 L");
-  assert.equal(waterSpoken(1750, null), "1,75 L");
-  const at = (...times: string[]) => times.map((time) => water(time, 250));
-  assert.equal(waterTimes(at("10:00", "14:00")), "10:00 · 14:00");
-  assert.equal(waterTimes(at("08:00", "10:00", "14:00", "16:00")), "08:00 · 10:00 · 14:00…");
-  assert.equal(waterTimes([]), "");
-});
-
-test("bem-estar em linha: emoji por nota, título é a anotação ou a palavra da nota", () => {
-  assert.deepEqual(MOOD_EMOJI, ["😣", "🙁", "😐", "🙂", "😄"]);
-  assert.equal(moodEmoji(4), "🙂");
-  assert.equal(moodEmoji(9), "😄");
-  assert.equal(moodEmoji(undefined), "😐");
+test("bem-estar em linha: título é a anotação ou a palavra da nota", () => {
   // Título como no conceito ("Acordei disposta"): cai só um ponto final; reticências, "?" e "!" ficam.
   assert.equal(wellbeingTitle({ ...mood("07:15", 4), description: "  Acordei disposta.  " }), "Acordei disposta");
   assert.equal(wellbeingTitle({ ...mood("07:15", 4), description: "Cansada..." }), "Cansada...");

@@ -201,7 +201,7 @@ async function readState(page, name) {
   });
   await check("Ajustes mostram a conta, o uso de IA e a cópia na conta", async () => {
     await page.goto(url + "/espaco");
-    await page.getByRole("tab", { name: SETTINGS_TAB.ariaLabel, exact: true }).click({ timeout: 30000 });
+    await page.getByRole("button", { name: SETTINGS_TAB.ariaLabel, exact: true }).click({ timeout: 30000 });
     await expect(page.getByText("Sua conta", { exact: true })).toBeVisible();
     await expect(page.getByTestId("account-email")).toHaveText(ACCOUNT.email);
     await expect(page.getByText("4 de 30 hoje")).toBeVisible();

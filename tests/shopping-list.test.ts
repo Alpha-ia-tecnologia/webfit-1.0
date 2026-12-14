@@ -174,7 +174,7 @@ test("sugestões do plano: 7 dias com a rotação das trocas, contagem por refei
       "Tomate",
       "Frango",
       "Ovo",
-      "Café com leite",
+      "Café com leite vegetal",
       "Iogurte natural",
       "Pão francês",
       "Arroz branco",
@@ -190,7 +190,7 @@ test("sugestões do plano: 7 dias com a rotação das trocas, contagem por refei
   assert.equal(by("Batata").quantity, "2 refeições na semana");
   assert.equal(by("Feijão carioca").quantity, "4 refeições na semana");
   assert.equal(by("Lentilha").quantity, "3 refeições na semana");
-  for (const name of ["Alface", "Banana prata", "Tomate", "Frango", "Ovo", "Café com leite", "Iogurte natural", "Pão francês", "Homus"])
+  for (const name of ["Alface", "Banana prata", "Tomate", "Frango", "Ovo", "Café com leite vegetal", "Iogurte natural", "Pão francês", "Homus"])
     assert.equal(by(name).quantity, "7 refeições na semana", name);
   assert.equal(by("Pão francês").note, "Café da manhã");
   assert.equal(by("Batata").note, "Almoço");

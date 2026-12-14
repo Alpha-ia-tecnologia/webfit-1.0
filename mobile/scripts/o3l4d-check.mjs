@@ -27,6 +27,8 @@ import { THEME_STORAGE_KEY } from "../../src/lib/theme.ts";
 import { stateSchema } from "../../src/types.ts";
 import { stateFixture } from "../../tests/fixtures.ts";
 import { EVOLUCAO_TITLE } from "../../src/lib/copy.ts";
+import { tableRoles } from "../src/theme/table.ts";
+import { goTab, openQuick } from "./home-nav.mjs";
 import {
   colors,
   darkColors,
@@ -163,25 +165,22 @@ const KIT_LITERALS = {
   pageFade: "rgba(246,248,251,0)", // screens/anamnese
   glassButton: "rgba(255,255,255,0.8)", // refeicao/dish-cards.tsx
   pressedInk: "rgba(15,23,42,0.04)", // refeicao/dish-cards.tsx
-  marker: palette.navy, // espaco (biomarcador, corpo, exame), evolucao (consistência, barras, gráfico) (colors.navy)
+  marker: palette.navy, // espaco (biomarcador, corpo, exame), evolucao (gráficos do agente) (colors.navy)
   artPaper: palette.white, // injecao/art-colors.ts (ART.white / ART.surface)
-  figureFill: "#eef2f7", // evolucao/measures-card.tsx (bodySilhouette: corpo)
+  figureFill: "#eef2f7", // evolucao/tape-sheet.tsx (bodySilhouette: corpo)
   figureHead: "#dbe4f0", // (cabeça)
   figureLine: palette.slate300, // (contorno)
-  onFillText: "rgba(255,255,255,0.9)", // hoje/next-step-card, espaco/profile-hero
+  onFillText: "rgba(255,255,255,0.9)", // hoje/next-step-card
   onFillSoft: "rgba(255,255,255,0.82)", // refeicao/capture-tiles.tsx
   onFillBorder: "rgba(255,255,255,0.18)",
   onFillChip: "rgba(255,255,255,0.08)",
   onFillOverlayFaint: "rgba(255,255,255,0.1)",
-  onFillPressed: "rgba(255,255,255,0.18)", // espaco/profile-hero.tsx
+  onFillPressed: "rgba(255,255,255,0.18)", // botões sobre o preenchimento escuro
   onFillIdle: "rgba(255,255,255,0.35)", // antes hoje/week-strip.tsx (a faixa nova não usa)
   onFillMint: palette.mint200, // hoje/next-step-card.tsx (colors.mint200)
   // Fidelidade visual: texto da pílula cheia neutra sobre o azul-marinho (ui/pill.tsx, --wf-on-fill-slate).
   onFillSlate: palette.slate200,
-  // Polimento pós-Onda 3 (contraste AA): tinta dos chips ligados sobre o esmeralda (ui/chips, injecao/dose-card),
-  // antes branco (colors.white, 2,5:1).
-  onEmeraldInk: palette.slate900,
-  // evolucao/journey-card, injecao/syringe-figure e os preenchimentos com branco (green700): chips ligados da
+  // injecao/syringe-figure e os preenchimentos com branco (green700): chips ligados da
   // anamnese e da refeição, "+" dos pratos e da porção, meta do primeiro acesso, balão do usuário no agente.
   accentFill: palette.green700,
   accentFillStrong: palette.green800,
@@ -192,22 +191,10 @@ const KIT_LITERALS = {
   artFaint: palette.slate50,
   artMuted: palette.slate400,
 };
-/** Sombras e o gradiente que eram literais nas telas (mesmo texto). */
+/** As duas sombras que a mesa limpa manteve: barra flutuante e alça de arrastar. */
 const SCREEN_SHADOWS = {
-  floatingBar: "0px 18px 40px -16px rgba(15, 23, 42, 0.35)",
-  panel: "0px 1px 2px rgba(15,23,42,0.03)",
-  pillOn: "0px 6px 16px -10px rgba(4, 120, 87, 0.8)",
-  choiceOn: "0px 4px 14px -8px rgba(16, 185, 129, 0.5)",
-  questionCard: "0px 4px 16px rgba(0, 0, 0, 0.04)",
-  questionDone: "0px 6px 20px rgba(0, 208, 132, 0.14)",
-  knob: "0px 2px 6px rgba(15, 23, 42, 0.18)",
-  markerDot: "0px 1px 3px rgba(16, 185, 129, 0.5)",
-  checkDone: "0px 2px 6px -1px rgba(0,208,132,0.5)",
-  photoTile: "0px 14px 30px -18px rgba(10, 25, 47, 0.9)",
-  dishAdd: "0px 8px 16px -10px rgba(4, 120, 87, 0.9)",
-  stepper: "0px 4px 10px -6px rgba(15, 23, 42, 0.35)",
-  medicationOn: "0px 4px 14px -8px rgba(124,58,237,0.45)",
-  scanGlow: "0px 0px 14px 3px rgba(16, 185, 129, 0.55)",
+  bar: "0px 0px 0px 1px rgba(228, 234, 230, 1), 0px 8px 28px rgba(23, 57, 45, 0.1)",
+  knob: "0px 2px 6px rgba(23, 57, 45, 0.18)",
 };
 // Brilho do "Próximo passo" em 26% do azul, como o Hoje.css do web (fidelidade ao conceito 01).
 const NEXT_STEP_GLOW = ["rgba(0,163,255,0.26)", "rgba(0,163,255,0)"];
@@ -236,10 +223,11 @@ await check("tokens: as 66 cores de antes têm o mesmo valor claro", () => {
     if (colors[key] !== semantic[from]) wrong.push(`${key}: ${colors[key]} ≠ ${semantic[from]}`);
   deepStrictEqual(wrong, []);
 });
-await check("tokens: as chaves novas do kit repetem exatamente os literais claros de antes", () => {
+await check("tokens: as chaves novas do kit repetem exatamente os literais claros de antes (mais os papéis da mesa)", () => {
   const extra = Object.keys(colors).filter((key) => !PALETTE_KEYS.includes(key) && !(key in SEMANTIC_OF));
-  deepStrictEqual(extra.sort(), Object.keys(KIT_LITERALS).sort());
-  const wrong = Object.entries(KIT_LITERALS).filter(([key, value]) => colors[key] !== value);
+  const literals = { ...KIT_LITERALS, ...tableRoles };
+  deepStrictEqual(extra.sort(), Object.keys(literals).sort());
+  const wrong = Object.entries(literals).filter(([key, value]) => colors[key] !== value);
   deepStrictEqual(wrong, []);
 });
 await check("tokens: tons, pílulas, domínios, macros e sombras claros iguais aos de antes", () => {
@@ -248,10 +236,7 @@ await check("tokens: tons, pílulas, domínios, macros e sombras claros iguais a
   ok(themeColors("light") === colors && themeTones("light") === tones && themePillTones("light") === pillTones);
   deepStrictEqual(themeDomainTone("light"), domainTone);
   deepStrictEqual(themeMacroColor("light"), macroColor);
-  equal(shadows.searchField, "0px 12px 26px -20px rgba(15, 23, 42, 0.6)");
-  equal(shadows.searchFocus, "0px 0px 0px 4px rgba(16, 185, 129, 0.16)");
-  equal(shadows.tabBar, "0px 12px 32px -10px rgba(15, 23, 42, 0.22)");
-  deepStrictEqual(Object.entries(SCREEN_SHADOWS).filter(([key, value]) => shadows[key] !== value), []);
+  deepStrictEqual({ ...shadows }, SCREEN_SHADOWS);
   deepStrictEqual([...gradients.nextStepGlow], NEXT_STEP_GLOW);
 });
 await check("tokens: o tema escuro tem as mesmas chaves, superfícies escuras e as constantes sobre preenchimentos", () => {
@@ -263,7 +248,6 @@ await check("tokens: o tema escuro tem as mesmas chaves, superfícies escuras e 
   equal(darkColors.text, "#e6edf7");
   const constant = ["white", "emerald", "blue", "onFillSub", "onFillSky", "onFillAmber", "onFillRose", "onFillMuted", "inkShadow"];
   constant.push("onFillText", "onFillSoft", "onFillBorder", "onFillChip", "onFillOverlayFaint", "onFillPressed", "onFillIdle", "onFillMint", "onFillSlate");
-  constant.push("onEmeraldInk");
   constant.push("accentFill", "accentFillStrong", "artInk", "artLine", "artMid", "artSoft", "artFaint", "artMuted");
   for (const key of constant) equal(darkColors[key], colors[key], key);
   const changing = ["glassHeader", "glassTabBar", "hairline", "scrim", "inverse", "buttonSheen", "errorText", "wheelFade"];
@@ -385,7 +369,8 @@ async function goTo(page, origin, route, ready) {
   await page.waitForTimeout(800);
 }
 const heading = (name) => (page) => page.getByRole("heading", { name, exact: typeof name === "string" }).first();
-const hojeReady = heading(/^Olá, /);
+/** A frase do alto do Hoje. */
+const hojeReady = (page) => page.getByTestId("one-stage");
 
 /** Lê uma chave da tabela chave-valor gravada no navegador (sai da tela). */
 async function readKv(page, origin, key) {
@@ -446,52 +431,60 @@ function noErrors(errors) {
 // 3. Portão: sistema escuro + preferência "escuro" e o app continua claro
 // ---------------------------------------------------------------------------------------------
 {
-  const { page, context, errors } = await open(waterState());
+  const { page, context, errors } = await open(waterState(), { reducedMotion: "reduce" });
   await check("portão: o navegador está em modo escuro e a preferência gravada é \"escuro\"", async () => {
     ok(await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches));
   });
-  await check("portão: fundo da raiz claro rgb(246, 248, 251)", async () => {
-    equal(await rootBackground(page), "rgb(246, 248, 251)");
+  await check("portão: fundo da raiz branco, rgb(255, 255, 255)", async () => {
+    equal(await rootBackground(page), "rgb(255, 255, 255)");
   });
-  await check("portão: texto padrão do AppText rgb(15, 23, 42) (saudação do cabeçalho)", async () => {
-    equal(await cssOf(hojeReady(page), "color"), "rgb(15, 23, 42)");
+  await check("portão: o Hoje escreve na tinta da mesa clara, rgb(23, 57, 45)", async () => {
+    equal(await cssOf(page.getByTestId("hoje-scroll").getByText(/\S/).first(), "color"), "rgb(23, 57, 45)");
   });
-  await check("portão: Card branco rgb(255, 255, 255) (cartão de água)", async () => {
-    equal(await cssOf(page.getByTestId("water-card"), "backgroundColor"), "rgb(255, 255, 255)");
-  });
-  await check("portão: cabeçalho do Hoje sem barra no topo (fundo claro da página) e o vidro claro rgba(255, 255, 255, 0.92) pronto para a rolagem", async () => {
-    // Fidelidade visual: no topo o cabeçalho não tem fundo próprio; o primeiro ancestral da saudação com fundo é a página.
-    const bg = await page.evaluate(() => {
-      const title = [...document.querySelectorAll('[role="heading"]')].find((el) => /^Olá, /.test(el.textContent ?? ""));
+  await check("portão: página do Hoje branca, sem barra própria no cabeçalho", async () => {
+    // No topo o cabeçalho não tem fundo próprio; o primeiro ancestral da mesa com fundo é a página.
+    const bg = await page.getByTestId("hoje-scroll").evaluate((title) => {
       for (let el = title; el; el = el.parentElement) {
         const value = getComputedStyle(el).backgroundColor;
         if (value !== "rgba(0, 0, 0, 0)") return value;
       }
       return "";
     });
-    equal(bg, "rgb(246, 248, 251)");
-    // O vidro que aparece depois de rolar continua na cor clara (o tema escuro segue desligado).
-    equal(await cssOf(page.getByTestId("header-glass").first(), "backgroundColor"), "rgba(255, 255, 255, 0.92)");
+    equal(bg, "rgb(255, 255, 255)");
   });
-  await check("portão: barra inferior branca rgb(255, 255, 255) com a pílula menta clara atrás do ícone da aba ativa", async () => {
-    const bar = page.getByRole("tablist").filter({ has: page.getByRole("tab", { name: "Hoje", exact: true }) });
-    equal(await cssOf(bar, "backgroundColor"), "rgb(255, 255, 255)");
-    const active = bar.getByRole("tab", { name: "Hoje", exact: true });
-    equal(await cssOf(active.getByTestId("tab-active-pill"), "backgroundColor"), "rgb(209, 250, 229)");
+  await check("portão: barra inferior branca rgb(255, 255, 255), só com a aba ativa escrita", async () => {
+    // No Hoje a barra de abas dá lugar à da mesa: ela aparece ao sair dele.
+    await goTab(page, "Diário");
+    const tabs = page.getByRole("tablist").filter({ has: page.getByRole("tab", { name: "Diário", exact: true }) });
+    const bar = await tabs.evaluate((list) => {
+      for (let el = list; el; el = el.parentElement) {
+        const value = getComputedStyle(el).backgroundColor;
+        if (value !== "rgba(0, 0, 0, 0)") return value;
+      }
+      return "";
+    });
+    equal(bar, "rgb(255, 255, 255)");
+    equal((await tabs.innerText()).trim(), "Diário");
+    equal(await tabs.getByTestId("tab-active").count(), 1);
+    await goTab(page, "Hoje");
+    await expect(hojeReady(page)).toBeVisible();
   });
-  await check("portão: \"Copo +250 ml\" mostra o aviso azul-marinho rgb(10, 25, 47) com texto branco", async () => {
-    await page.getByTestId("water-card").scrollIntoViewIfNeeded();
-    await page.getByRole("button", { name: "Copo +250 ml", exact: true }).click();
+  await check("portão: um copo anotado no Diário mostra o aviso na tinta da mesa, rgb(23, 57, 45), com texto branco", async () => {
+    await goTab(page, "Diário");
+    await page.getByRole("button", { name: "Adicionar 250 ml de água", exact: true }).click();
     const toast = page.getByTestId("toast-success");
     await expect(toast).toBeVisible();
-    equal(await cssOf(toast, "backgroundColor"), "rgb(10, 25, 47)");
+    equal(await cssOf(toast, "backgroundColor"), "rgb(23, 57, 45)");
     equal(await cssOf(toast.getByText(/\S/).first(), "color"), "rgb(255, 255, 255)");
+    await goTab(page, "Hoje");
   });
-  await check("portão: \"Registro rápido\" abre a folha branca sobre o véu rgba(10, 25, 47, 0.45)", async () => {
-    await page.getByRole("button", { name: "Registro rápido", exact: true }).click();
-    const overlay = page.getByRole("button", { name: "Fechar painel", exact: true });
+  await check("portão: \"Registro rápido\" abre a folha branca sobre o véu da mesa", async () => {
+    await openQuick(page);
+    // A gaveta, por baixo, tem o próprio véu: o da folha é o último.
+    const overlay = page.getByRole("button", { name: "Fechar painel", exact: true }).last();
+    await expect(page.getByRole("button", { name: "Editar Hoje", exact: true })).toHaveCount(0);
     await expect(overlay).toBeVisible();
-    equal(await cssOf(overlay, "backgroundColor"), "rgba(10, 25, 47, 0.45)");
+    equal(await cssOf(overlay, "backgroundColor"), "rgba(23, 57, 45, 0.42)");
     await page.waitForTimeout(300);
     await page.screenshot({ path: path.join(shots, "390-registro-rapido.png") });
     await page.getByRole("button", { name: "Fechar", exact: true }).click();
@@ -509,7 +502,7 @@ function noErrors(errors) {
 // ---------------------------------------------------------------------------------------------
 const ROUTES = [
   { route: "/", ready: hojeReady, state: baseState },
-  { route: "/diario", ready: heading("Meu diário"), state: baseState },
+  { route: "/diario", ready: heading("Diário"), state: baseState },
   { route: "/evolucao", ready: heading(EVOLUCAO_TITLE), state: baseState },
   { route: "/espaco", ready: heading("Meu espaço"), state: baseState },
   { route: "/notificacoes", ready: heading("Lembretes"), state: baseState },
@@ -521,7 +514,7 @@ for (const width of [390, 360]) {
     await check(`${width} px ${route}: abre claro, sem erros e sem rolagem lateral`, async () => {
       const { page, context, errors } = await open(state(), { width, route, ready });
       try {
-        equal(await rootBackground(page), "rgb(246, 248, 251)");
+        equal(await rootBackground(page), "rgb(255, 255, 255)");
         await noSideScroll(page);
         await page.screenshot({ path: path.join(shots, `${width}${route === "/" ? "-hoje" : route.replace("/", "-")}.png`) });
         noErrors(errors);
@@ -571,7 +564,7 @@ async function pixelDiff(page, a, b) {
 const PIXEL_SCREENS = [
   { name: "hoje", route: "/", ready: hojeReady, state: baseState, isStable: true },
   { name: "hoje-registro-rapido", route: "/", ready: hojeReady, state: baseState, isStable: true, sheet: true },
-  { name: "diario", route: "/diario", ready: heading("Meu diário"), state: baseState, isStable: true },
+  { name: "diario", route: "/diario", ready: heading("Diário"), state: baseState, isStable: true },
   { name: "lembretes", route: "/notificacoes", ready: heading("Lembretes"), state: baseState, isStable: true },
   { name: "refeicao", route: "/refeicao", ready: heading("Registrar refeição"), state: baseState, isStable: true },
   { name: "evolucao", route: "/evolucao", ready: heading(EVOLUCAO_TITLE), state: baseState, isStable: false },
@@ -582,7 +575,7 @@ async function capture(origin, screen) {
   const { page, context, errors } = await open(screen.state(), { route: screen.route, ready: screen.ready, origin, reducedMotion: "reduce" });
   try {
     if (screen.sheet) {
-      await page.getByRole("button", { name: "Registro rápido", exact: true }).click();
+      await openQuick(page);
       await expect(page.getByRole("button", { name: "Fechar painel", exact: true })).toBeVisible();
       await page.waitForTimeout(600);
     }

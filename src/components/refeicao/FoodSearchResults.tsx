@@ -1,7 +1,8 @@
 import type { ReactNode, RefObject } from "react";
-import { History, Info } from "lucide-react";
+import { History, Info } from "../icons";
+import { catalogTitle } from "../../lib/food-catalog";
 import type { FoodCategory } from "../../lib/food-categories";
-import { isTacoFood, type FoodGroup } from "../../lib/food-search";
+import { isCatalogFood, type FoodGroup } from "../../lib/food-search";
 import { fmtNumber, plural } from "../../lib/format";
 import { CategoryChips } from "./CategoryChips";
 
@@ -64,8 +65,8 @@ export function FoodSearchResults({
     .slice(0, FREQUENT_IN_SEARCH);
   const shownKeys = new Set(frequentGroups.map((g) => g.key));
   const otherGroups = groups.filter((g) => !shownKeys.has(g.key));
-  const mineGroups = otherGroups.filter((g) => !isTacoFood(g.selected));
-  const tacoGroups = otherGroups.filter((g) => isTacoFood(g.selected));
+  const mineGroups = otherGroups.filter((g) => !isCatalogFood(g.selected));
+  const tacoGroups = otherGroups.filter((g) => isCatalogFood(g.selected));
   return (
     <>
       {isPartial && (
@@ -98,12 +99,12 @@ export function FoodSearchResults({
         <section className="food-section" aria-labelledby="found-taco">
           <div className="food-section-head">
             <h2 id="found-taco" className="food-section-title">
-              Tabela TACO
+              {catalogTitle(tacoGroups.map((g) => g.selected))}
             </h2>
             <button
               type="button"
               className="section-info"
-              aria-label="Sobre a Tabela TACO e as medidas caseiras"
+              aria-label="Sobre as tabelas de alimentos e as medidas caseiras"
               onClick={onTacoInfo}
             >
               <Info size={16} aria-hidden="true" />

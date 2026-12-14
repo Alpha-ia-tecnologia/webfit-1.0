@@ -1,4 +1,4 @@
-import { Check } from "lucide-react-native";
+import { Check } from "@/components/ui/icons";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import {
@@ -71,7 +71,7 @@ export function ExamResults({ exam, result }: { exam: Exam; result: ExamResult }
               </View>
             ))
           ) : (
-            <AppText size={fontSize.sm} color={colors.muted}>
+            <AppText size={fontSize.base} color={colors.muted}>
               {EXAM_COPY.none}
             </AppText>
           )}
@@ -100,7 +100,7 @@ export function ExamResults({ exam, result }: { exam: Exam; result: ExamResult }
                 <View style={[styles.box, isChecked && styles.boxOn]}>
                   {isChecked ? <Check size={15} color={colors.white} strokeWidth={3} /> : null}
                 </View>
-                <AppText size={fontSize.sm} lineHeight={20} color={colors.text2} style={styles.grow}>
+                <AppText size={fontSize.md} style={styles.grow}>
                   {question}
                 </AppText>
               </Pressable>
@@ -108,7 +108,7 @@ export function ExamResults({ exam, result }: { exam: Exam; result: ExamResult }
           })}
         </View>
       )}
-      <AppText size={fontSize.xs} color={colors.muted} lineHeight={18}>
+      <AppText size={fontSize.sm} color={colors.muted}>
         {EXAM_COPY.hint}
       </AppText>
       {exam.analysis ? (
@@ -118,7 +118,7 @@ export function ExamResults({ exam, result }: { exam: Exam; result: ExamResult }
             hideCalories={hideCalories}
             hideBodyNumbers={hideBody}
             size={fontSize.sm}
-            color={colors.text2}
+            color={colors.text}
           />
         </Disclosure>
       ) : null}
@@ -129,7 +129,7 @@ export function ExamResults({ exam, result }: { exam: Exam; result: ExamResult }
 function SubHead({ text }: { text: string }) {
   const colors = useThemeColors();
   return (
-    <AppText heading size={fontSize.sm} weight={700} color={colors.text} accessibilityRole="header">
+    <AppText size={fontSize.md} color={colors.muted} accessibilityRole="header">
       {text}
     </AppText>
   );
@@ -137,7 +137,6 @@ function SubHead({ text }: { text: string }) {
 
 function TextList({ title, items }: { title: string; items: readonly string[] }) {
   const styles = useStyles();
-  const colors = useThemeColors();
   if (!items.length) return null;
   return (
     <View style={styles.group}>
@@ -145,7 +144,7 @@ function TextList({ title, items }: { title: string; items: readonly string[] })
       <View role="list">
         {items.map((item) => (
           <View key={item} role="listitem" style={styles.bullet}>
-            <AppText size={fontSize.sm} color={colors.text2} lineHeight={20}>
+            <AppText size={fontSize.md}>
               {`• ${item}`}
             </AppText>
           </View>
@@ -171,10 +170,10 @@ const useStyles = makeStyles((colors) => ({
     height: BOX,
     borderRadius: radius.xs,
     borderWidth: 1.5,
-    borderColor: colors.slate300,
+    borderColor: colors.border,
     backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
   },
-  boxOn: { borderColor: colors.green600, backgroundColor: colors.green600 },
+  boxOn: { borderColor: colors.text, backgroundColor: colors.text },
 }));

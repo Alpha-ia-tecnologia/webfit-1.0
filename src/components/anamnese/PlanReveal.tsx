@@ -1,14 +1,16 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { motion } from "motion/react";
 import {
+  Apple,
   CircleCheck,
   Coffee,
   EyeOff,
   GlassWater,
   Soup,
   Utensils,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+  Phosphor,
+} from "../icons";
 import { canShowProjection } from "../../lib/anamnese-flow";
 import { weightProjection } from "../../lib/body-metrics";
 import { circumference } from "../../lib/charts";
@@ -33,6 +35,7 @@ import {
   strategyLabel,
   type PlanVariant,
 } from "../../lib/plan-reveal";
+import { penEffect, penEffectText } from "../../lib/pen-effect";
 import { macroShares } from "../../lib/space";
 import type { Draft, Goals, Profile } from "../../types";
 import { CareChips } from "../CareChips";
@@ -50,10 +53,12 @@ const LOADER_TAIL_MS = 300;
 const RING_SIZE = 112;
 const RING_RADIUS = 50;
 const MAX_GLASSES_SHOWN = 12;
-/** Refeições da linha "Seu dia" (horários reais da anamnese; nunca um lanche inventado). */
-const MEAL_POINTS: readonly { key: DayPointKey; icon: LucideIcon }[] = [
+/** Refeições da linha "Seu dia" (horários reais da anamnese; lanche, só o que a pessoa ligou). */
+const MEAL_POINTS: readonly { key: DayPointKey; icon: AppIcon }[] = [
   { key: "breakfastTime", icon: Coffee },
+  { key: "morningSnackTime", icon: Apple },
   { key: "lunchTime", icon: Utensils },
+  { key: "afternoonSnackTime", icon: Apple },
   { key: "dinnerTime", icon: Soup },
 ];
 
@@ -77,8 +82,8 @@ type Props = {
 
 /**
  * "Seu plano inicial, Nome": o que o app vai fazer com as respostas. Completo (anel da meta, gasto ×
- * meta e macros), prato (sem calorias) ou de hábitos (perfil sensível ou menor de idade: sem números
- * de peso ou energia, sem projeção, sem confete). O carregamento pode ser pulado e nunca bloqueia a
+ * meta e macros), prato (sem calorias) ou de hábitos (sem meta calculada: nenhum número). Perfil
+ * sensível ou menor de idade recebe o completo com a meta sem corte, sem projeção nem confete. O carregamento pode ser pulado e nunca bloqueia a
  * conclusão. "Ocultar números de calorias" vem antes de qualquer número.
  */
 export function PlanReveal({
@@ -279,7 +284,6 @@ function PlanBody({
   variant: PlanVariant;
   reducedMotion: boolean;
 }) {
-  const gradientId = useId().replace(/:/g, "");
   const shares = macroShares(goals);
   const columns = shares?.map((share) => ({
     key: share.key,
@@ -315,6 +319,7 @@ function PlanBody({
             <MacroColumns items={columns} />
           </div>
         )}
+        <PenNote profile={profile} hideCalories={true} />
       </div>
     );
   const calories = goals.calories ?? 0;
@@ -340,12 +345,6 @@ function PlanBody({
             viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}
             focusable="false"
           >
-            <defs>
-              <linearGradient id={gradientId} x1="0" y1="1" x2="1" y2="0">
-                <stop offset="0" className="plan-ring-stop-start" />
-                <stop offset="1" className="plan-ring-stop-end" />
-              </linearGradient>
-            </defs>
             <circle
               className="plan-ring-track"
               cx={center}
@@ -357,7 +356,6 @@ function PlanBody({
               cx={center}
               cy={center}
               r={RING_RADIUS}
-              stroke={`url(#${gradientId})`}
               strokeDasharray={length}
               strokeDashoffset={0}
               transform={`rotate(-90 ${center} ${center})`}
@@ -401,6 +399,7 @@ function PlanBody({
           )}
         </div>
       </div>
+      <PenNote profile={profile} hideCalories={false} />
       {shares && columns && (
         <div className="plan-macros-block">
           <div className="plan-macro-bar" aria-hidden="true">
@@ -483,13 +482,15 @@ function WaterCard({ goals }: { goals: Goals }) {
   );
 }
 
-/** "Seu dia": café, almoço e jantar nos horários da anamnese, com o acordar e o dormir embaixo. */
+/** "Seu dia": as refeições nos horários da anamnese, com o acordar e o dormir embaixo. */
 function DayLine({ profile }: { profile: Profile }) {
   const line = dayLine(profile);
   const timeOf = (key: DayPointKey) =>
     line.items.find((item) => item.key === key)?.time ?? "";
+  // O horário já diz se o lanche é da manhã ou da tarde: o rótulo curto cabe nas cinco colunas.
   const shortOf = (key: DayPointKey) =>
-    DAY_POINTS.find((point) => point.key === key)?.short ?? "";
+    DAY_POINTS.find((point) => point.key === key)?.short ?? "Lanche";
+  const meals = MEAL_POINTS.filter(({ key }) => timeOf(key));
   return (
     <div
       className="plan-day"
@@ -498,8 +499,8 @@ function DayLine({ profile }: { profile: Profile }) {
       data-testid="plan-day"
     >
       <span className="plan-day-eyebrow">Seu dia</span>
-      <ol className="plan-day-list">
-        {MEAL_POINTS.map(({ key, icon: Icon }) => (
+      <ol className={`plan-day-list ${meals.length > 3 ? "is-full" : ""}`} style={{ "--plan-meals": meals.length } as CSSProperties}>
+        {meals.map(({ key, icon: Icon }) => (
           <li key={key}>
             <span className="plan-day-node">
               <Icon size={18} />
@@ -513,5 +514,18 @@ function DayLine({ profile }: { profile: Profile }) {
         Acorda {timeOf("wakeTime")} · dorme {timeOf("sleepTime")}
       </span>
     </div>
+  );
+}
+
+/** O que a caneta mudou na meta: menos calorias, mais proteína. */
+function PenNote({ profile, hideCalories }: { profile: Profile; hideCalories: boolean }) {
+  const effect = penEffect(profile);
+  const text = effect && penEffectText(effect, hideCalories);
+  if (!text) return null;
+  return (
+    <p className="plan-pen" data-testid="plan-pen">
+      <Phosphor name="syringe" size={24} />
+      {text}
+    </p>
   );
 }

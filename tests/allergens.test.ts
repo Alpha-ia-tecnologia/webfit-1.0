@@ -45,3 +45,20 @@ test("allergenIn: sem falso positivo novo e com as regras de nome e de texto cor
   assert.equal(hit("Coma castanha no lanche", "castanhas", "prose"), "castanha");
   assert.equal(hit("Ovo cozido", ""), null);
 });
+
+test("allergenIn: aviso de rótulo com o nome do alergênico não é sugestão (frases do Claude ao vivo)", () => {
+  for (const warning of [
+    "Leia sempre os rótulos de molhos, biscoitos e industrializados para checar a presença de amendoim e camarão.",
+    "Confira o rótulo, pois muitos têm traços de amendoim.",
+    "Amendoim e camarão ficam de fora das sugestões e das trocas.",
+    "Amendoim e camarão foram excluídos do cardápio.",
+    "Nenhuma troca tem amendoim.",
+    "Leia os rótulos de molhos, biscoitos e doces: amendoim pode aparecer como ingrediente ou 'pode conter'.",
+  ])
+    assert.equal(hit(warning, "Amendoim", "prose"), null, warning);
+  // Ler o rótulo não libera a sugestão.
+  assert.equal(hit("Inclua pasta de amendoim e leia o rótulo antes.", "Amendoim", "prose"), "amendoim");
+  assert.equal(hit("No lanche pode ter amendoim torrado.", "Amendoim", "prose"), "amendoim");
+  // Nome de alimento e troca continuam valendo em qualquer frase.
+  assert.equal(hit("barra com traços de amendoim", "Amendoim", "food"), "amendoim");
+});

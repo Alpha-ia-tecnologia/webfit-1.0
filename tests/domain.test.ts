@@ -20,7 +20,6 @@ import {
   agentContext,
   needsIndividualCare,
   updateProfile,
-  uid,
 } from "../src/lib/domain";
 import { profileFixture, stateFixture } from "./fixtures";
 import { initialState } from "../src/lib/domain";
@@ -49,18 +48,21 @@ test("metas usam a mesma fórmula e fator de atividade, com déficit explícito 
     1900,
   );
 });
-test("respostas clínicas e informações omitidas impedem estimativas inadequadas", () => {
+test("a meta sai sempre da anamnese: respostas de saúde mudam a conta, não a apagam", () => {
   const p = { ...profileFixture(), manualCalories: null };
   for (const change of [
     // Perfil antigo (só texto livre) e perfil com a lista fechada.
     { conditionTags: [], conditions: "Diabetes tipo 1" },
     { conditionTags: ["diabetes_tipo_1_insulina" as const] },
     { pregnancy: "gestacao" as const },
+    { eatingDisorder: "nao_informado" as const },
     { eatingDisorder: "sim" as const },
     { sex: "nao_informado" as const },
     { birthDate: "2015-06-15" },
   ]) {
-    assert.equal(goalsFor({ ...p, ...change }).calories, null);
+    const goals = goalsFor({ ...p, goal: "perder", ...change }, "2026-09-10");
+    assert.ok(goals.calories && goals.protein && goals.carbs && goals.fat, JSON.stringify(change));
+    assert.equal(goals.reason, null);
   }
   assert.equal(goalsFor({ ...p, manualWater: null }).water, null);
 });

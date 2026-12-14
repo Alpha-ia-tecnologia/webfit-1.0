@@ -1,4 +1,4 @@
-import { Check, History, Info, SlidersHorizontal } from "lucide-react";
+import { Check, History, Info, SlidersHorizontal } from "../icons";
 import {
   fmtConcentration,
   fmtNumber2,

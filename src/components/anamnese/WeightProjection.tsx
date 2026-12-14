@@ -1,4 +1,4 @@
-import { CalendarRange, Info } from "lucide-react";
+import { CalendarRange, Info } from "../icons";
 import { canShowProjection } from "../../lib/anamnese-flow";
 import { weightProjection } from "../../lib/body-metrics";
 import type { Draft } from "../../types";
@@ -7,7 +7,7 @@ import { toNumber } from "./inputs";
 /**
  * Faixa de meses até o peso desejado, no ritmo de 0,25 a 0,5 kg por semana. Nunca uma data;
  * meta abaixo da faixa de referência vira só a cautela. Some em qualquer perfil que peça
- * avaliação individual (canShowProjection).
+ * acompanhamento (canShowProjection).
  */
 export function WeightProjection({
   answers,

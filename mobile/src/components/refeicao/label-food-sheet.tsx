@@ -97,7 +97,7 @@ export function LabelFoodSheet({ hideCalories, onClose, onSaved }: Props) {
           accessibilityLabel="Fonte dos valores"
         />
       </Field>
-      <AppText size={fontSize.xs} color={colors.muted} lineHeight={19}>
+      <AppText size={fontSize.base} color={colors.muted}>
         {hideCalories
           ? "Transcreva proteínas, carboidratos e gorduras por 100 g, mesmo se o rótulo também mostrar outra porção."
           : "Transcreva os valores por 100 g, mesmo se o rótulo também mostrar outra porção."}

@@ -34,13 +34,13 @@ import {
   TestTube,
   UserRound,
   X,
-  type LucideIcon,
-} from "lucide-react-native";
+  type AppIcon,
+} from "@/components/ui/icons";
 import type { ChoiceIconKey } from "@shared/components/anamnese/inputs";
 import type { GroupIcon } from "@shared/data/anamneseOptions";
 
 /** Ícones das etapas e dos grupos da anamnese (os nomes vêm de anamneseOptions, compartilhado com o web). */
-export const GROUP_ICON: Record<GroupIcon, LucideIcon> = {
+export const GROUP_ICON: Record<GroupIcon, AppIcon> = {
   user: UserRound,
   sparkles: Sparkles,
   shield: ShieldCheck,
@@ -60,14 +60,14 @@ export const GROUP_ICON: Record<GroupIcon, LucideIcon> = {
 };
 
 /** Rostos neutros das escolhas de sono e estresse (nunca vermelho ou âmbar). */
-export const FACE_ICON: Record<"smile" | "meh" | "frown", LucideIcon> = {
+export const FACE_ICON: Record<"smile" | "meh" | "frown", AppIcon> = {
   smile: Smile,
   meh: Meh,
   frown: Frown,
 };
 
 /** Ícones das opções (condições de saúde, excludentes "Nenhuma"/"Prefiro não informar", Sim/Não da caneta). */
-export const CHOICE_ICON: Record<ChoiceIconKey, LucideIcon> = {
+export const CHOICE_ICON: Record<ChoiceIconKey, AppIcon> = {
   heartPulse: HeartPulse,
   brain: Brain,
   droplet: Droplet,

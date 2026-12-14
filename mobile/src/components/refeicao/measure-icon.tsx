@@ -20,7 +20,7 @@ const SHAPES: Record<MeasureIconKey, ReactNode> = {
     <>
       <Circle cx="8" cy="16" r="5" />
       <Path d="M11.6 12.4 20 4" />
-      <Path d="M6.5 14.5h.01M9.5 14.5h.01M6.5 17.5h.01M9.5 17.5h.01" strokeWidth={2.4} />
+      <Path d="M6.5 14.5h.01M9.5 14.5h.01M6.5 17.5h.01M9.5 17.5h.01" strokeWidth={2} />
     </>
   ),
   ladle: (
@@ -78,7 +78,7 @@ export function MeasureIcon({ unit, size = 16, color }: { unit: PortionUnit; siz
       viewBox="0 0 24 24"
       fill="none"
       stroke={color}
-      strokeWidth={2}
+      strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
       accessibilityElementsHidden

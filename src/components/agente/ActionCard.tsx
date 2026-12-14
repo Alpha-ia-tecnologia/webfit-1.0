@@ -1,17 +1,16 @@
 import { useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { Check, Clock, Plus } from "lucide-react";
+import { Check, Phosphor, Plus } from "../icons";
 import type { ChatBlock, HabitBlock } from "../../lib/agent-blocks";
 import { useApp } from "../../lib/context";
 import { localDate } from "../../lib/dates";
 import { uid } from "../../lib/domain";
+import { habitIcon } from "../../lib/habit-icon";
 import { tapFeedback } from "../../lib/haptics";
 import { habitSchema } from "../../types";
-import { PlannedItems } from "../PlannedItems";
 import { useFocusAfterBusy } from "../useFocusAfterBusy";
-import { usePlannedMealRegister, useResolvedPlanned } from "../usePlannedMeal";
+import { MealTurn } from "./MealTurn";
 
 type ActionBlock = Extract<ChatBlock, { tipo: "acao" }>;
-type MealBlock = Extract<ActionBlock, { acao: "registrar_refeicao" }>;
 
 const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -86,34 +85,35 @@ function useHabitCreate(block: HabitBlock, doneRef: RefObject<HTMLElement | null
   return { exists, isBusy, buttonRef, create };
 }
 
-/** Proposta de combinado em cartão: só é criado quando a pessoa confirma, e pode ser desfeito. */
+/** Proposta de combinado numa linha: o "+" cria (com Desfazer) e vira o visto. */
 function HabitProposal({ block }: { block: HabitBlock }) {
-  const doneRef = useRef<HTMLParagraphElement>(null);
+  const doneRef = useRef<HTMLSpanElement>(null);
   const { exists, isBusy, buttonRef, create } = useHabitCreate(block, doneRef);
   return (
-    <div className="chat-card action-card">
-      <p className="action-eyebrow">Proposta de combinado</p>
-      <h4 className="chat-card-title">{block.titulo}</h4>
-      <p className="action-detail">
-        <Clock size={14} aria-hidden="true" />
-        Todos os dias às {block.horario}
+    <div className="habit-line">
+      <Phosphor name={habitIcon(block.titulo)} size={28} />
+      <p>
+        {block.titulo}
+        {exists ? (
+          <span ref={doneRef} tabIndex={-1}>
+            Já está nos seus combinados
+          </span>
+        ) : (
+          <span>todo dia às {shortHour(block.horario)}</span>
+        )}
       </p>
       {exists ? (
-        <p ref={doneRef} className="action-done" tabIndex={-1}>
-          <Check size={16} aria-hidden="true" />
-          Já está nos seus combinados
-        </p>
+        <Phosphor name="check" size={24} />
       ) : (
         <button
           ref={buttonRef}
           type="button"
-          className="btn action-btn"
           aria-label={`Criar combinado: ${block.titulo}`}
           disabled={isBusy}
           aria-busy={isBusy}
           onClick={() => void create()}
         >
-          Criar combinado
+          <Phosphor name="plus" size={24} />
         </button>
       )}
     </div>
@@ -138,7 +138,7 @@ export function HabitChip({ block }: { block: HabitBlock }) {
     <button
       ref={buttonRef}
       type="button"
-      className="prompt-pill sky"
+      className="prompt-pill"
       aria-label={`Criar combinado: ${block.titulo}`}
       disabled={isBusy}
       aria-busy={isBusy}
@@ -150,32 +150,14 @@ export function HabitChip({ block }: { block: HabitBlock }) {
   );
 }
 
-/** Proposta de registro: abre o prato pré-preenchido; quem salva é a pessoa. */
-function MealProposal({ block }: { block: MealBlock }) {
-  const register = usePlannedMealRegister();
-  const resolved = useResolvedPlanned(block.itens);
-  return (
-    <div className="chat-card action-card">
-      <p className="action-eyebrow">Proposta de registro</p>
-      <h4 className="chat-card-title">{block.refeicao}</h4>
-      <PlannedItems resolved={resolved} />
-      <button
-        type="button"
-        className="btn action-btn"
-        aria-label={`Conferir e registrar: ${block.refeicao}`}
-        onClick={() => register(block.refeicao, block.itens)}
-      >
-        Conferir e registrar
-      </button>
-    </div>
-  );
-}
-
 /** Ações propostas pelo agente: nada é executado sem a confirmação da pessoa. */
-export function ActionCard({ block }: { block: ActionBlock }) {
-  return block.acao === "criar_habito" ? (
-    <HabitProposal block={block} />
-  ) : (
-    <MealProposal block={block} />
+export function ActionCard({ block, sensitive }: { block: ActionBlock; sensitive: boolean }) {
+  if (block.acao === "criar_habito") return <HabitProposal block={block} />;
+  const option = { nome: block.refeicao, emoji: "", minutos: null, itens: block.itens };
+  return (
+    <MealTurn
+      block={{ tipo: "opcoes_refeicao", titulo: null, refeicao: block.refeicao, opcoes: [option] }}
+      sensitive={sensitive}
+    />
   );
 }

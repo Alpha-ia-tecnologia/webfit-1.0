@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Check } from "lucide-react";
+import { Check } from "../icons";
 import { allergenTokens } from "../../lib/allergens";
 import { useApp } from "../../lib/context";
 import type { DietMeal } from "../../lib/diet-plan";

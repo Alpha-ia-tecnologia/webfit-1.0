@@ -54,7 +54,9 @@ export const RECIPE_LIMITS = {
   temperaturaC: [30, 300],
 } as const;
 /** Refeições das receitas: iguais a MEAL_CATEGORIES (src/lib/meals.ts); teste garante. */
-export const RECIPE_MEALS = ["Café da manhã", "Almoço", "Lanche", "Jantar", "Ceia"] as const;
+export const RECIPE_MEALS = ["Café da manhã", "Lanche da manhã", "Almoço", "Lanche da tarde", "Lanche", "Jantar", "Ceia"] as const;
+/** O que o agente pode devolver: "Lanche" sem período só é aceito em receitas já salvas. */
+export const AGENT_RECIPE_MEALS = RECIPE_MEALS.filter((meal) => meal !== "Lanche");
 const L = RECIPE_LIMITS;
 const SINGLE_LINE = /^[^\r\n]*$/;
 const recipeText = (max: number) => z.string().trim().min(1).max(max).regex(SINGLE_LINE);

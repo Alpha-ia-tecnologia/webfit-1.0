@@ -1,7 +1,7 @@
 /* Preferências em lista nativa (ESPACO-10): linhas de 52 px ou mais, ícone de 36 px e divisórias suaves. */
 .settings-card > h2 {
   margin: 0 0 6px;
-  font-size: var(--wf-fs-lg);
+  font-size: var(--wf-fs-2xl);
 }
 .set-group {
   display: flex;
@@ -18,7 +18,7 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 52px;
+  min-height: 56px;
   padding: 8px 0;
   text-align: left;
 }
@@ -27,17 +27,17 @@
   transition: background 0.18s;
 }
 .set-row.is-button:hover {
-  background: var(--wf-surface-2);
+  background: var(--wf-mesa-wash);
 }
 .set-row.is-button:focus-visible {
-  outline: 3px solid var(--wf-mint-300);
+  outline: 3px solid var(--wf-focus-ring);
   outline-offset: 2px;
 }
 .set-label {
   flex: 1;
   min-width: 0;
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   line-height: 1.4;
   color: var(--wf-text);
   cursor: pointer;
@@ -54,8 +54,8 @@
 .set-value {
   flex-shrink: 0;
   max-width: 45%;
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   text-align: right;
   color: var(--wf-text-muted);
@@ -67,25 +67,25 @@
 .set-status {
   flex-shrink: 1;
   max-width: 55%;
-  padding: 4px 10px;
+  padding: 0;
   border-radius: 999px;
-  font-size: var(--wf-fs-xs);
-  font-weight: 700;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   line-height: 1.35;
   text-align: right;
-  border: 1px solid var(--wf-tone-neutral-border);
-  background: var(--wf-tone-neutral-bg);
-  color: var(--wf-text-2);
+  border: 0;
+  background: none;
+  color: var(--wf-text-muted);
 }
 .set-status.ok {
-  border-color: var(--wf-mint-100);
-  background: var(--wf-mint-50);
-  color: var(--wf-green-800);
+  background: none;
+  color: var(--wf-text-muted);
 }
 .set-status.attention {
-  border-color: var(--wf-tone-attention-border);
   background: var(--wf-tone-attention-bg);
   color: var(--wf-tone-attention-fg);
+  padding: 4px 10px;
+  border-radius: 9px;
 }
 /* Sua conta (servidor online): e-mail sob o nome e a exclusão afastada das ações do dia a dia. */
 .account-card {
@@ -93,8 +93,8 @@
 }
 .account-email {
   display: block;
-  font-size: var(--wf-fs-xs);
-  font-weight: 500;
+  font-size: var(--wf-fs-sm);
+  font-weight: 400;
   color: var(--wf-text-muted);
   overflow-wrap: anywhere;
 }
@@ -113,9 +113,9 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 12px;
-  border-radius: var(--wf-radius-sm);
-  border: 1px solid var(--wf-tone-attention-border);
+  padding: 14px;
+  border-radius: 14px;
+  border: 0;
   background: var(--wf-tone-attention-bg);
   color: var(--wf-tone-attention-fg);
 }
@@ -127,15 +127,15 @@
 }
 .sync-code-label {
   flex-basis: 100%;
-  font-size: var(--wf-fs-xs);
-  font-weight: 700;
+  font-size: var(--wf-fs-sm);
+  font-weight: 400;
   color: var(--wf-text-2);
 }
 .sync-code code {
   padding: 4px 8px;
   border-radius: var(--wf-radius-sm);
   background: var(--wf-surface-2);
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-md);
   overflow-wrap: anywhere;
   user-select: all;
 }
@@ -156,7 +156,7 @@
 @media (max-width: 380px) {
   .set-value {
     max-width: 40%;
-    font-size: var(--wf-fs-xs);
+    font-size: var(--wf-fs-sm);
   }
 }
 @media (prefers-reduced-motion: reduce) {

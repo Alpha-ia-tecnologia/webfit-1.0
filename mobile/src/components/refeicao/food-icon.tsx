@@ -16,8 +16,8 @@ import {
   Tag,
   Utensils,
   Wheat,
-  type LucideIcon,
-} from "lucide-react-native";
+  type AppIcon,
+} from "@/components/ui/icons";
 import {
   foodCategoryOf,
   type FoodCategory,
@@ -26,12 +26,10 @@ import {
 import { glyphForFood } from "@shared/lib/food-glyph";
 import type { FoodItem } from "@shared/types";
 import { FoodGlyph, type GlyphSize } from "@/components/ui";
-import { IconTile } from "@/components/ui/icon-tile";
-import { useTheme } from "@/theme/theme";
-import { themeDomainTone } from "@/theme/tokens";
+import { useThemeColors } from "@/theme/theme";
 
-/** Nome do ícone (food-categories) → componente do lucide-react-native. */
-export const ICONS: Record<FoodIconName, LucideIcon> = {
+/** Nome do ícone (food-categories) → componente do ícone. */
+export const ICONS: Record<FoodIconName, AppIcon> = {
   Wheat,
   LeafyGreen,
   Apple,
@@ -50,7 +48,7 @@ export const ICONS: Record<FoodIconName, LucideIcon> = {
   Tag,
   Utensils,
 };
-/** Ícone da categoria (chips de filtro): na cor do tom ou na cor pedida (chip marcado). */
+/** Ícone da categoria (chips de filtro): em tinta ou na cor pedida (chip marcado). */
 export function CategoryIcon({
   category,
   size = 16,
@@ -60,39 +58,22 @@ export function CategoryIcon({
   size?: number;
   color?: string;
 }) {
-  const domainTone = themeDomainTone(useTheme().scheme);
+  const colors = useThemeColors();
   const Icon = ICONS[category.icon];
-  return <Icon size={size} color={color ?? domainTone[category.tone].fg} />;
+  return <Icon size={size} color={color ?? colors.text} />;
 }
 
 /**
- * Bloco arredondado com o ícone da categoria do alimento (36 px na lista e nos pratos, 24 px na
- * bandeja); decorativo (o nome já diz o que é).
- */
-export function FoodIcon({
-  food,
-  size = "md",
-}: {
-  food: Pick<FoodItem, "id" | "category">;
-  size?: "md" | "sm";
-}) {
-  const category = foodCategoryOf(food);
-  return <IconTile tone={category.tone} icon={ICONS[category.icon]} size={size} testID="food-tile" />;
-}
-
-/**
- * Emoji do alimento num bloco (FoodThumb do web: linha da busca 44, bandeja 28); sem emoji conhecido, o ícone
+ * Desenho do alimento (FoodThumb do web: linha da busca 44, pratos 34, bandeja 28); sem desenho conhecido, o ícone
  * da categoria. Decorativo: o nome ao lado diz o que é.
  */
 export function FoodThumb({
   food,
   size = 44,
-  shape = "tile",
 }: {
   food: Pick<FoodItem, "id" | "name" | "category">;
   size?: GlyphSize;
-  shape?: "tile" | "circle";
 }) {
   const category = foodCategoryOf(food);
-  return <FoodGlyph glyph={glyphForFood(food)} icon={ICONS[category.icon]} size={size} shape={shape} testID="food-tile" />;
+  return <FoodGlyph glyph={glyphForFood(food)} icon={ICONS[category.icon]} size={size} testID="food-tile" />;
 }

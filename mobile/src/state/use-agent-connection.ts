@@ -41,6 +41,8 @@ export function useAgentConnection({ notify, onForeground }: Options) {
   const [syncAvailable, setSyncAvailable] = useState(false);
   // Servidor online (contas) ou local; null até a primeira resposta. A conta vem da sessão guardada.
   const [mode, setMode] = useState<ServerMode | null>(null);
+  /** Último modo confirmado pelo servidor (lido pela busca automática sem depender do render). */
+  const modeRef = useRef<ServerMode | null>(null);
   const [account, setAccount] = useState<AccountInfo | null>(null);
   const accountRef = useRef<AccountInfo | null>(null);
   const [sessionEnded, setSessionEnded] = useState(false);
@@ -65,6 +67,7 @@ export function useAgentConnection({ notify, onForeground }: Options) {
           setApiError(status.ready ? null : AGENT_NOT_CONFIGURED);
           token.current = status.token;
           setSyncAvailable(status.sync);
+          modeRef.current = status.mode;
           setMode(status.mode);
           if (accountRef.current?.id !== status.account?.id) {
             // Havia conta e o servidor não reconhece mais a sessão: pede para entrar de novo.
@@ -117,6 +120,9 @@ export function useAgentConnection({ notify, onForeground }: Options) {
   // varredura da sub-rede pede confirmação antes de receber qualquer dado.
   const autoDiscover = useCallback(async () => {
     if (Platform.OS === "web" || discovering.current || discoveryRun.current) return;
+    // Servidor online (conta, https): fora do ar é só esperar. Procurar na rede local poderia adotar outro
+    // aparelho que responda na porta 3000 (ex.: Wi-Fi pública) e mandar a ele a cópia dos dados.
+    if (modeRef.current === "online" || getSessionToken() || /^https:\/\//i.test(getApiUrl())) return;
     if (Date.now() - lastDiscovery.current < AUTO_DISCOVERY_INTERVAL_MS) return;
     discovering.current = true;
     lastDiscovery.current = Date.now();

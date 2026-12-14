@@ -1,13 +1,12 @@
 import Slider from "@react-native-community/slider";
-import { ShieldCheck } from "lucide-react-native";
-import { useRef } from "react";
+import { ChevronDown, ShieldCheck } from "@/components/ui/icons";
+import { useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { SYRINGES, fmtMl, fmtNumber2, syringeProfile, volumeMl } from "@shared/lib/injection";
 import type { SyringeUnits } from "@shared/types";
-import { AppText, Card, Disclosure, LiveAnnouncement } from "@/components/ui";
-import { makeStyles, useTheme, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, shadows, themeDomainTone } from "@/theme/tokens";
-import { ART } from "./art-colors";
+import { AppText, Card, LiveAnnouncement } from "@/components/ui";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize, radius } from "@/theme/tokens";
 import { SyringeFigure, SyringeLens } from "./syringe-figure";
 import { useWebAriaDisabled } from "./use-web-aria-disabled";
 
@@ -43,7 +42,6 @@ type FineProps = {
 
 function FineButton({ label, accessibilityLabel, disabled, isBlocked, onPress, onBlocked }: FineProps) {
   const styles = useStyles();
-  const colors = useThemeColors();
   const button = useRef<View>(null);
   useWebAriaDisabled(button, isBlocked);
   const isInactive = disabled || isBlocked;
@@ -57,7 +55,7 @@ function FineButton({ label, accessibilityLabel, disabled, isBlocked, onPress, o
       onPress={isBlocked ? onBlocked : onPress}
       style={({ pressed }) => [styles.fine, pressed && !isInactive && styles.pressed, isInactive && styles.disabled]}
     >
-      <AppText size={fontSize.sm} weight={700} color={colors.text2}>
+      <AppText size={fontSize.md}>
         {label}
       </AppText>
     </Pressable>
@@ -70,8 +68,8 @@ function FineButton({ label, accessibilityLabel, disabled, isBlocked, onPress, o
  */
 export function SyringeCard({ syringe, onSyringe, units, isOverflow, announcement, onUnits, onBlocked }: Props) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const tone = themeDomainTone(scheme).medication;
+  const colors = useThemeColors();
+  const [isManualOpen, setManualOpen] = useState(false);
   const profile = syringeProfile(syringe);
   const isEmpty = units === null;
   const step = (delta: number) => {
@@ -93,8 +91,8 @@ export function SyringeCard({ syringe, onSyringe, units, isOverflow, announcemen
     />
   );
   return (
-    <Card>
-      <AppText heading size={fontSize.md} weight={800} accessibilityRole="header">
+    <Card style={styles.card}>
+      <AppText heading size={fontSize["2xl"]} accessibilityRole="header">
         Seringa
       </AppText>
       <View accessibilityRole="radiogroup" accessibilityLabel="Tipo de seringa" style={styles.segmented}>
@@ -110,7 +108,7 @@ export function SyringeCard({ syringe, onSyringe, units, isOverflow, announcemen
               onPress={() => onSyringe(s.units)}
               style={({ pressed }) => [styles.segment, isOn && styles.segmentOn, pressed && !isOn && styles.segmentPressed]}
             >
-              <AppText size={fontSize.sm} weight={isOn ? 800 : 600} color={isOn ? colors.text : colors.muted}>
+              <AppText size={fontSize.md} color={isOn ? colors.text : colors.muted}>
                 {s.title}
               </AppText>
             </Pressable>
@@ -119,27 +117,22 @@ export function SyringeCard({ syringe, onSyringe, units, isOverflow, announcemen
       </View>
 
       <View style={styles.hero} testID="injection-hero">
-        <AppText size={fontSize.xs} weight={700} upper tracking={0.06} color={colors.muted}>
-          Aspire até
-        </AppText>
         <View style={styles.heroRow}>
-          <AppText heading size={fontSize["7xl"]} weight={900} tracking={-0.03} lineHeight={54} color={colors.text} style={styles.tabular}>
-            {isEmpty ? "—" : units}
-            {isEmpty ? null : (
-              <AppText heading size={fontSize.xl} weight={800} color={tone.fg}>
-                {" UI"}
-              </AppText>
-            )}
+          <AppText size={fontSize.md} color={colors.muted}>
+            Aspire até
           </AppText>
-          <AppText size={fontSize.lg} weight={600} color={colors.text2}>
-            <AppText heading size={fontSize["2xl"]} weight={800} color={colors.text} testID="injection-volume" style={styles.tabular}>
+          <AppText heading size={fontSize["7xl"]} lineHeight={fontSize["7xl"]} style={styles.tabular}>
+            {isEmpty ? "—" : `${units} UI`}
+          </AppText>
+          <AppText size={fontSize.lg}>
+            <AppText size={fontSize.lg} testID="injection-volume" style={styles.tabular}>
               {isEmpty ? "—" : fmtNumber2(volumeMl(units))}
             </AppText>{" "}
             ml
           </AppText>
         </View>
         {isEmpty && !isOverflow && (
-          <AppText size={fontSize.sm} color={colors.muted}>
+          <AppText size={fontSize.base} color={colors.muted}>
             Informe a dose prescrita para ver quanto aspirar.
           </AppText>
         )}
@@ -149,69 +142,77 @@ export function SyringeCard({ syringe, onSyringe, units, isOverflow, announcemen
       <View style={styles.viewport}>
         <SyringeFigure profile={profile} units={units} />
         {syringe === LENS_SYRINGE && units !== null && <SyringeLens profile={profile} units={units} />}
-        <AppText size={fontSize.xs} color={ART.muted} align="center">
+        <AppText color={colors.muted} align="center">
           Leia na borda do êmbolo · imagem ilustrativa
         </AppText>
       </View>
 
       <View style={styles.tip}>
-        <View style={styles.tipIcon}>
-          <ShieldCheck size={18} color={colors.green700} />
-        </View>
+        <ShieldCheck size={18} color={colors.text} />
         <View style={styles.grow}>
-          <AppText heading size={fontSize.sm} weight={800} color={colors.green700} accessibilityRole="header">
+          <AppText size={fontSize.md} accessibilityRole="header">
             Antes de medir
           </AppText>
-          <AppText size={fontSize.sm} color={colors.text2} lineHeight={19}>
+          <AppText size={fontSize.md} color={colors.muted}>
             Confira o tipo da seringa antes de ler as unidades: 100 UI equivalem a 1 ml.
           </AppText>
         </View>
       </View>
 
-      <Disclosure title="Ajuste manual">
-        <Slider
-          accessibilityLabel="Unidades na seringa"
-          accessibilityValue={{
-            min: 1,
-            max: syringe,
-            now: units ?? undefined,
-            text: units === null ? "Sem dose" : `${units} UI, ${fmtMl(volumeMl(units))}`,
-          }}
-          disabled={isEmpty}
-          minimumValue={1}
-          maximumValue={syringe}
-          step={1}
-          value={units ?? 1}
-          onValueChange={(value) => onUnits(Math.min(syringe, Math.max(1, Math.round(value))))}
-          minimumTrackTintColor={colors.emerald}
-          maximumTrackTintColor={colors.surface2}
-          thumbTintColor={colors.primary}
-          style={styles.slider}
-        />
-        <View style={styles.fineRow}>
-          {fine("−5 UI", "Diminuir 5 UI", -5)}
-          {fine("−1", "Diminuir 1 UI", -1)}
-          {fine("+1", "Aumentar 1 UI", 1)}
-          {fine("+5 UI", "Aumentar 5 UI", 5)}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: isManualOpen }}
+        aria-expanded={isManualOpen}
+        onPress={() => setManualOpen(!isManualOpen)}
+        style={({ pressed }) => [styles.manualToggle, pressed && styles.segmentPressed]}
+      >
+        <AppText size={fontSize.lg} style={styles.grow}>
+          Ajuste manual
+        </AppText>
+        <View style={isManualOpen && styles.chevronOpen}>
+          <ChevronDown size={16} color={colors.text} />
         </View>
-      </Disclosure>
+      </Pressable>
+      {isManualOpen && (
+        <View style={styles.manual}>
+          <Slider
+            accessibilityLabel="Unidades na seringa"
+            accessibilityValue={{
+              min: 1,
+              max: syringe,
+              now: units ?? undefined,
+              text: units === null ? "Sem dose" : `${units} UI, ${fmtMl(volumeMl(units))}`,
+            }}
+            disabled={isEmpty}
+            minimumValue={1}
+            maximumValue={syringe}
+            step={1}
+            value={units ?? 1}
+            onValueChange={(value) => onUnits(Math.min(syringe, Math.max(1, Math.round(value))))}
+            minimumTrackTintColor={colors.text}
+            maximumTrackTintColor={colors.surface2}
+            thumbTintColor={colors.text}
+            style={styles.slider}
+          />
+          <View style={styles.fineRow}>
+            {fine("−5 UI", "Diminuir 5 UI", -5)}
+            {fine("−1", "Diminuir 1 UI", -1)}
+            {fine("+1", "Aumentar 1 UI", 1)}
+            {fine("+5 UI", "Aumentar 5 UI", 5)}
+          </View>
+        </View>
+      )}
     </Card>
   );
 }
 
-const useStyles = makeStyles((colors, scheme) => ({
+const useStyles = makeStyles((colors) => ({
   grow: { flex: 1, minWidth: 0 },
   tabular: { fontVariant: ["tabular-nums"] },
   pressed: { transform: [{ scale: 0.97 }] },
   disabled: { opacity: 0.4 },
-  segmented: {
-    flexDirection: "row",
-    padding: 4,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface3,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-  },
+  card: { gap: 14, paddingVertical: 18 },
+  segmented: { flexDirection: "row", gap: 4 },
   segment: {
     flex: 1,
     minWidth: 0,
@@ -220,38 +221,23 @@ const useStyles = makeStyles((colors, scheme) => ({
     justifyContent: "center",
     borderRadius: radius.sm,
   },
-  segmentOn: { backgroundColor: colors.surface, boxShadow: shadows.card },
+  segmentOn: { backgroundColor: colors.surface2 },
   segmentPressed: { opacity: 0.7 },
-  hero: {
-    gap: 2,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: radius.md,
-    backgroundColor: themeDomainTone(scheme).medication.bg,
-    borderWidth: 1,
-    borderColor: themeDomainTone(scheme).medication.border,
-  },
-  heroRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", columnGap: 12 },
-  viewport: {
-    gap: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    // Placa da seringa (decisão 8.9): clara nos dois temas; a borda acompanha o tema.
-    backgroundColor: ART.artFaint,
-  },
-  tip: {
+  hero: { alignItems: "center", gap: 2 },
+  heroRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "center", flexWrap: "wrap", columnGap: 12 },
+  viewport: { gap: 8 },
+  tip: { flexDirection: "row", gap: 10 },
+  manualToggle: {
     flexDirection: "row",
+    alignItems: "center",
     gap: 10,
-    padding: 12,
-    borderRadius: radius.md,
-    backgroundColor: colors.mint50,
-    borderWidth: 1,
-    borderColor: colors.mint200,
+    minHeight: 52,
+    paddingRight: 4,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
   },
-  tipIcon: { width: 32, height: 32, borderRadius: 10, backgroundColor: colors.mint100, alignItems: "center", justifyContent: "center" },
+  chevronOpen: { transform: [{ rotate: "180deg" }] },
+  manual: { gap: 12 },
   slider: { width: "100%", height: 44 },
   fineRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 8 },
   fine: {
@@ -260,7 +246,7 @@ const useStyles = makeStyles((colors, scheme) => ({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 12,
-    borderRadius: radius.pill,
+    borderRadius: radius.sm,
     backgroundColor: colors.surface2,
   },
 }));

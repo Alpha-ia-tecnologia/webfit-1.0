@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
 import { useApp } from "../lib/context";
+import { converse, withAiReply, type ConverseResult } from "../lib/chat-understand";
+import { isWaiting, NEEDS_AI } from "../lib/chat-view";
 import {
   agentContext,
-  dailyTargets,
   localDate,
   localTime,
-  totalsFor,
+  shiftDate,
   uid,
 } from "../lib/domain";
 import { layoutSections } from "../lib/agent-blocks";
@@ -15,15 +15,44 @@ import {
   PROFILE_ANALYSIS_REQUEST,
   type ChatSuggestion,
 } from "../lib/agent-presentation";
-import { isSensitive, waterBehind } from "../lib/day";
+import { dayRings } from "../lib/agent-day";
+import { isSensitive } from "../lib/day";
+import { visiblePlainText } from "../lib/text";
+import { QUICK_WATER_ML } from "../lib/water-entry";
+import type { AppState } from "../types";
 import { Page } from "./UI";
-import { AgentAvatar, ContextButton, ContextPill } from "./agente/AgentHeader";
+import { useBodyNumbersHidden } from "./useBodyNumbersHidden";
+import { AgentAvatar, DayRings, VoiceToggle } from "./agente/AgentHeader";
 import { ChatDock } from "./agente/ChatDock";
 import { ChatThread } from "./agente/ChatThread";
 import { ContextSheet } from "./agente/ContextSheet";
+import { useSpokenReplies } from "./agente/useSpokenReplies";
+import { WeekBars } from "./agente/WeekBars";
 import "./agente/Agente.css";
 
-/** Chat em primeiro lugar: cabeçalho compacto, conversa na página inteira e barra fixa. */
+const markSent = (s: AppState, id: string, status: "sent" | "error"): AppState => ({
+  ...s,
+  messages: s.messages.map((m) => (m.id === id ? { ...m, status } : m)),
+});
+
+/** Por que a mensagem ficou no campo: ela precisa de IA, e aqui está o caminho quando depende da pessoa. */
+function NeedsAi({ reason, onOpen }: { reason: keyof typeof NEEDS_AI; onOpen: () => void }) {
+  return (
+    <p className="needs-ai" role="status">
+      {NEEDS_AI[reason]}
+      {reason === "consent" && (
+        <button type="button" className="table-pill" onClick={onOpen}>
+          Autorizar
+        </button>
+      )}
+    </p>
+  );
+}
+
+/**
+ * A conversa: a pessoa fala ou escreve, e o que é registro o app entende e anota na hora, sem IA. Só o que sobra
+ * (perguntas, sugestões) vai para o agente. Nada tem prazo: a pergunta aberta espera aqui e no Hoje.
+ */
 export function ScreenAgente() {
   const {
     state,
@@ -44,22 +73,23 @@ export function ScreenAgente() {
   } = useApp();
   const [input, setInput] = useState(agentDraft),
     [sending, setSending] = useState(false),
+    /** A mensagem que está no campo precisa de IA e ela não está disponível. */
+    [isBlocked, setBlocked] = useState(false),
     [isContextOpen, setContextOpen] = useState(false);
+  const voice = useSpokenReplies();
+  const hideBody = useBodyNumbersHidden();
   const end = useRef<HTMLDivElement>(null),
     hasScrolled = useRef(false);
   const closeContext = useCallback(() => setContextOpen(false), []);
   const p = state.profile!;
   const today = localDate();
-  const totals = totalsFor(state.diary, today),
-    goals = dailyTargets(state, today);
   const isLive = p.consentAi && aiReady;
-  const canSend = isLive && !sending && !aiBusy;
-  const statusText = !p.consentAi
+  const canAskAi = isLive && !sending && !aiBusy;
+  const status = !p.consentAi
     ? "Compartilhamento com IA desativado"
     : aiReady
-      ? "Online · responde com seu contexto"
+      ? "No ar"
       : "Agente ainda não conectado";
-  const time = localTime();
   // Os atalhos do app só aparecem quando a última resposta não trouxe as próprias sugestões.
   const last = state.messages[state.messages.length - 1];
   const hasAgentSuggestions =
@@ -67,12 +97,12 @@ export function ScreenAgente() {
     !!last.blocks?.length &&
     layoutSections(last.blocks, { sensitive: isSensitive(p), allergyDetails: p.allergyDetails })
       .suggestions.length > 0;
-  const suggestions = hasAgentSuggestions
+  const suggestions = hasAgentSuggestions || isWaiting(last)
     ? []
     : chatSuggestions({
-        time,
+        time: localTime(),
         hasPlan: !!state.dietPlan,
-        waterBehind: waterBehind({ goals, profile: p, totals, time }) !== null,
+        waterMl: p.fluidRestriction === "sim" ? null : QUICK_WATER_ML,
         missingInformation: agentContext(state, today).missingInformation.length,
       });
   // A conversa abre na última mensagem (sem animação); as novas rolam suavemente.
@@ -88,152 +118,119 @@ export function ScreenAgente() {
   useEffect(() => {
     if (agentDraft) clearAgentDraft();
   }, [agentDraft, clearAgentDraft]);
-  const send = async (text: string, retryId?: string) => {
-    if (!text.trim() || sending || aiBusy) return;
+  const say = (text: string) => voice.say(visiblePlainText(text, p.hideCalories, hideBody));
+  /** A parte da mensagem que precisa do agente; a resposta entra depois do que o app já tinha respondido. */
+  const askAi = async (id: string, text: string) => {
+    try {
+      const { text: replyText, meta, structured } = await aiRequest("chat", text);
+      // Blocos visuais só quando vieram válidos; o texto continua sendo o histórico.
+      const blocks = structured?.kind === "chat" ? { blocks: structured.sections } : {};
+      await commit((s) =>
+        s.profile?.consentAi
+          ? withAiReply(markSent(s, id, "sent"), id, {
+              id: uid(),
+              sender: "ai",
+              text: replyText,
+              meta,
+              ...blocks,
+              timestamp: new Date().toISOString(),
+              status: "sent",
+            })
+          : s,
+      );
+      say(replyText);
+    } catch (error) {
+      notify((error as Error).message, "warning");
+      await commit((s) => markSent(s, id, "error"));
+    }
+  };
+  const send = async (text: string, isVoice = false) => {
+    const said = text.trim();
+    if (!said || sending) return;
     setSending(true);
-    const id = retryId ?? uid();
-    if (
-      !retryId &&
-      !(await commit((s) => ({
-        ...s,
-        messages: [
-          ...s.messages,
-          {
-            id,
-            sender: "user",
-            text: text.trim(),
-            timestamp: new Date().toISOString(),
-            status: "sent",
-          },
-        ],
-      })))
-    ) {
+    voice.hush();
+    const id = uid();
+    const talk: { result: ConverseResult | null } = { result: null };
+    const isSaved = await commit((s) => {
+      talk.result = converse(s, { id, text: said, isVoice, canAskAi, clock: { now: new Date(), uid } });
+      return talk.result.state;
+    }, "");
+    const { result } = talk;
+    if (!isSaved || !result) {
       setSending(false);
       return;
     }
+    // Sem IA para o que foi pedido: a mensagem volta ao campo, com o motivo ao lado.
+    const isRefused = !result.isLocal && !canAskAi;
+    setBlocked(isRefused);
     // Pedido pronto (atalho, análise do perfil) não apaga o que a pessoa estava escrevendo.
-    setInput((current) => (current.trim() === text.trim() ? "" : current));
-    try {
-      const { text: replyText, meta, structured } = await aiRequest(
-        "chat",
-        text,
-      );
-      // Blocos visuais só quando vieram válidos; o texto continua sendo o histórico.
-      const blocks =
-        structured?.kind === "chat" ? { blocks: structured.sections } : {};
-      await commit((s) =>
-        s.profile?.consentAi
-          ? {
-              ...s,
-              messages: s.messages.flatMap((m) =>
-                m.id === id
-                  ? [
-                      { ...m, status: "sent" as const },
-                      {
-                        id: uid(),
-                        sender: "ai" as const,
-                        text: replyText,
-                        meta,
-                        ...blocks,
-                        timestamp: new Date().toISOString(),
-                        status: "sent" as const,
-                      },
-                    ]
-                  : [m],
-              ),
-            }
-          : s,
-      );
-    } catch (error) {
-      notify((error as Error).message, "warning");
-      await commit((s) => ({
-        ...s,
-        messages: s.messages.map((m) =>
-          m.id === id ? { ...m, status: "error" as const } : m,
-        ),
-      }));
-    } finally {
-      setSending(false);
+    setInput((current) => (isRefused ? current || said : current.trim() === said ? "" : current));
+    if (result.isLocal) {
+      const { messages } = result.state;
+      const replies = messages.slice(messages.findIndex((m) => m.id === id) + 1);
+      say(replies.map((m) => m.text).join(" "));
     }
+    if (result.needsAi && canAskAi) await askAi(id, said);
+    setSending(false);
+  };
+  const retry = async (id: string, text: string) => {
+    if (!canAskAi) return;
+    setSending(true);
+    await askAi(id, text);
+    setSending(false);
   };
   const pickSuggestion = (suggestion: ChatSuggestion) => {
     if (suggestion.kind === "diet") navigate("dieta");
-    else if (canSend) void send(suggestion.prompt);
-    else setInput(suggestion.prompt);
-  };
-  /** Próxima pergunta sugerida numa resposta por blocos: envia, ou vai para a caixa se não der. */
-  const pickBlockSuggestion = (text: string) => {
-    if (canSend) void send(text);
-    else setInput(text);
+    else void send(suggestion.kind === "water" ? suggestion.label : suggestion.prompt);
   };
   /** "+ → Analisar meu perfil": o pedido pronto vai pelo mesmo envio do chat (vira um aviso na conversa). */
-  const analyzeProfile = () => {
-    if (canSend) void send(PROFILE_ANALYSIS_REQUEST);
-  };
+  const analyzeProfile = () => void send(PROFILE_ANALYSIS_REQUEST);
   /** "+ → Foto do prato": Registrar refeição de hoje, com a análise pedida assim que a foto carregar. */
   const attachPhoto = (file: File) => {
     setDate(localDate());
     editMeal(null, { photo: file, analyze: true });
   };
+  const hasWeek = state.diary.some((entry) => entry.date > shiftDate(today, -7));
   const empty = (
     <div className="chat-empty">
-      <span className="chat-empty-art" aria-hidden="true">
-        <Sparkles size={26} />
-      </span>
-      <h2>Vamos começar pelo que importa para você?</h2>
-      <p>Toque em uma sugestão abaixo ou escreva sua pergunta.</p>
+      <h2>O que você comeu ou bebeu?</h2>
+      {hasWeek && <WeekBars title="Sua semana" isTitleHidden endDate={today} />}
     </div>
   );
   return (
     <Page
       title="Meu agente"
       header={{
-        lead: <AgentAvatar isLive={isLive} />,
-        subtitle: statusText,
-        actions: <ContextButton onOpen={() => setContextOpen(true)} />,
+        lead: (
+          <>
+            <AgentAvatar isLive={isLive} status={status} onOpen={() => setContextOpen(true)} />
+            {voice.isSupported && <VoiceToggle isOn={voice.isOn} onToggle={voice.toggle} />}
+          </>
+        ),
+        actions: <DayRings rings={dayRings(state, today)} onRing={(label) => notify(label, "info")} />,
+        hideTitle: true,
         hideBell: true,
       }}
     >
       <div className="agent-screen">
-        {!p.consentAi && (
-          <p className="notice agent-notice">
-            Para conversar, autorize o compartilhamento do contexto em{" "}
-            <button className="text-btn" onClick={() => navigate("espaco")}>
-              Meu espaço
-            </button>
-            .
-          </p>
-        )}
-        {p.consentAi && !aiReady && (
-          <p className="notice agent-notice">
-            A conexão com o provedor de IA ainda precisa ser configurada.
-            Nenhuma resposta será simulada.
-          </p>
-        )}
-        <ContextPill
-          totals={totals}
-          goals={goals}
-          hideCalories={p.hideCalories}
-          mealsPerDay={p.mealsPerDay}
-        />
         <ChatThread
           messages={state.messages}
           today={today}
           hideCalories={p.hideCalories}
           currentPlanText={state.dietPlan?.text ?? null}
-          canRetry={canSend}
+          canRetry={canAskAi}
           isTyping={aiBusy && !dietBusy}
           progress={aiStage}
-          onRetry={(m) => void send(m.text, m.id)}
+          onRetry={(m) => void retry(m.id, m.text)}
           onCancel={cancelAi}
           onOpenDiet={() => navigate("dieta")}
-          onBlockSuggestion={pickBlockSuggestion}
+          onBlockSuggestion={(text) => void send(text)}
+          onReply={(text) => void send(text)}
           empty={empty}
         />
         {dietBusy && (
           <p className="chat-system">
-            <Sparkles size={13} aria-hidden="true" />O agente está criando sua
-            dieta.
+            O agente está criando sua dieta.
             <button
               type="button"
               className="text-btn"
@@ -245,9 +242,15 @@ export function ScreenAgente() {
         )}
         <ChatDock
           value={input}
-          onChange={setInput}
-          onSubmit={(text) => void send(text)}
-          canSend={canSend}
+          onChange={(text) => {
+            setInput(text);
+            setBlocked(false);
+          }}
+          onSubmit={(text, isVoice) => void send(text, isVoice)}
+          canSend={!sending}
+          canAskAi={canAskAi}
+          notice={isBlocked && <NeedsAi reason={!p.consentAi ? "consent" : !aiReady ? "server" : "busy"} onOpen={() => openEspaco("preferencias")} />}
+          onListen={voice.hush}
           suggestions={suggestions}
           onSuggestion={pickSuggestion}
           onVoiceError={(message) => notify(message, "info")}

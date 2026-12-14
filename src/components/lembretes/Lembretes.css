@@ -41,48 +41,48 @@
   min-height: 44px;
 }
 .reminders-notice {
-  display: flex;
+  display: grid;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 10px;
+  gap: 0;
   color: var(--wf-text-muted);
-  font-size: var(--wf-fs-sm);
-  line-height: 1.5;
-}
-.reminders-notice > svg {
-  flex: none;
-  color: var(--wf-text-muted);
+  font-size: var(--wf-fs-md);
+  line-height: 1.4;
+  justify-items: start;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--wf-border-soft);
 }
 .reminders-notice > span {
-  flex: 1 1 24ch;
   min-width: 0;
 }
 .reminders-notice > .text-btn {
   min-height: 44px;
-  margin-left: auto;
+  margin-left: 0;
+  padding-inline: 0;
 }
 .reminders-quiet {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 14px;
-  border-radius: var(--wf-radius-md);
-  border: 1px solid var(--wf-tone-mind-border);
-  background: var(--wf-tone-mind-bg);
-  color: var(--wf-text-2);
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  background: none;
+  color: var(--wf-text);
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   line-height: 1.5;
 }
 .reminders-quiet > svg {
   flex: none;
-  color: var(--wf-tone-mind-fg);
+  color: inherit;
 }
 
 /* ---------- Seções ---------- */
 .reminder-section {
   display: grid;
-  gap: 10px;
+  gap: 4px;
   min-width: 0;
 }
 .reminder-section + .reminder-section {
@@ -94,9 +94,9 @@
   gap: 8px;
 }
 .reminder-section-head h2 {
-  font-size: var(--wf-fs-lg);
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-size: var(--wf-fs-2xl);
+  font-weight: 400;
+  letter-spacing: 0;
   border-radius: var(--wf-radius-xs);
 }
 /* O título recebe o foco depois de cada ação (o botão tocado some com o cartão). */
@@ -104,24 +104,24 @@
   outline: none;
 }
 .reminder-section-head h2:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--wf-emerald) 45%, transparent);
+  outline: 3px solid var(--wf-focus-ring);
   outline-offset: 4px;
 }
 .reminder-count {
   display: inline-grid;
   place-items: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--wf-mint-100);
-  color: var(--wf-green-800);
-  font-size: var(--wf-fs-xs);
-  font-weight: 800;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--wf-text-muted);
+  font-size: var(--wf-fs-xl);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 .reminder-list {
-  --rl-gap: 10px;
+  --rl-gap: 0px;
   display: grid;
   gap: var(--rl-gap);
   margin: 0;
@@ -135,23 +135,23 @@
 /* ---------- Cartão (devido ou lido) ---------- */
 .card.reminder-card {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-columns: 28px minmax(0, 1fr);
   align-items: start;
-  gap: 12px;
-  padding: 16px;
+  gap: 14px;
+  padding: 16px 0;
 }
 .reminder-card.is-due {
   border-color: var(--rm-border);
-  background: linear-gradient(160deg, var(--rm-bg) 0%, var(--wf-surface) 55%);
+  background: none;
   animation: reminder-in 0.32s var(--wf-ease) both;
 }
 /* Sobre o canto tingido, o bloco do ícone vira uma peça clara com contorno do tom. */
 .reminder-card.is-due > .icon-tile {
-  background: var(--wf-surface);
-  box-shadow: 0 0 0 1px var(--rm-border);
+  background: none;
+  box-shadow: none;
 }
 .reminder-card.is-read {
-  background: var(--wf-surface-3);
+  background: none;
   box-shadow: none;
 }
 .reminder-card.is-read h3 {
@@ -175,49 +175,50 @@
   height: 8px;
   border-radius: 50%;
   background: var(--wf-emerald);
+  display: none;
 }
 .reminder-head h3 {
   flex: 1 1 12ch;
   min-width: 0;
-  font-size: var(--wf-fs-md);
-  font-weight: 700;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
 .reminder-when {
   margin-left: auto;
   color: var(--wf-text-muted);
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
+  font-size: var(--wf-fs-base);
+  font-weight: 400;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .reminder-text {
-  color: var(--wf-text-2);
-  font-size: var(--wf-fs-sm);
-  line-height: 1.55;
+  color: var(--wf-text-muted);
+  font-size: var(--wf-fs-md);
+  line-height: 1.4;
 }
 .reminder-meta {
   color: var(--wf-text);
-  font-size: var(--wf-fs-sm);
-  font-weight: 700;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 .reminder-bar {
   display: block;
   width: 100%;
   max-width: 280px;
-  height: 6px;
+  height: 4px;
   margin-top: 2px;
   overflow: hidden;
   border-radius: 999px;
-  background: var(--wf-tone-water-border);
+  background: var(--wf-mesa-water-wash);
 }
 .reminder-bar > span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--wf-tone-water-fg);
+  background: var(--wf-mesa-water-deep);
 }
 .reminder-actions {
   display: flex;
@@ -232,25 +233,19 @@
   justify-content: center;
   min-height: 44px;
   padding: 0 16px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--rm-fg) 35%, var(--wf-surface));
-  background: color-mix(in srgb, var(--rm-fg) 12%, var(--wf-surface));
-  color: var(--rm-ink);
+  border-radius: 12px;
+  border: 0;
+  background: var(--wf-surface-2);
+  color: var(--wf-text);
   font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-sm);
-  font-weight: 700;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   transition:
-    transform 0.15s var(--wf-ease),
-    border-color 0.15s,
     background 0.15s;
 }
 .reminder-chip:hover {
-  border-color: var(--rm-fg);
-  background: color-mix(in srgb, var(--rm-fg) 18%, var(--wf-surface));
-}
-.reminder-chip:active {
-  transform: scale(0.96);
+  background: var(--wf-mesa-wash);
 }
 .text-btn.reminder-open {
   min-height: 44px;
@@ -262,44 +257,35 @@
   margin-left: auto;
 }
 .icon-btn.reminder-read:hover:not(:disabled) {
-  border-color: var(--wf-mint-200);
-  background: var(--wf-mint-50);
-  color: var(--wf-green-700);
+  background: var(--wf-mesa-wash);
+  color: var(--wf-text);
 }
 
 /* ---------- Linhas planejadas: seguidas, viram um só painel com divisórias ---------- */
 .reminder-row {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) auto;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  padding: 8px 14px 8px 10px;
-  border: 1px solid var(--wf-border-soft);
-  border-radius: var(--wf-radius-md);
-  background: var(--wf-surface);
-}
-.reminder-row + .reminder-row {
-  margin-top: calc(-1 * var(--rl-gap) - 1px);
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-}
-.reminder-row:has(+ .reminder-row) {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
+  gap: 14px;
+  min-height: 56px;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  border-top: 1px solid var(--wf-border-soft);
 }
 .reminder-row-title {
   min-width: 0;
   color: var(--wf-text);
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
 .reminder-row-when {
   color: var(--wf-text-muted);
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
+  font-size: var(--wf-fs-base);
+  font-weight: 400;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -307,27 +293,26 @@
 /* ---------- Tudo em dia ---------- */
 .reminders-all-clear {
   display: grid;
-  justify-items: center;
+  justify-items: start;
   gap: 6px;
-  padding: 24px 16px;
-  border: 1px solid var(--wf-border-soft);
-  border-radius: var(--wf-radius-lg);
-  background: var(--wf-surface);
-  box-shadow: var(--wf-shadow-card);
-  text-align: center;
+  padding: 8px 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  text-align: left;
 }
 .reminders-all-clear .empty-art {
   width: 72px;
   height: 72px;
 }
 .reminders-all-clear h3 {
-  font-size: var(--wf-fs-md);
-  font-weight: 800;
+  font-size: var(--wf-fs-xl);
+  font-weight: 400;
 }
 .reminders-all-clear p {
   max-width: 38ch;
   color: var(--wf-text-muted);
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
   line-height: 1.5;
 }
 
@@ -336,7 +321,7 @@
   display: grid;
   justify-items: center;
   gap: 10px;
-  padding: 28px 20px 16px;
+  padding: 28px 0 16px;
   text-align: center;
 }
 .card.reminders-off > h2,
@@ -348,13 +333,13 @@
   height: 96px;
 }
 .reminders-off h2 {
-  font-size: var(--wf-fs-xl);
-  font-weight: 800;
+  font-size: var(--wf-fs-3xl);
+  font-weight: 400;
 }
 .reminders-off-text {
   max-width: 34ch;
   color: var(--wf-text-muted);
-  font-size: var(--wf-fs-base);
+  font-size: var(--wf-fs-lg);
   line-height: 1.5;
 }
 .reminders-off > .btn {
@@ -372,8 +357,8 @@
 }
 .reminders-off-preview h3 {
   color: var(--wf-text-2);
-  font-size: var(--wf-fs-sm);
-  font-weight: 800;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
 }
 .reminder-preview {
   display: flex;
@@ -391,31 +376,31 @@
   align-items: center;
   gap: 6px;
   min-height: 32px;
-  padding: 4px 12px;
-  border-radius: 999px;
+  padding: 4px 8px;
+  border-radius: 0;
   color: var(--wf-text-2);
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
   line-height: 1.3;
 }
 .reminder-preview-chip {
-  background: var(--wf-surface-2);
+  background: none;
 }
 .reminder-preview-chip > svg {
   flex: none;
-  color: var(--rm-fg);
+  color: var(--wf-text);
 }
 .reminder-preview-chip strong {
   color: var(--wf-text);
-  font-weight: 700;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 .reminder-quiet-chip {
-  border: 1px solid var(--wf-tone-mind-border);
-  background: var(--wf-tone-mind-bg);
+  border: 0;
+  background: none;
 }
 .reminder-quiet-chip > svg {
   flex: none;
-  color: var(--wf-tone-mind-fg);
+  color: var(--wf-text);
 }
 .text-btn.reminders-adjust {
   min-height: 44px;
@@ -430,32 +415,8 @@
 
 /* Telas estreitas: o horário da linha desce para baixo do título. */
 @media (max-width: 480px) {
-  .reminder-row {
-    grid-template-columns: 36px minmax(0, 1fr);
-    row-gap: 0;
-  }
-  .reminder-row > .icon-tile {
-    grid-row: span 2;
-  }
-  .reminder-row-when {
-    grid-column: 2;
-  }
-  /* Ícone de 36 px e respiros menores: atalho, "Abrir registro" e ✓ cabem numa linha a 360 px. */
-  .card.reminder-card {
-    grid-template-columns: 36px minmax(0, 1fr);
-    gap: 10px;
-    padding: 14px;
-  }
-  .reminder-card > .icon-tile {
-    width: 36px;
-    height: 36px;
-    border-radius: var(--wf-radius-sm);
-  }
   .reminder-actions {
     gap: 8px 10px;
-  }
-  .reminder-chip {
-    padding: 0 14px;
   }
 }
 
@@ -463,10 +424,15 @@
   .reminder-card.is-due {
     animation: none;
   }
-  .reminder-chip {
-    transition: none;
-  }
-  .reminder-chip:active {
-    transform: none;
-  }
+}
+:is(.reminder-card,
+.reminder-row) > .icon-tile {
+  width: 28px;
+  height: 28px;
+  border-radius: 0;
+  background: none;
+  color: var(--wf-text);
+}
+.reminder-card {
+  border-top: 1px solid var(--wf-border-soft);
 }

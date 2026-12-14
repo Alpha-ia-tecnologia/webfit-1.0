@@ -1,4 +1,4 @@
-import { Star } from "lucide-react-native";
+import { Star } from "@/components/ui/icons";
 import { View } from "react-native";
 import { AppText, Button, Field, TextField } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
@@ -42,8 +42,7 @@ export function FavoriteForm({ name, busy, isFull, error, onChangeName, onSave }
       />
       {error ? (
         <AppText
-          size={fontSize.xs}
-          lineHeight={18}
+          size={fontSize.base}
           color={colors.rose600}
           accessibilityRole="alert"
           accessibilityLiveRegion="assertive"
@@ -53,7 +52,7 @@ export function FavoriteForm({ name, busy, isFull, error, onChangeName, onSave }
         </AppText>
       ) : null}
       {isFull && (
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={19} style={styles.full}>
+        <AppText size={fontSize.base} color={colors.muted} style={styles.full}>
           Você chegou a 100 favoritos. Para salvar outro, remova um em Seus pratos.
         </AppText>
       )}
@@ -62,17 +61,7 @@ export function FavoriteForm({ name, busy, isFull, error, onChangeName, onSave }
 }
 
 const useStyles = makeStyles((colors) => ({
-  box: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "flex-end",
-    gap: 10,
-    padding: 12,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: colors.border,
-  },
+  box: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end", gap: 10, paddingTop: 14 },
   field: { flexGrow: 1, flexShrink: 1, flexBasis: 200 },
   full: { flexBasis: "100%" },
 }));

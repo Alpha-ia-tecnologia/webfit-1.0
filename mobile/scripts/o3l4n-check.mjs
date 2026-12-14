@@ -302,10 +302,11 @@ const AGORA_TITLES = ["Registrar almoço", "Caminhar 20 minutos", "Pausa para hi
 {
   const { page, context, errors } = await open(centerState(), {
     route: "/",
-    ready: (p) => p.getByRole("button", { name: /^Notificações, 4 não lidas$/ }),
+    ready: (p) => p.getByRole("button", { name: "O resto do dia: combinados, atalhos e Diário", exact: true }),
   });
-  await check('(1) o sino "Notificações, 4 não lidas" do Hoje abre Lembretes, sem sino na própria tela', async () => {
-    await page.getByRole("button", { name: /^Notificações, 4 não lidas$/ }).click();
+  await check('(1) "Lembretes, 4 não lidos", na gaveta do Hoje, abre Lembretes, sem sino na própria tela', async () => {
+    await page.getByRole("button", { name: "O resto do dia: combinados, atalhos e Diário", exact: true }).click();
+    await page.getByRole("button", { name: "Lembretes, 4 não lidos", exact: true }).click();
     await expect(section(page, "agora")).toBeVisible();
     await expect(page).toHaveURL(/\/notificacoes/);
     await expect(page.getByRole("button", { name: /^Notificações/ })).toHaveCount(0);
@@ -511,7 +512,7 @@ const AGORA_TITLES = ["Registrar almoço", "Caminhar 20 minutos", "Pausa para hi
   await check(`(7) "Ajustar horários" abre Meu espaço em "${SETTINGS_TAB.ariaLabel}"`, async () => {
     await button(page, REMINDER_COPY.adjust).click();
     await expect(page).toHaveURL(/\/espaco\?tab=preferencias/);
-    await expect(page.getByRole("tab", { name: SETTINGS_TAB.ariaLabel, exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("heading", { name: SETTINGS_TAB.ariaLabel, exact: true })).toBeVisible();
   });
   await check("(7) sem erros de página nem de console (prévia)", () => noErrors(errors));
   await context.close();

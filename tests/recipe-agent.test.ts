@@ -33,7 +33,7 @@ import { CALORIE_PATTERN, HIDDEN_CALORIES } from "../src/lib/text";
 import {
   KITCHEN_BASIC_KEYS,
   RECIPE_LIMITS,
-  RECIPE_MEALS,
+  AGENT_RECIPE_MEALS,
   agentReplySchema,
   recipeSetSchema,
   type AgentReply,
@@ -177,7 +177,7 @@ test("esquema estrito das receitas: objetos fechados, refs da despensa, básicos
   const cardProps = child(receitas, "items", "properties");
   assert.equal(receitas.maxItems, L.receitas);
   assert.equal(child(schema, "properties", "perguntas").maxItems, L.perguntas);
-  assert.deepEqual(child(cardProps, "refeicao").enum, [...RECIPE_MEALS]);
+  assert.deepEqual(child(cardProps, "refeicao").enum, [...AGENT_RECIPE_MEALS]);
   const home = child(cardProps, "ingredientesCasa");
   assert.deepEqual([home.minItems, home.maxItems], [1, L.casa]);
   assert.deepEqual(child(home, "items", "properties", "ref").enum, ["p1", "p2"]);

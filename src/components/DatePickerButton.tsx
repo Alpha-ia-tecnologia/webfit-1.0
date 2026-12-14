@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { CalendarDays } from "lucide-react";
+import { Phosphor } from "./icons";
 
 type Props = {
   /** Data escolhida (AAAA-MM-DD). */
@@ -39,7 +39,7 @@ export function DatePickerButton({
   return (
     <span className={["date-picker", className].filter(Boolean).join(" ")}>
       <button type="button" className="icon-btn" aria-label={buttonLabel} onClick={open}>
-        <CalendarDays size={20} aria-hidden="true" />
+        <Phosphor name="calendarBlank" size={26} />
       </button>
       <input
         ref={picker}

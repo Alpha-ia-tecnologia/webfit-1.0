@@ -1,7 +1,7 @@
 import { View } from "react-native";
 import { SECTION_EDIT_COPY } from "@shared/lib/profile-summary";
 import { AppText, Button } from "@/components/ui";
-import { makeStyles, useThemeColors } from "@/theme/theme";
+import { makeStyles } from "@/theme/theme";
 import { fontSize } from "@/theme/tokens";
 
 /** Espaço extra no fim da rolagem quando a prévia da meta aparece acima dos botões. */
@@ -21,23 +21,21 @@ type Props = {
  */
 export function SectionFooter({ preview, busy, onCancel, onSave }: Props) {
   const styles = useStyles();
-  const colors = useThemeColors();
   return (
     <View style={styles.root}>
       <View accessibilityLiveRegion="polite" aria-live="polite">
         {preview ? (
-          <AppText size={fontSize.sm} weight={600} color={colors.text2} lineHeight={19} role="status" testID="goal-preview">
+          <AppText size={fontSize.md} role="status" testID="goal-preview">
             {preview}
           </AppText>
         ) : null}
       </View>
       <View style={styles.row}>
-        <Button label={SECTION_EDIT_COPY.cancel} variant="secondary" size="lg" pill disabled={busy} onPress={onCancel} />
+        <Button label={SECTION_EDIT_COPY.cancel} variant="secondary" size="lg" disabled={busy} onPress={onCancel} />
         <Button
           label={busy ? SECTION_EDIT_COPY.saving : SECTION_EDIT_COPY.save}
           busy={busy}
           size="lg"
-          pill
           onPress={onSave}
           style={styles.grow}
         />

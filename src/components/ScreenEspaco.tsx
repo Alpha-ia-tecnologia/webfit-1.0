@@ -1,107 +1,120 @@
-import { useCallback, useEffect, useState } from "react";
-import { Download, FileText, HeartPulse, SlidersHorizontal } from "lucide-react";
-import { useApp } from "../lib/context";
+import { useEffect, useRef, useState } from "react";
+import { useApp, type EspacoTab } from "../lib/context";
 import { SETTINGS_TAB } from "../lib/copy";
 import { localDate } from "../lib/domain";
 import { exportBackup, readLastBackup } from "../lib/storage";
-import { ConsultaCard } from "./espaco/ConsultaCard";
 import { DocumentsTab } from "./espaco/DocumentsTab";
-import { HEALTH_HUB_TOGGLE_ID, HealthTab } from "./espaco/HealthTab";
-import { ProfileHero } from "./espaco/ProfileHero";
+import { GoalRing } from "./espaco/GoalRing";
+import { PersonRow } from "./espaco/PersonRow";
+import { ProfileAttention } from "./espaco/ProfileHub";
 import { SettingsTab } from "./espaco/SettingsTab";
-import { SegmentedControl, type Segment } from "./SegmentedControl";
+import { SpaceFacts } from "./espaco/SpaceFacts";
+import { SpaceTools } from "./espaco/SpaceTools";
+import { useGoalDraft } from "./espaco/useGoalDraft";
+import { WaterGoal } from "./espaco/WaterGoal";
+import { Phosphor } from "./icons";
 import { Page } from "./UI";
 import "./espaco/Espaco.css";
+import "./espaco/Health.css";
+import "./espaco/Space.css";
 
-type Tab = "perfil" | "documentos" | "preferencias";
-/** Rótulo curto visível; o nome completo (acessível) contém o rótulo. */
-const TABS: Segment<Tab>[] = [
-  { value: "perfil", label: "Saúde", ariaLabel: "Minha saúde", icon: HeartPulse },
-  {
-    value: "documentos",
-    label: "Exames",
-    ariaLabel: "Exames e consultas",
-    icon: FileText,
-  },
-  {
-    value: "preferencias",
-    label: SETTINGS_TAB.label,
-    ariaLabel: SETTINGS_TAB.ariaLabel,
-    icon: SlidersHorizontal,
-  },
-];
+const TITLE = "Meu espaço";
+/** As partes que abrem por cima da frente da tela, com o próprio título no cabeçalho. */
+const PART_TITLE: Record<Exclude<EspacoTab, "perfil">, string> = {
+  documentos: "Exames e consultas",
+  preferencias: SETTINGS_TAB.ariaLabel,
+};
 
-/**
- * Meu espaço (conceito 11): um hub "Eu". Topo com identidade e anel da anamnese, a próxima consulta
- * acima das abas (não pula ao trocar de aba) e "Exportar meus dados" como ícone no cabeçalho.
- */
+/** A frente: a pessoa, as metas que se puxam, o que o app sabe dela em ícones e os atalhos. */
+function SpaceFace({ onDocuments }: { onDocuments: () => void }) {
+  const { draft, change, save } = useGoalDraft();
+  const onSave = () => void save();
+  return (
+    <div className="space">
+      <div className="space-side">
+        <PersonRow />
+        <ProfileAttention />
+        <GoalRing draft={draft} onChange={change} onSave={onSave} />
+      </div>
+      <div className="space-side">
+        <WaterGoal draft={draft} onChange={change} onSave={onSave} />
+        <SpaceFacts />
+        <SpaceTools onDocuments={onDocuments} />
+      </div>
+    </div>
+  );
+}
+
+/** Meu espaço: a frente ao toque; exames e ajustes abrem por cima, com voltar no cabeçalho. */
 export function ScreenEspaco() {
   const { state, espacoTab, clearEspacoTab } = useApp();
-  // Aberto numa aba (ex.: "+ → Exame" do chat): a aba vale uma vez e o pedido é limpo. Com a tela
-  // já aberta (ex.: "Ajustar em Preferências" no cartão Corpo), o pedido também troca a aba.
-  const [tab, setTab] = useState<Tab>(espacoTab ?? "perfil");
-  const [isHubOpen, setHubOpen] = useState(false);
+  // Pedido de fora (ex.: "+ → Exame" do chat): a parte vale uma vez e o pedido é limpo.
+  const [tab, setTab] = useState<EspacoTab>(espacoTab ?? "perfil");
+  const [lastBackup, setLastBackup] = useState(readLastBackup);
+  const back = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!espacoTab) return;
     setTab(espacoTab);
     clearEspacoTab();
   }, [espacoTab, clearEspacoTab]);
-  const [lastBackup, setLastBackup] = useState(readLastBackup);
   const exportData = () => {
     exportBackup(state, `webfit-jornada-${localDate()}.json`);
     setLastBackup(readLastBackup());
   };
-  // O chip "Anamnese 100%" abre as 7 seções no mosaico e leva o foco à linha que as recolhe.
-  const openSections = useCallback(() => {
+  const open = (next: EspacoTab) => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setTab(next);
+    window.scrollTo({ top: 0, behavior: "instant" });
+    requestAnimationFrame(() => back.current?.focus({ preventScroll: true }));
+  };
+  const close = () => {
+    const key = opener.current?.dataset.tool;
     setTab("perfil");
-    setHubOpen(true);
-    requestAnimationFrame(() => {
-      const toggle = document.getElementById(HEALTH_HUB_TOGGLE_ID);
-      toggle?.scrollIntoView({ block: "center" });
-      toggle?.focus({ preventScroll: true });
-    });
-  }, []);
+    window.scrollTo({ top: 0, behavior: "instant" });
+    if (key) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-tool="${key}"]`)?.focus());
+  };
+  if (tab === "perfil")
+    return (
+      <Page
+        title={TITLE}
+        header={{
+          actions: (
+            <button
+              type="button"
+              className="icon-btn"
+              data-tool="ajustes"
+              aria-label={SETTINGS_TAB.ariaLabel}
+              onClick={() => open("preferencias")}
+            >
+              <Phosphor name="slidersHorizontal" size={24} />
+            </button>
+          ),
+        }}
+      >
+        <SpaceFace onDocuments={() => open("documentos")} />
+      </Page>
+    );
+  const title = PART_TITLE[tab];
   return (
     <Page
-      title="Meu espaço"
+      title={title}
       header={{
-        actions: (
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="Exportar meus dados"
-            onClick={exportData}
-          >
-            <Download size={20} aria-hidden="true" />
+        title,
+        lead: (
+          <button ref={back} type="button" className="icon-btn space-back" aria-label={`Voltar para ${TITLE}`} onClick={close}>
+            <Phosphor name="arrowLeft" size={24} />
+          </button>
+        ),
+        actions: tab === "preferencias" && (
+          <button type="button" className="icon-btn" aria-label="Exportar meus dados" onClick={exportData}>
+            <Phosphor name="downloadSimple" size={24} />
           </button>
         ),
       }}
     >
-      <ProfileHero onOpenSections={openSections} />
-      <ConsultaCard onShowAppointments={() => setTab("documentos")} />
-      <div className="espaco-tabs">
-        <SegmentedControl
-          label="Seções do Meu espaço"
-          segments={TABS}
-          value={tab}
-          onChange={setTab}
-          panelId="espaco-painel"
-          showIcons
-        />
-      </div>
-      <div
-        id="espaco-painel"
-        role="region"
-        aria-label={TABS.find((t) => t.value === tab)?.ariaLabel}
-        className="espaco-panel"
-      >
-        {tab === "perfil" && (
-          <HealthTab isHubOpen={isHubOpen} onHubToggle={() => setHubOpen((open) => !open)} />
-        )}
-        {tab === "documentos" && <DocumentsTab />}
-        {tab === "preferencias" && (
-          <SettingsTab lastBackup={lastBackup} onExport={exportData} />
-        )}
+      <div className="espaco-panel">
+        {tab === "documentos" ? <DocumentsTab /> : <SettingsTab lastBackup={lastBackup} onExport={exportData} />}
       </div>
     </Page>
   );

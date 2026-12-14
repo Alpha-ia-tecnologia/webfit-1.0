@@ -100,12 +100,6 @@ const GROUP_ALIAS: Readonly<Record<string, string>> = {
 export const groupStartOf = (key: string) =>
   ANAMNESE_GROUPS[key] ?? ANAMNESE_GROUPS[GROUP_ALIAS[key] ?? ""];
 
-/** Controles que são uma pergunta só: sozinhos no grupo, a própria pergunta é o título. */
-export const isSingleQuestion = (field: Question) =>
-  !field.widget ||
-  field.widget === "numbersChoice" ||
-  field.widget === "conditions";
-
 /** Chaves visíveis cobertas pelo mesmo widget de `field` (para o selo "Bloco respondido" e o foco de erro). */
 export function widgetKeys(
   field: Question,

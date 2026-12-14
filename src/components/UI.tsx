@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useId } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { X } from "./icons";
 import { Logo } from "./Logo";
 import { EmptyArt, type EmptyArtKind } from "./EmptyArt";
 import { HeaderPortal, useHeaderOptions, type HeaderOptions } from "./HeaderPortal";
@@ -26,7 +26,7 @@ export interface PageHeader extends HeaderOptions {
 /**
  * Corpo de uma tela. O título aparece no cabeçalho fixo do app (App.tsx) e na aba
  * do navegador; aqui ficam as ações da tela, o conteúdo e, em `header`, o que vai
- * para o cabeçalho (ações no lugar do sino, avatar, subtítulo).
+ * para o cabeçalho (ações no lugar do sino, avatar).
  */
 export function Page({
   title,
@@ -44,9 +44,10 @@ export function Page({
     document.title = `${title} · WebFit`;
   }, [title]);
   useHeaderOptions({
-    subtitle: header?.subtitle,
     hideBell: header?.hideBell,
+    hideTitle: header?.hideTitle,
     align: header?.align,
+    title: header?.title,
   });
   return (
     <>

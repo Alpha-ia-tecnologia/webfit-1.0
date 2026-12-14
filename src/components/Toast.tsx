@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { X, CheckCircle2, CircleAlert, Info, TriangleAlert } from "lucide-react";
+import { X, CheckCircle2, CircleAlert, Info, TriangleAlert } from "./icons";
 import { arcDash } from "../lib/charts";
 import { headingNear, refocusIfLost } from "./focusFallback";
 import type { ToastMessage, ToastProgress } from "../types";
@@ -30,7 +30,7 @@ function ProgressRing({ progress }: { progress: ToastProgress }) {
  * "Desfazer" e "Fechar" tiram o aviso da tela junto com o botão focado; o item restaurado é outro
  * elemento. Depois que a tela se atualiza, se o foco caiu no <body>, ele vai para o título da página.
  */
-function keepFocusOnPage() {
+export function keepFocusOnPage() {
   requestAnimationFrame(() => requestAnimationFrame(() => refocusIfLost(headingNear([]))));
 }
 
@@ -40,9 +40,12 @@ const ACTION_MS = 12000;
 
 export function Toast({
   message,
+  isInline,
   onClose,
 }: {
   message: ToastMessage;
+  /** A tela já mostra a frase e o "Desfazer": aqui fica só o texto para o leitor de tela (e o tempo do aviso). */
+  isInline: boolean;
   onClose: () => void;
 }) {
   const [isPaused, setPaused] = useState(false);
@@ -71,6 +74,12 @@ export function Toast({
   }, [message.id, hasAction]);
   const Icon = ICONS[message.type];
   const isUrgent = message.type === "warning" || message.type === "error";
+  if (isInline)
+    return (
+      <p className="sr-only" role="status">
+        {message.message}
+      </p>
+    );
   return (
     <div
       className={`toast ${message.type}`}

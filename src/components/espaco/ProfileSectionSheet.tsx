@@ -1,4 +1,4 @@
-import { PencilLine } from "lucide-react";
+import { PencilLine } from "../icons";
 import { questionnaire } from "../../data/questionnaire";
 import { useApp } from "../../lib/context";
 import { PROFILE_HUB_COPY, sectionAnswers } from "../../lib/profile-summary";

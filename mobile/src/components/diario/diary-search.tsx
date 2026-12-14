@@ -61,7 +61,7 @@ export function DiarySearch({
         <View style={styles.results}>
           {groups.map((group) => (
             <View key={group.date} style={styles.group}>
-              <AppText size={fontSize.xs} weight={800} upper tracking={0.06} color={colors.muted} accessibilityRole="header">
+              <AppText size={fontSize.xs} color={colors.muted} accessibilityRole="header">
                 {humanDate(group.date, today)}
               </AppText>
               {group.hits.map((hit) => (
@@ -75,11 +75,11 @@ export function DiarySearch({
                   }}
                   style={({ pressed }) => [styles.hit, pressed && styles.hitPressed]}
                 >
-                  <AppText size={fontSize["2xs"]} weight={700} color={colors.muted} style={styles.time}>
+                  <AppText size={fontSize["2xs"]} color={colors.muted} style={styles.time}>
                     {hit.time}
                   </AppText>
                   <View style={styles.copy}>
-                    <AppText size={fontSize.sm} weight={700}>
+                    <AppText size={fontSize.sm}>
                       {hit.title}
                     </AppText>
                     <AppText size={fontSize.xs} color={colors.muted} numberOfLines={2}>
@@ -109,9 +109,9 @@ const useStyles = makeStyles((colors) => ({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.borderSoft,
-    backgroundColor: colors.surface3,
+    backgroundColor: colors.surface2,
   },
-  hitPressed: { backgroundColor: colors.mint50, borderColor: colors.mint200 },
+  hitPressed: { backgroundColor: colors.wash, borderColor: colors.border },
   time: { width: 40, fontVariant: ["tabular-nums"] },
   copy: { flex: 1, minWidth: 0, gap: 1 },
 }));

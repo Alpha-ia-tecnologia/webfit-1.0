@@ -1,5 +1,5 @@
 import * as Sharing from "expo-sharing";
-import { Check, Share2 } from "lucide-react-native";
+import { Check, Share2 } from "@/components/ui/icons";
 import { useEffect, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { utf8Base64 } from "@shared/lib/appointments";
@@ -21,7 +21,7 @@ import { AppText, Button, SegmentedControl, Sheet, SheetNotice, TextField, useSh
 import { clearReportFiles, shareDataUrl } from "@/lib/storage";
 import { useApp } from "@/state/app-context";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 
 const QUESTION_LINES = 4;
 type PeriodValue = `${(typeof REPORT_PERIODS)[number]["days"]}`;
@@ -53,14 +53,14 @@ function SectionOption({
     >
       <View style={[styles.box, checked && styles.boxOn]}>{checked ? <Check size={15} color={colors.white} /> : null}</View>
       <View style={styles.optionText}>
-        <AppText size={fontSize.sm} weight={700}>
+        <AppText size={fontSize.md}>
           {option.label}
         </AppText>
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={17}>
+        <AppText size={fontSize.sm} color={colors.muted}>
           {option.hint}
         </AppText>
         {option.note ? (
-          <AppText size={fontSize.xs} weight={600} color={colors.amber900} lineHeight={17}>
+          <AppText size={fontSize.sm}>
             {option.note}
           </AppText>
         ) : null}
@@ -132,7 +132,7 @@ export function ReportSheet({ onClose }: { onClose: () => void }) {
         disabled={!selected.length}
         onPress={() => void share()}
       />
-      <AppText size={fontSize.xs} color={colors.muted} lineHeight={18}>
+      <AppText size={fontSize.sm} color={colors.muted}>
         {REPORT_COPY.shareHint}
       </AppText>
       <Button label="Cancelar" variant="secondary" wide onPress={onClose} />
@@ -141,12 +141,12 @@ export function ReportSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <Sheet visible title={REPORT_COPY.title} onClose={onClose} footer={footer}>
-      <AppText size={fontSize.sm} color={colors.text2} lineHeight={21}>
+      <AppText size={fontSize.md}>
         {REPORT_COPY.intro}
       </AppText>
       <SegmentedControl label={REPORT_COPY.period} segments={PERIOD_SEGMENTS} value={period} onChange={setPeriod} />
       <View role="group" aria-label={REPORT_COPY.sections} style={styles.sections}>
-        <AppText size={fontSize.sm} weight={700} color={colors.text2}>
+        <AppText size={fontSize.md} color={colors.muted} style={styles.sectionsTitle}>
           {REPORT_COPY.sections}
         </AppText>
         {options.map((option) => (
@@ -159,7 +159,7 @@ export function ReportSheet({ onClose }: { onClose: () => void }) {
         ))}
       </View>
       <View style={styles.field}>
-        <AppText size={fontSize.sm} weight={600} color={colors.text2}>
+        <AppText size={fontSize.md}>
           {REPORT_COPY.questions}
         </AppText>
         <TextField
@@ -175,29 +175,30 @@ export function ReportSheet({ onClose }: { onClose: () => void }) {
 }
 
 const useStyles = makeStyles((colors) => ({
-  sections: { gap: 6 },
+  sections: {},
+  sectionsTitle: { marginBottom: 8 },
   option: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: 12,
     minHeight: 48,
-    paddingVertical: 6,
-    paddingHorizontal: 4,
-    borderRadius: radius.sm,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
   },
   off: { opacity: 0.6 },
-  pressed: { backgroundColor: colors.surface3 },
+  pressed: { backgroundColor: colors.surface2 },
   box: {
     width: 22,
     height: 22,
     borderRadius: 6,
     borderWidth: 2,
-    borderColor: colors.slate400,
+    borderColor: colors.inkOff,
     backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
   },
-  boxOn: { backgroundColor: colors.green600, borderColor: colors.green600 },
+  boxOn: { backgroundColor: colors.text, borderColor: colors.text },
   optionText: { flex: 1, minWidth: 0, gap: 1 },
   field: { gap: 7 },
   actions: { gap: 10 },

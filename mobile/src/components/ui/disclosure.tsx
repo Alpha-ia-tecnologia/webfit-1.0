@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight } from "lucide-react-native";
+import { ChevronDown, ChevronRight } from "@/components/ui/icons";
 import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { makeStyles, useThemeColors } from "@/theme/theme";
@@ -32,8 +32,8 @@ export function Disclosure({
         onPress={() => setOpen(!isOpen)}
         style={({ pressed }) => [styles.summary, pressed && styles.pressed]}
       >
-        <Icon size={16} color={colors.green700} />
-        <AppText size={fontSize.sm} weight={700} color={colors.green700}>
+        <Icon size={16} color={colors.text} />
+        <AppText size={fontSize.sm}>
           {title}
         </AppText>
       </Pressable>

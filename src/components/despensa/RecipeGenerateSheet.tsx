@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react";
+import { Sparkles } from "../icons";
 import { recipeGeneratedLabel } from "../../lib/recipe-set";
 import type { AppState, KitchenBasicKey } from "../../types";
 import { Modal } from "../UI";

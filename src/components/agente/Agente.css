@@ -3,171 +3,170 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  /* Conversa curta: a barra fica embaixo mesmo assim (cabeçalho de 69 px e o respiro de cima). */
+  min-height: calc(100vh - 69px - 28px);
 }
-/* Avatar do agente no cabeçalho do app (espaço "lead"): círculo de 44 px e ponto de status. */
+.agent-screen > .chat-thread {
+  flex: 1;
+}
+/* Cabeçalho: o avatar (toque: o que o agente considera) e o dia em três anéis. */
 .agent-avatar {
   position: relative;
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
+  padding: 0;
   border-radius: 50%;
-  color: var(--wf-white);
-  background: var(--wf-gradient-fab);
-  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--wf-sky-500) 70%, transparent);
+  color: var(--wf-mesa-ink);
+  background: var(--wf-mesa-avatar);
 }
 .agent-avatar-dot {
   position: absolute;
-  right: -1px;
-  bottom: -1px;
-  width: 10px;
-  height: 10px;
+  right: 1px;
+  bottom: 1px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
-  background: var(--wf-green-500);
-  box-shadow: 0 0 0 2px var(--wf-surface);
+  background: var(--wf-mesa-ink);
+  box-shadow: 0 0 0 2px var(--wf-bg);
 }
 .agent-avatar-dot.is-off {
-  background: var(--wf-slate-400);
+  background: var(--wf-mesa-ink-off);
 }
-.agent-notice {
-  margin: 0;
-}
-/* Pílula do contexto de hoje com 3 mini anéis: número em destaque, unidade menor. */
-.context-pill {
-  border-radius: 22px;
-  background: var(--wf-surface);
-  border: 1px solid var(--wf-border-soft);
-  box-shadow: var(--wf-shadow-card);
-}
-.context-pill summary {
+.agent-rings {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 44px;
-  padding: 6px 12px 6px 14px;
-  list-style: none;
-  cursor: pointer;
-  user-select: none;
+  gap: 10px;
 }
-.context-pill summary::-webkit-details-marker {
-  display: none;
+.agent-rings button {
+  --tone: var(--wf-mesa-tomato);
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--wf-mesa-ink);
 }
-.context-pill .chevron {
-  flex-shrink: 0;
-  margin-left: auto;
-  color: var(--wf-text-muted);
-  transition: transform 0.2s;
+.agent-rings [data-metric="water"] {
+  --tone: var(--wf-mesa-water-deep);
 }
-.context-pill[open] .chevron {
-  transform: rotate(180deg);
+.agent-rings [data-metric="protein"] {
+  --tone: var(--wf-mesa-protein);
 }
-.context-ring {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  font-size: var(--wf-fs-md);
-  color: var(--wf-text);
-  white-space: nowrap;
+.agent-rings svg:first-child {
+  position: absolute;
+  inset: 0;
 }
-.context-ring strong {
-  font-family: var(--wf-font-heading);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-}
-.context-unit {
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
-  color: var(--wf-text-muted);
-}
-.mini-ring {
-  flex-shrink: 0;
-}
-.mini-ring-track,
-.mini-ring-fill {
+.agent-rings circle {
   fill: none;
-  stroke-width: 3;
+  stroke-width: 4;
 }
-.mini-ring-track {
-  stroke: var(--wf-surface-3);
+.agent-ring-track {
+  stroke: color-mix(in srgb, var(--tone) 18%, var(--wf-bg));
 }
-.mini-ring-fill {
+.agent-ring-arc {
+  stroke: var(--tone);
   stroke-linecap: round;
   transition: stroke-dashoffset 0.6s var(--wf-ease);
 }
-.context-ring.food .mini-ring-fill {
-  stroke: var(--wf-text);
-}
-.context-ring.water .mini-ring-fill {
-  stroke: var(--wf-tone-water-fg);
-}
-.context-ring.protein .mini-ring-fill {
-  stroke: var(--wf-macro-protein);
-}
-.context-grid {
+/* Ler em voz alta: o ícone riscado é o desligado. */
+.agent-voice {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-  padding: 4px 12px 12px;
+  flex-shrink: 0;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--wf-mesa-ink-2);
 }
-.context-mini {
-  min-width: 0;
-  padding: 10px;
-  border-radius: 14px;
-  background: var(--wf-surface-2);
-  text-align: center;
+.agent-voice[aria-pressed="true"] {
+  color: var(--wf-mesa-ink);
+  background: var(--wf-mesa-wash);
 }
-.context-mini dt {
-  font-size: var(--wf-fs-2xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--wf-text-muted);
-}
-.context-mini dd {
+/* A mensagem que ficou no campo, e por quê. */
+.needs-ai {
   display: flex;
-  flex-direction: column;
-  margin: 2px 0 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 10px;
+  font-size: var(--wf-fs-md);
+  line-height: 1.35;
 }
-.context-mini strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-base);
-  color: var(--wf-text);
+.needs-ai .table-pill {
+  flex-shrink: 0;
 }
-.context-mini small {
-  font-size: var(--wf-fs-2xs);
-  color: var(--wf-text-muted);
+/* Ouvindo: as palavras aparecem no lugar do campo enquanto a pessoa fala. */
+.chat-field.is-listening {
+  align-items: center;
+  gap: 12px;
+  border-color: var(--wf-text);
+}
+.chat-field.is-listening p {
+  flex: 1;
+  min-width: 0;
+  max-height: 140px;
+  padding-block: 11px;
+  overflow-y: auto;
+  font-size: var(--wf-fs-md);
+  line-height: 1.4;
+}
+.chat-field.is-listening .chat-mic {
+  align-self: center;
+}
+.listen-bars {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+}
+.listen-bars i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--wf-mesa-tomato);
+  animation: listen 0.9s ease-in-out infinite alternate;
+}
+.listen-bars i:nth-child(2) {
+  animation-delay: -0.35s;
+}
+.listen-bars i:nth-child(3) {
+  animation-delay: -0.6s;
+}
+.listen-bars i:nth-child(4) {
+  animation-delay: -0.2s;
+}
+@keyframes listen {
+  from {
+    transform: scaleY(0.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .listen-bars i {
+    animation: none;
+  }
 }
 /* Conversa na própria página, com separadores de data */
 .chat-thread {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 20px;
   padding: 4px 0 8px;
 }
 .chat-day {
   display: flex;
   align-items: center;
   gap: 16px;
-  margin: 6px 0 -2px;
-  font-size: var(--wf-fs-sm);
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  margin: 6px 0 -4px;
+  font-size: var(--wf-fs-base);
+  font-weight: 400;
   color: var(--wf-text-muted);
-}
-.chat-day::before,
-.chat-day::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--wf-border);
+  justify-content: center;
 }
 .chat-system {
   display: inline-flex;
@@ -176,42 +175,27 @@
   justify-content: center;
   gap: 6px;
   max-width: 100%;
-  padding: 6px 12px;
+  padding: 0;
   border-radius: 999px;
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
-  color: var(--wf-text-2);
-  background: var(--wf-surface-3);
+  font-size: var(--wf-fs-base);
+  font-weight: 400;
+  color: var(--wf-text-muted);
+  background: none;
 }
 /* Em telas estreitas o texto quebra em duas linhas ao lado do ícone (o ícone nunca fica sozinho na 1ª linha). */
 .chat-system svg {
   flex-shrink: 0;
-  color: var(--wf-green-700);
+  color: inherit;
 }
 .chat-empty {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 28px 12px;
-  text-align: center;
-}
-.chat-empty-art {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  margin-bottom: 4px;
-  border-radius: 20px;
-  color: var(--wf-green-700);
-  background: linear-gradient(135deg, var(--wf-mint-100), var(--wf-sky-50));
+  gap: 20px;
+  padding: 12px 0 4px;
 }
 .chat-empty h2 {
-  font-size: var(--wf-fs-lg);
-}
-.chat-empty p {
-  max-width: 320px;
-  color: var(--wf-text-2);
+  margin: 0;
+  font-size: var(--wf-fs-3xl);
 }
 .chat-typing-steps {
   display: inline-flex;
@@ -219,124 +203,91 @@
 }
 .chat-typing-steps i {
   width: 14px;
-  height: 4px;
+  height: 2px;
   border-radius: 999px;
   background: var(--wf-surface-3);
   transition: background 0.3s;
 }
 .chat-typing-steps i.on {
-  background: var(--wf-green-500);
+  background: var(--wf-text);
 }
-/* Cartão da dieta gerada; compacto na conversa (≈ 100 px), o resumo abre em "Ver resumo". */
+/* A dieta gerada, numa linha que abre os pontos. */
 .diet-summary {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 20px;
-  background: var(--wf-surface);
-  box-shadow: var(--wf-shadow-card);
-}
-.diet-summary.is-compact {
-  gap: 10px;
-  padding: 12px 14px;
+  border-block: 1px solid var(--wf-mesa-line);
 }
 .diet-summary-head {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 64px;
 }
-.diet-summary-head > div {
+.diet-summary-head button:first-child > span {
+  flex: 1;
+}
+.diet-summary-head button:first-child {
   display: flex;
   flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-.diet-summary-head strong {
-  font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-md);
-  font-weight: 700;
-  color: var(--wf-text);
-}
-.diet-summary-head > div > span {
-  font-size: var(--wf-fs-xs);
-  color: var(--wf-text-muted);
-}
-.diet-summary-icon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  color: var(--wf-tone-food-fg);
-  background: var(--wf-tone-food-bg);
-}
-.diet-summary-badge {
-  display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 14px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 0;
+  font-size: var(--wf-fs-lg);
+  line-height: 1.25;
+  text-align: left;
+}
+.diet-summary-head svg {
   flex-shrink: 0;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: var(--wf-fs-2xs);
-  font-weight: 700;
-  color: var(--wf-green-700);
-  background: var(--wf-mint-50);
+}
+.diet-summary-head small {
+  display: block;
+  font-size: var(--wf-fs-md);
+  color: var(--wf-mesa-ink-2);
+}
+.diet-summary-head svg:last-child {
+  color: var(--wf-mesa-ink-2);
+  transition: transform 0.2s var(--wf-ease);
+}
+.diet-summary-head [aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.diet-summary-open {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 13px;
+  background: var(--wf-mesa-panel-2);
+}
+.diet-summary-body {
+  padding-bottom: 14px;
 }
 .diet-summary-points {
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.diet-summary-points li {
-  position: relative;
-  padding-left: 16px;
-  font-size: var(--wf-fs-sm);
-  color: var(--wf-text-2);
-}
-.diet-summary-points li::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: 0.55em;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--wf-tone-food-fg);
+  font-size: var(--wf-fs-md);
 }
 .diet-summary-text {
-  font-size: var(--wf-fs-sm);
-}
-.diet-summary-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 16px;
+  font-size: var(--wf-fs-md);
 }
 /* Barra fixa: "+", campo em pílula com o ditado dentro e o envio redondo; acima das abas no celular. */
 .agent-screen .chat-dock {
   position: sticky;
   bottom: 0;
   z-index: 5;
-  margin: 0 -4px;
-  padding: 12px 4px 12px;
+  padding: 12px 0;
   background: linear-gradient(to bottom, transparent, var(--wf-bg) 16px);
 }
 .agent-screen .chat-shortcuts {
   padding: 0 0 10px;
 }
-.prompt-pill.diet {
-  color: var(--wf-green-800);
-}
 .chat-counter {
   margin: 0 0 6px auto;
   width: fit-content;
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
+  font-size: var(--wf-fs-sm);
+  font-weight: 400;
   color: var(--wf-text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -357,13 +308,13 @@
 .context-sheet {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 18px;
   margin-top: 8px;
 }
 .context-chips {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: 1fr;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -371,12 +322,14 @@
 .context-chip {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
   min-width: 0;
-  padding: 10px;
-  border-radius: 14px;
-  background: var(--wf-mint-50);
-  border: 1px solid var(--wf-mint-100);
+  padding: 8px 0;
+  border-radius: 0;
+  background: none;
+  border: 0;
+  min-height: 56px;
+  border-bottom: 1px solid var(--wf-border-soft);
 }
 .context-chip > span:last-child {
   display: flex;
@@ -384,28 +337,27 @@
   min-width: 0;
 }
 .context-chip strong {
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-lg);
   color: var(--wf-text);
 }
 .context-chip small {
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: var(--wf-fs-2xs);
-  color: var(--wf-text-2);
+  font-size: var(--wf-fs-base);
+  color: var(--wf-text-muted);
 }
 .context-chip-icon {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  color: var(--wf-green-700);
-  background: var(--wf-surface);
+  width: 26px;
+  height: 26px;
+  border-radius: 0;
+  color: var(--wf-text);
+  background: none;
 }
 .context-chip.off {
-  background: var(--wf-surface-2);
-  border-color: var(--wf-border-soft);
+  background: none;
 }
 .context-chip.off .context-chip-icon {
   color: var(--wf-text-muted);
@@ -418,75 +370,56 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
   color: var(--wf-text-2);
 }
 .context-provider svg,
 .context-lock svg {
   flex-shrink: 0;
-  color: var(--wf-green-700);
+  color: var(--wf-text);
 }
 .context-lock {
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--wf-surface-3);
+  padding: 0;
+  border-radius: 0;
+  background: none;
 }
 .context-more summary {
   cursor: pointer;
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
-  color: var(--wf-green-700);
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
+  color: var(--wf-text);
 }
 .context-more p {
   margin-top: 8px;
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
   color: var(--wf-text-2);
 }
 .context-sheet > .btn-secondary {
   align-self: flex-start;
 }
-/* No desktop, o botão "+" flutuante fica no canto inferior direito. */
+/* No computador a conversa é uma coluna de leitura, não a largura da tela. */
 @media (min-width: 801px) {
-  .agent-screen .chat-dock {
-    padding-right: 76px;
+  .agent-screen {
+    width: 100%;
+    max-width: 640px;
+    margin-inline: auto;
   }
 }
+/* No celular a barra encosta nas bordas e nas abas: o pano dos pratos passa por baixo sem sobrar dos lados. */
 @media (max-width: 800px) {
+  .agent-screen {
+    min-height: calc(100vh - 69px - 4px - 68px - env(safe-area-inset-bottom));
+  }
   .agent-screen .chat-dock {
-    bottom: calc(76px + env(safe-area-inset-bottom));
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+  .agent-screen .chat-shortcuts {
+    margin-inline: -16px;
+    padding-inline: 16px;
   }
   .chat-end {
     scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom));
-  }
-}
-@media (max-width: 380px) {
-  .context-pill summary {
-    gap: 10px;
-    padding-left: 12px;
-  }
-  .context-ring {
-    font-size: var(--wf-fs-md);
-  }
-  .context-unit {
-    font-size: var(--wf-fs-xs);
-  }
-}
-/* 320 px: os três valores só cabem com 14 px, menos respiro e sem a seta (a pílula inteira continua abrindo). */
-@media (max-width: 359px) {
-  .context-pill summary {
-    gap: 8px;
-    padding: 6px 10px;
-  }
-  .context-ring {
-    gap: 4px;
-    font-size: var(--wf-fs-base);
-  }
-  .context-pill .chevron {
-    display: none;
-  }
-}
-@media (max-width: 420px) {
-  .context-grid {
-    grid-template-columns: 1fr;
   }
 }

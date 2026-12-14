@@ -4,6 +4,7 @@ import { SETTINGS_TAB } from "../../src/lib/copy";
 import { adoptIntoAccount, type AccountInfo } from "../../src/lib/account";
 import { ADMIN_COPY, type AdminAccount, type AdminInvite } from "../../src/lib/admin";
 import type { AppState } from "../../src/types";
+import { goTab } from "./home-nav";
 
 /**
  * Painel do administrador (servidor online, só o dono): convites e contas. /api/status, /api/auth/me,
@@ -89,8 +90,12 @@ async function mockAdmin(page: Page) {
 async function putState(page: Page, state: AppState) {
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open("webfit-personal-v1", 1);
-      req.onupgradeneeded = () => req.result.createObjectStore("state");
+      const req = indexedDB.open("webfit-personal-v1", 2);
+      req.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!req.result.objectStoreNames.contains("state")) req.result.createObjectStore("state");
+        if (!req.result.objectStoreNames.contains("files")) req.result.createObjectStore("files");
+      };
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const db = req.result;
@@ -118,7 +123,7 @@ async function openSettings(page: Page, account: AccountInfo) {
   await putState(page, state);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Olá, Pessoa.", exact: true })).toBeVisible();
-  await page.getByRole("navigation").getByRole("button", { name: "Meu espaço", exact: true }).click();
+  await goTab(page, "Meu espaço");
   await page.getByRole("button", { name: SETTINGS_TAB.ariaLabel, exact: true }).click();
   await expect(page.getByRole("heading", { name: "Sua conta", exact: true })).toBeVisible();
 }

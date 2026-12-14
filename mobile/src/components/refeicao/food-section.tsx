@@ -1,4 +1,4 @@
-import { History, Info } from "lucide-react-native";
+import { History, Info } from "@/components/ui/icons";
 import type { ReactNode, Ref } from "react";
 import { Pressable, View, type LayoutChangeEvent } from "react-native";
 import { AppText } from "@/components/ui";
@@ -10,16 +10,15 @@ type TitleProps = {
   children: string;
   /** Relógio de "Seus frequentes". */
   withHistory?: boolean;
-  /** Título do prato: verde e com foco programático ("Ver prato"). */
+  /** Título do prato: com foco programático ("Ver prato"). */
   isPlate?: boolean;
   titleRef?: Ref<View>;
 };
 
-/** Título de seção em versalete (.food-section-title). */
+/** Título de seção (.food-section-title). */
 export function SectionTitle({ children, withHistory = false, isPlate = false, titleRef }: TitleProps) {
   const styles = useStyles();
   const colors = useThemeColors();
-  const color = isPlate ? colors.green800 : colors.muted;
   return (
     <View
       ref={titleRef}
@@ -29,8 +28,8 @@ export function SectionTitle({ children, withHistory = false, isPlate = false, t
       accessibilityLabel={children}
       {...(isPlate ? webAttrs({ tabIndex: -1 }) : null)}
     >
-      {withHistory ? <History size={16} color={color} /> : null}
-      <AppText size={fontSize.xs} weight={800} tracking={0.08} upper color={color} lineHeight={16}>
+      {withHistory ? <History size={18} color={colors.text} /> : null}
+      <AppText heading size={fontSize.xl}>
         {children}
       </AppText>
     </View>
@@ -59,27 +58,34 @@ export function FoodSection({ title, withHistory, head, children, onLayout }: Se
   );
 }
 
+type TacoHeadProps = {
+  /** "Tabela TACO" ou, com preparos da TBCA na lista, "Tabelas TACO e TBCA". */
+  title: string;
+  count: string;
+  onInfo: () => void;
+};
+
 /** "Tabela TACO (i) · N resultados". */
-export function TacoHead({ count, onInfo }: { count: string; onInfo: () => void }) {
+export function TacoHead({ title, count, onInfo }: TacoHeadProps) {
   const styles = useStyles();
   const colors = useThemeColors();
   return (
     <View style={styles.head}>
-      <SectionTitle>Tabela TACO</SectionTitle>
+      <SectionTitle>{title}</SectionTitle>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Sobre a Tabela TACO e as medidas caseiras"
+        accessibilityLabel="Sobre as tabelas de alimentos e as medidas caseiras"
         {...webAttrs({ "aria-haspopup": "dialog" })}
         onPress={onInfo}
         style={styles.infoHit}
       >
         {({ pressed }) => (
-          <View style={[styles.info, pressed && styles.infoPressed]}>
-            <Info size={16} color={colors.muted} />
+          <View collapsable={false} style={[styles.info, pressed && styles.infoPressed]}>
+            <Info size={18} color={colors.muted} />
           </View>
         )}
       </Pressable>
-      <AppText size={fontSize.xs} weight={600} color={colors.muted} style={styles.count}>
+      <AppText size={fontSize.md} color={colors.muted} style={styles.count}>
         {count}
       </AppText>
     </View>
@@ -87,9 +93,9 @@ export function TacoHead({ count, onInfo }: { count: string; onInfo: () => void 
 }
 
 const useStyles = makeStyles((colors) => ({
-  section: { gap: 10 },
-  list: { gap: 10 },
-  title: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 4 },
+  section: { gap: 4 },
+  list: { gap: 0 },
+  title: { flexDirection: "row", alignItems: "center", gap: 8 },
   head: { flexDirection: "row", alignItems: "center", gap: 6 },
   /** Toque de 44 px em volta do círculo de 32 (sem hitSlop, que o web ignora), sem mudar o layout. */
   infoHit: { width: 44, height: 44, margin: -6, alignItems: "center", justifyContent: "center" },

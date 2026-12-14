@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { Printer } from "lucide-react";
+import { Printer } from "../icons";
 import { useApp } from "../../lib/context";
 import { localDate } from "../../lib/domain";
 import {

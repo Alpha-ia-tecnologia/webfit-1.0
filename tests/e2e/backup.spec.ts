@@ -7,7 +7,7 @@ async function readState(page: Page) {
   return page.evaluate(
     async () =>
       new Promise<any>((resolve, reject) => {
-        const request = indexedDB.open("webfit-personal-v1", 1);
+        const request = indexedDB.open("webfit-personal-v1", 2);
         request.onsuccess = () => {
           const database = request.result;
           const transaction = database.transaction("state", "readonly");

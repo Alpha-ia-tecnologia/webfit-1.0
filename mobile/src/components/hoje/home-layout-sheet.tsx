@@ -1,6 +1,6 @@
-import { ArrowDown, ArrowUp, SlidersHorizontal } from "lucide-react-native";
+import { ArrowDown, ArrowUp, Phosphor } from "@/components/ui/icons";
 import { useState } from "react";
-import { Pressable, Switch, View } from "react-native";
+import { Pressable, View } from "react-native";
 import {
   moveHomeSection,
   parseHomeLayout,
@@ -9,10 +9,11 @@ import {
   type HomeSection,
   type HomeSectionKey,
 } from "@shared/lib/home-layout";
-import { AppText, Button, IconButton, Sheet } from "@/components/ui";
+import { isHomeRow } from "@shared/lib/home-tools";
+import { AppText, Button, IconButton, Sheet, Switch } from "@/components/ui";
 import { useApp } from "@/state/app-context";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 
 type EditorProps = {
   unavailable: readonly HomeSectionKey[];
@@ -34,22 +35,15 @@ function SectionRow({
 }) {
   const styles = useStyles();
   const colors = useThemeColors();
-  // No export web o polegar ligado usaria o verde-azulado padrão do react-native-web (fora dos tokens);
-  // `activeThumbColor` não está nos tipos do React Native e o aparelho o ignora.
-  const webSwitch: object = { activeThumbColor: colors.white };
   return (
     <View style={styles.row} testID={`home-layout-${section.key}`}>
       <Switch
         accessibilityLabel={`Mostrar ${section.label}`}
         value={!section.isHidden}
         onValueChange={onToggle}
-        trackColor={{ false: colors.border, true: colors.green500 }}
-        thumbColor={colors.white}
-        {...webSwitch}
       />
       <AppText
-        size={fontSize.sm}
-        weight={700}
+        size={fontSize.lg}
         color={section.isHidden ? colors.muted : colors.text}
         style={[styles.name, section.isHidden && styles.nameHidden]}
       >
@@ -70,8 +64,9 @@ function LayoutEditor({ unavailable, onClose }: EditorProps) {
   const { state, commit } = useApp();
   const [sections, setSections] = useState<HomeSection[]>(() => parseHomeLayout(state.profile?.homeLayout));
   const [isBusy, setBusy] = useState(false);
-  const shown = sections.filter((s) => !unavailable.includes(s.key));
-  const kept = sections.filter((s) => unavailable.includes(s.key));
+  const isListed = (s: HomeSection) => isHomeRow(s.key) && !unavailable.includes(s.key);
+  const shown = sections.filter(isListed);
+  const kept = sections.filter((s) => !isListed(s));
   const update = (next: HomeSection[]) => setSections([...next, ...kept]);
   const save = async () => {
     const next = serializeHomeLayout(sections);
@@ -99,9 +94,9 @@ function LayoutEditor({ unavailable, onClose }: EditorProps) {
   return (
     <View style={styles.editor}>
       <AppText size={fontSize.sm} color={colors.muted}>
-        A semana, os anéis e o próximo passo ficam sempre no topo.
+        A ordem da gaveta do Hoje.
       </AppText>
-      <View style={styles.list}>
+      <View>
         {shown.map((section, i) => (
           <SectionRow
             key={section.key}
@@ -122,9 +117,9 @@ function LayoutEditor({ unavailable, onClose }: EditorProps) {
 }
 
 /**
- * "Editar Hoje" (HOJE-01): subir, descer e ocultar as seções abaixo dos anéis.
- * Salva em profile.homeLayout; "Desfazer" devolve a ordem anterior. Seções que não se aplicam
- * (medicação sem caneta) ficam fora da lista, guardadas no fim da ordem.
+ * "Editar Hoje" (HOJE-01): subir, descer e ocultar os combinados e os atalhos abaixo da mesa.
+ * Salva em profile.homeLayout; "Desfazer" devolve a ordem anterior. O que não se aplica (medicação sem
+ * caneta) ou já está na mesa (refeições e água) fica fora da lista, guardado no fim da ordem.
  */
 export function HomeLayoutSheet({ visible, unavailable = [], onClose }: Partial<EditorProps> & { visible: boolean; onClose: () => void }) {
   return (
@@ -134,7 +129,7 @@ export function HomeLayoutSheet({ visible, unavailable = [], onClose }: Partial<
   );
 }
 
-/** Pílula no fim do Hoje que abre o "Editar Hoje". */
+/** Botão de texto no fim do Hoje que abre o "Editar Hoje". */
 export function EditHomeButton({ onPress }: { onPress: () => void }) {
   const styles = useStyles();
   const colors = useThemeColors();
@@ -143,49 +138,30 @@ export function EditHomeButton({ onPress }: { onPress: () => void }) {
       accessibilityRole="button"
       accessibilityLabel="Editar Hoje"
       onPress={onPress}
-      style={({ pressed }) => [styles.edit, pressed && styles.editPressed]}
+      style={({ pressed }) => [styles.open, pressed && styles.openPressed]}
     >
-      <SlidersHorizontal size={16} color={colors.text2} />
-      <AppText size={fontSize.sm} weight={700} color={colors.text2}>
-        Editar Hoje
-      </AppText>
+      <Phosphor name="slidersHorizontal" size={20} color={colors.text} />
+      <AppText size={fontSize.md}>Editar Hoje</AppText>
     </Pressable>
   );
 }
 
 const useStyles = makeStyles((colors) => ({
+  open: { alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, paddingHorizontal: 4 },
+  openPressed: { opacity: 0.6 },
   editor: { gap: 16 },
-  list: { gap: 8 },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-    minHeight: 56,
+    minHeight: 60,
     paddingVertical: 6,
-    paddingLeft: 12,
-    paddingRight: 8,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    backgroundColor: colors.surface3,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderSoft,
   },
   name: { flex: 1, minWidth: 0 },
   nameHidden: { textDecorationLine: "line-through" },
   moves: { flexDirection: "row", gap: 4 },
   actions: { flexDirection: "row", gap: 10 },
   action: { flex: 1 },
-  edit: {
-    alignSelf: "center",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    minHeight: 44,
-    paddingVertical: 8,
-    paddingHorizontal: 16,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  editPressed: { borderColor: colors.mint200, backgroundColor: colors.mint50 },
 }));

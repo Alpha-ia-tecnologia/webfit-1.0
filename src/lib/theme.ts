@@ -58,9 +58,9 @@ export function themeAttribute(pref: ThemePref): ThemeName | null {
   return null;
 }
 
-/** Um valor por tema, criado sob demanda e reaproveitado (estilos do RN em makeStyles). */
-export function memoByScheme<T>(build: (scheme: ThemeName) => T): (scheme: ThemeName) => T {
-  const cache = new Map<ThemeName, T>();
+/** Um valor por tema (ou aparência do RN), criado sob demanda e reaproveitado (estilos em makeStyles). */
+export function memoByScheme<T, S extends string = ThemeName>(build: (scheme: S) => T): (scheme: S) => T {
+  const cache = new Map<S, T>();
   return (scheme) => {
     if (cache.has(scheme)) return cache.get(scheme) as T;
     const value = build(scheme);

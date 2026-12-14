@@ -1,4 +1,4 @@
-import { Check } from "lucide-react-native";
+import { Check } from "@/components/ui/icons";
 import { useEffect, useRef } from "react";
 import { Pressable, View } from "react-native";
 import { SELECT_FACES, SELECT_HINTS, SELECT_ICONS, SELECT_LAYOUT } from "@shared/data/anamneseOptions";
@@ -10,7 +10,7 @@ import { makeStyles, useThemeColors } from "@/theme/theme";
 import { fontSize } from "@/theme/tokens";
 import { ChoiceChip, useChoiceGrid, useIsNarrowGrid } from "./choice-chip";
 import { CHOICE_ICON, FACE_ICON } from "./icons";
-import { QBlock, QHelpLine } from "./q-block";
+import { QBlock, useQuestionScale } from "./q-block";
 import type { AboutSlot } from "./stage-about";
 
 /** Etiqueta da sugestão de nível de atividade (só uma etiqueta; nunca marca sozinha). */
@@ -45,7 +45,8 @@ export function ChoiceCards({ field, value, error, suggested, focusChecked, abou
   // Sem descrições nas opções, as respostas curtas (Sim/Não, Boa/Regular) viram pílulas.
   const isPills = Object.keys(hints).length === 0;
   const isNarrow = useIsNarrowGrid();
-  const choiceGrid = useChoiceGrid();
+  const isPage = useQuestionScale() !== "base";
+  const choiceGrid = useChoiceGrid(isPage && !isPills && !faces);
   const checked = useRef<View>(null);
   useEffect(() => {
     if (focusChecked) focusNode(checked.current);
@@ -61,7 +62,8 @@ export function ChoiceCards({ field, value, error, suggested, focusChecked, abou
       prompt={field.prompt}
       optional={field.optional}
       error={error}
-      help={<QHelpLine text={field.hint ?? "Escolha uma"} about={about?.button} />}
+      help={field.hint}
+      about={about?.button}
       panel={about?.panel}
       hasHeadMargin={false}
     >
@@ -134,7 +136,6 @@ function BinaryChoice({ field, value, hints, icons, isInvalid, onChange }: Binar
         {tiles.map(([option, label]) => {
           const Icon = CHOICE_ICON[icons[option]!];
           const isOn = value === option;
-          const isSim = option === "sim";
           return (
             <RadioCard
               key={option}
@@ -148,18 +149,16 @@ function BinaryChoice({ field, value, hints, icons, isInvalid, onChange }: Binar
               accessibilityLabel={hints[option] ? `${label}, ${hints[option]}` : label}
               isInvalid={isInvalid}
               media={
-                <View style={[styles.media, isSim && styles.mediaSim]}>
-                  <Icon size={24} color={isSim ? colors.green700 : colors.text2} />
-                </View>
+                <Icon size={28} color={isOn ? colors.white : colors.text} />
               }
               title={
-                <AppText heading size={fontSize["2xl"]} weight={800} lineHeight={30} color={isOn ? colors.green800 : colors.text}>
+                <AppText heading size={fontSize["2xl"]} lineHeight={30} color={isOn ? colors.white : colors.text}>
                   {label}
                 </AppText>
               }
               subtitle={
                 hints[option] ? (
-                  <AppText size={fontSize.sm} weight={700} lineHeight={18} color={colors.green700}>
+                  <AppText size={fontSize.sm} color={isOn ? colors.onFillSoft : colors.muted}>
                     {hints[option]}
                   </AppText>
                 ) : undefined
@@ -181,8 +180,8 @@ function BinaryChoice({ field, value, hints, icons, isInvalid, onChange }: Binar
             onPress={() => onChange(option)}
             style={({ pressed }) => [styles.textRadio, isOn && styles.textRadioOn, pressed && styles.pressed]}
           >
-            {isOn ? <Check size={16} strokeWidth={3} color={colors.green700} /> : null}
-            <AppText size={fontSize.base} weight={isOn ? 700 : 600} color={isOn ? colors.green700 : colors.muted}>
+            {isOn ? <Check size={16} strokeWidth={3} color={colors.white} /> : null}
+            <AppText size={fontSize.md} color={isOn ? colors.white : colors.text}>
               {label}
             </AppText>
           </Pressable>
@@ -216,8 +215,8 @@ function FaceCard({ label, face, isOn, onPress, ref }: FaceProps) {
       onPress={onPress}
       style={({ pressed }) => [styles.face, isOn && styles.faceOn, pressed && styles.pressed]}
     >
-      <Icon size={24} color={isOn ? colors.green700 : colors.text2} />
-      <AppText size={fontSize.sm} weight={600} lineHeight={17} color={isOn ? colors.text : colors.text2} align="center">
+      <Icon size={28} color={isOn ? colors.white : colors.text} />
+      <AppText size={fontSize.md} color={isOn ? colors.white : colors.text} align="center">
         {label}
       </AppText>
     </Pressable>
@@ -227,14 +226,32 @@ function FaceCard({ label, face, isOn, onPress, ref }: FaceProps) {
 const useStyles = makeStyles((colors) => ({
   group: { gap: 8 },
   faces: { flexDirection: "row", gap: 8 },
-  face: { flex: 1, minHeight: FACE_MIN_HEIGHT, alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 10, paddingHorizontal: 6, borderRadius: 16, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-  faceOn: { borderColor: colors.green500, backgroundColor: colors.mint50, boxShadow: "inset 0px 0px 0px 1px " + colors.green500 },
+  face: {
+    flex: 1,
+    minHeight: FACE_MIN_HEIGHT,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    backgroundColor: colors.surface2,
+  },
+  faceOn: { backgroundColor: colors.fill },
   pressed: { transform: [{ scale: 0.98 }] },
   // .choice-binary: blocos em 2 colunas iguais e o rádio em texto centralizado embaixo.
-  binary: { alignItems: "center", gap: 10 },
+  binary: { alignItems: "flex-start", gap: 10 },
   tiles: { flexDirection: "row", gap: 12, alignSelf: "stretch" },
-  media: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface2 },
-  mediaSim: { backgroundColor: colors.mint100 },
-  textRadio: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44, paddingHorizontal: 14, borderRadius: 999 },
-  textRadioOn: { backgroundColor: colors.mint50 },
+
+  textRadio: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: colors.surface2,
+  },
+  textRadioOn: { backgroundColor: colors.fill },
 }));

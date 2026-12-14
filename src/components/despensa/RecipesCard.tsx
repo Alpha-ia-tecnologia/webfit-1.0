@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ChefHat, RotateCcw } from "lucide-react";
+import { ChefHat, RotateCcw } from "../icons";
 import type { AppState, KitchenBasicKey } from "../../types";
 import { RecipeGenerateSheet } from "./RecipeGenerateSheet";
 import { RecipeList } from "./RecipeList";

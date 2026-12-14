@@ -1,9 +1,12 @@
 import { useId, useState, type ReactNode } from "react";
-import { Ban, ChefHat, Info, Leaf, Sparkles, Stethoscope, Target } from "lucide-react";
-import { donutArcs } from "../../lib/charts";
+import { Ban, ChefHat, Info, Leaf, Sparkles, Stethoscope, Target } from "../icons";
 import { macroShare } from "../../lib/diary-day";
 import type { DietChip } from "../../lib/diet";
 import { fmtNumber } from "../../lib/format";
+import { partLine, type PlanEnergy } from "../../lib/plan-energy";
+import { MacroBar } from "../meal/MacroBar";
+import { CountUp } from "../Metric";
+import { PlanEnergyBar } from "./PlanEnergyBar";
 
 const CHIP_ICON: Record<DietChip["kind"], typeof Target> = {
   goal: Target,
@@ -23,60 +26,21 @@ export interface DayGoal {
   fat: number | null;
 }
 
-const DONUT = 66;
-const DONUT_RADIUS = 28;
-const DONUT_WIDTH = 10;
-const DONUT_GAP = 3;
 const MACROS = [
-  { key: "protein", letter: "P", name: "Proteínas" },
-  { key: "carbs", letter: "C", name: "Carboidratos" },
-  { key: "fat", letter: "G", name: "Gorduras" },
+  { key: "protein", name: "Proteínas" },
+  { key: "carbs", name: "Carboidratos" },
+  { key: "fat", name: "Gorduras" },
 ] as const;
-
-/** Rosca das metas: fatias P/C/G nas cores fixas e a parte da proteína no centro (sem kcal). */
-function ProteinDonut({ share }: { share: { protein: number; carbs: number; fat: number } }) {
-  const values = MACROS.map((m) => share[m.key]);
-  const arcs = donutArcs(DONUT_RADIUS, values, DONUT_GAP);
-  const c = DONUT / 2;
-  return (
-    <figure
-      className="plan-day-donut"
-      role="img"
-      aria-label={`Proteínas: ${share.protein}% da meta do dia`}
-    >
-      <svg viewBox={`0 0 ${DONUT} ${DONUT}`} aria-hidden="true">
-        {MACROS.map((m, i) =>
-          arcs[i]!.length > 0 ? (
-            <circle
-              key={m.key}
-              cx={c}
-              cy={c}
-              r={DONUT_RADIUS}
-              fill="none"
-              stroke={`var(--wf-macro-${m.key})`}
-              strokeWidth={DONUT_WIDTH}
-              strokeDasharray={`${arcs[i]!.length} 1000`}
-              strokeDashoffset={arcs[i]!.offset}
-              transform={`rotate(-90 ${c} ${c})`}
-            />
-          ) : null,
-        )}
-      </svg>
-      <span className="plan-day-donut-center" aria-hidden="true">
-        <strong>{share.protein}%</strong>
-        <small>Prot.</small>
-      </span>
-    </figure>
-  );
-}
 
 type Props = {
   hasPlan: boolean;
   /** "hoje", "ontem", "há 3 dias" (data do plano). */
   updatedAt: string | null;
-  /** Metas do dia; null no perfil sensível (sem números nem rosca). */
+  /** Metas do dia; null no perfil sensível (sem números nem barra). */
   goal: DayGoal | null;
   hideCalories: boolean;
+  /** A parte de cada refeição no gasto do dia; null sem conta confiável ou sem calorias à mostra. */
+  energy: PlanEnergy | null;
   chips: readonly DietChip[];
   /** Linha "2 de 5 refeições hoje" com os horários (só com plano estruturado de hoje). */
   progress: ReactNode;
@@ -87,8 +51,8 @@ type Props = {
 };
 
 /**
- * Cabeçalho do dia da dieta (fidelidade "Minha dieta"): selo do agente com a data, a meta do dia em
- * destaque com os macros e a rosca, os chips de personalização e a linha "2 de 5 refeições hoje".
+ * Cabeçalho do dia da dieta: quem fez e quando, a meta do dia em número grande com a barra dos macros,
+ * o que ela considera e a linha "2 de 5 refeições hoje".
  * Números só das metas (dailyTargets) e do diário; nada com calorias ocultas nem no perfil sensível.
  */
 export function PlanDayHeader({
@@ -96,12 +60,16 @@ export function PlanDayHeader({
   updatedAt,
   goal,
   hideCalories,
+  energy,
   chips,
   progress,
   about,
   children,
 }: Props) {
   const [isInfoOpen, setInfoOpen] = useState(false);
+  /** Refeição tocada na barra: o número grande passa a ser o dela. */
+  const [pickedIndex, setPicked] = useState<number | null>(null);
+  const picked = energy?.parts.find((part) => part.index === pickedIndex) ?? null;
   const infoId = useId();
   const titleId = useId();
   const grams = goal && goal.protein !== null && goal.carbs !== null && goal.fat !== null
@@ -147,25 +115,29 @@ export function PlanDayHeader({
           <div className="plan-day-goal-text">
             {kcal !== null ? (
               <div className="plan-day-kcal">
-                <strong>{fmtNumber(kcal)}</strong>
-                <span>kcal/dia</span>
+                <strong>
+                  <CountUp value={picked?.calories ?? kcal} />
+                </strong>
+                <span>kcal</span>
+                {/* Linha própria: trocar de refeição não empurra a barra. */}
+                <p>{picked ? partLine(picked) : "meta do dia"}</p>
               </div>
             ) : (
               <div className="plan-day-kcal is-label">Sua meta do dia</div>
             )}
+            {energy && kcal !== null && <PlanEnergyBar energy={energy} picked={pickedIndex} onPick={setPicked} />}
+            {share && <MacroBar share={share} size="lg" label={`Proteínas: ${share.protein}% da meta do dia`} />}
             {grams && (
               <ul className="plan-day-macros" aria-label="Macronutrientes do dia">
                 {MACROS.map((m) => (
                   <li key={m.key}>
                     <i className={`is-${m.key}`} aria-hidden="true" />
-                    <span aria-hidden="true">{m.letter}</span>
-                    <span className="sr-only">{m.name}</span> {fmtNumber(grams[m.key])} g
+                    {m.name} {fmtNumber(grams[m.key])} g
                   </li>
                 ))}
               </ul>
             )}
           </div>
-          {share && <ProteinDonut share={share} />}
         </div>
       )}
       <ul className="diet-chips" aria-label="Personalização da dieta">

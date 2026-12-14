@@ -1,11 +1,10 @@
-import { LinearGradient } from "expo-linear-gradient";
-import { ArrowLeftRight, MessageCircle, Plus, SlidersHorizontal } from "lucide-react-native";
-import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { ArrowLeftRight, MessageCircle, Plus, SlidersHorizontal } from "@/components/ui/icons";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import type { DietSlot } from "@shared/lib/diet-plan";
 import { PLAN_DAY_COPY } from "@shared/lib/diet-week";
 import { AppText } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, gradients, horizontal, shadows } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 
 /** Abaixo desta largura (o @media 359px do web) os dois botões ficam um sobre o outro. */
 const STACK_BELOW_WIDTH = 360;
@@ -26,7 +25,7 @@ export interface PlanMealHandlers {
 /**
  * "+ Registrar": registra do plano com Desfazer (itens na TACO, sem alérgeno) ou abre a revisão. primary = a
  * próxima refeição (preenchido); outline = futura ou passada (sem cobrança). compact = a passada recolhida,
- * 34 px no cabeçalho do cartão (44 px de toque), sem o "+".
+ * 38 px no cabeçalho do cartão (44 px de toque), sem o "+".
  */
 export function MealRegisterButton({
   slot,
@@ -62,16 +61,8 @@ export function MealRegisterButton({
             handlers.isBusy && styles.busy,
           ]}
         >
-          {isPrimary ? (
-            <LinearGradient colors={gradients.button} start={horizontal.start} end={horizontal.end} style={[StyleSheet.absoluteFill, styles.fill]} />
-          ) : null}
-          {/* Numa View: no web o gradiente absoluto cobriria o <svg> solto. */}
-          {compact ? null : (
-            <View>
-              <Plus size={18} strokeWidth={2.5} color={ink} />
-            </View>
-          )}
-          <AppText size={fontSize.sm} weight={compact ? 700 : 800} color={ink}>
+          {compact ? null : <Plus size={18} strokeWidth={2.5} color={ink} />}
+          <AppText size={compact ? fontSize.base : fontSize.md} color={ink} numberOfLines={1}>
             {PLAN_DAY_COPY.eat}
           </AppText>
         </View>
@@ -93,8 +84,8 @@ export function MealAdjustButton({ slot, handlers }: { slot: DietSlot; handlers:
       onPress={handlers.onAdjust}
       style={({ pressed }) => [styles.adjust, pressed && styles.pressedText, handlers.isBusy && styles.busy]}
     >
-      <SlidersHorizontal size={14} color={colors.text2} />
-      <AppText size={fontSize.sm} weight={700} color={colors.text2}>
+      <SlidersHorizontal size={16} color={colors.muted} />
+      <AppText size={fontSize.base} color={colors.muted}>
         {PLAN_DAY_COPY.adjust}
       </AppText>
     </Pressable>
@@ -109,11 +100,14 @@ export function MealActions({
   slot,
   handlers,
   register,
+  isNext = false,
 }: {
   slot: DietSlot;
   handlers: PlanMealHandlers;
   /** null = sem "Registrar" aqui (passada: ele fica no cabeçalho do cartão). */
   register: "primary" | "outline" | null;
+  /** A próxima fica sobre o fundo verde-claro: a troca vai no branco da página. */
+  isNext?: boolean;
 }) {
   const styles = useStyles();
   const colors = useThemeColors();
@@ -130,9 +124,9 @@ export function MealActions({
           {second ? (
             <Pressable accessibilityRole="button" accessibilityLabel={second.name} onPress={second.onPress} style={isStacked ? undefined : styles.grow}>
               {({ pressed }) => (
-                <View style={[styles.button, styles.swap, pressed && styles.pressed]}>
+                <View style={[styles.button, isNext ? styles.onWash : styles.outline, pressed && styles.pressed]}>
                   <second.icon size={16} color={colors.text} />
-                  <AppText size={fontSize.sm} weight={800} numberOfLines={1}>
+                  <AppText size={fontSize.md} numberOfLines={1}>
                     {second.label}
                   </AppText>
                 </View>
@@ -152,28 +146,27 @@ const useStyles = makeStyles((colors) => ({
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
   stacked: { flexDirection: "column", alignItems: "stretch" },
   grow: { flex: 1, minWidth: 0 },
-  /** 44 px de altura, raio 14, texto de 13 px (os dois cabem lado a lado a 390 px). */
+  /** 44 px de altura; os dois cabem lado a lado a 390 px. */
   button: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
+    gap: 5,
     minHeight: 44,
-    paddingHorizontal: 6,
+    paddingHorizontal: 8,
     borderRadius: 14,
-    overflow: "hidden",
   },
-  swap: { backgroundColor: colors.surface2 },
-  primary: { boxShadow: shadows.card },
-  outline: { borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.surface },
-  fill: { borderRadius: 14 },
-  /** Passada recolhida: 34 px visíveis dentro de 44 de toque. */
+
+  primary: { backgroundColor: colors.fill },
+  outline: { backgroundColor: colors.surface2 },
+
+  /** Passada recolhida: 38 px visíveis dentro de 44 de toque. */
   compactHit: { minHeight: 44, justifyContent: "center" },
   compact: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 34,
+    minHeight: 38,
     paddingHorizontal: 12,
     borderRadius: 12,
   },
@@ -181,4 +174,5 @@ const useStyles = makeStyles((colors) => ({
   pressed: { transform: [{ scale: 0.97 }] },
   pressedText: { opacity: 0.7 },
   busy: { opacity: 0.6 },
+  onWash: { backgroundColor: colors.bg },
 }));

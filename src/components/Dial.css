@@ -1,0 +1,60 @@
+/* Anel que se gira: um valor por volta, com o miolo livre para o número ou o prato. */
+.dial {
+  position: relative;
+  width: min(280px, 100%);
+  margin-inline: auto;
+  aspect-ratio: 1;
+}
+.dial svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.dial-track,
+.dial-arc {
+  fill: none;
+  stroke: var(--wf-mesa-line);
+  stroke-width: 10;
+}
+.dial-arc {
+  stroke: var(--dial);
+  stroke-linecap: round;
+}
+.dial-knob {
+  cursor: grab;
+  outline: none;
+  touch-action: none;
+}
+.dial-knob:active {
+  cursor: grabbing;
+}
+.dial-hit {
+  fill: transparent;
+}
+.dial-grip {
+  fill: var(--wf-mesa-panel);
+  stroke: var(--dial);
+  stroke-width: 4;
+}
+.dial-knob:focus-visible .dial-grip {
+  stroke-width: 8;
+}
+.dial-lines {
+  fill: none;
+  stroke: var(--dial);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+/* O miolo não cobre o anel: só o que está dentro dele recebe o toque. */
+.dial-center {
+  position: absolute;
+  inset: 22%;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  pointer-events: none;
+}
+.dial-center > * {
+  pointer-events: auto;
+}

@@ -6,10 +6,9 @@ import {
   ClipboardList,
   Droplets,
   LineChart,
-  Sprout,
   Trash2,
   UtensilsCrossed,
-} from "lucide-react";
+} from "../icons";
 import { HABIT_SUGGESTIONS } from "../../data/habit-suggestions";
 import { motion as motionTokens } from "../../design/tokens";
 import { useApp } from "../../lib/context";
@@ -94,10 +93,6 @@ export function StarterHome({
   return (
     <div className="starter-entry">
       <div className="starter-intro">
-        <span className="starter-mark" aria-hidden="true">
-          <Sprout size={28} />
-        </span>
-        <p className="eyebrow">Um pequeno passo por dia</p>
         <h1>Olá, {firstName}.</h1>
         <p className="muted">
           Registre o que você fez hoje. Amanhã é uma nova oportunidade de

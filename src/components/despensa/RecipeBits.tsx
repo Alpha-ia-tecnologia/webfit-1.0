@@ -1,9 +1,9 @@
-import { Clock, Thermometer, Timer, Users, Utensils, type LucideIcon } from "lucide-react";
+import { Clock, Thermometer, Timer, Users, Utensils, type AppIcon } from "../icons";
 import { recipeChips, stepExtras } from "../../lib/recipe-set";
 import type { RecipeCard } from "../../types";
 
 /** Refeição, tempo e rendimento, na ordem de recipeChips. */
-const CHIP_ICONS: LucideIcon[] = [Utensils, Clock, Users];
+const CHIP_ICONS: AppIcon[] = [Utensils, Clock, Users];
 
 export function RecipeChips({ card }: { card: RecipeCard }) {
   return (
@@ -25,7 +25,7 @@ export function RecipeChips({ card }: { card: RecipeCard }) {
 export function StepExtras({ step }: { step: RecipeCard["passos"][number] }) {
   const texts = stepExtras(step);
   if (!texts.length) return null;
-  const icons: LucideIcon[] = [
+  const icons: AppIcon[] = [
     ...(step.timerMin !== null ? [Timer] : []),
     ...(step.temperaturaC !== null ? [Thermometer] : []),
   ];

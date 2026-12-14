@@ -3,79 +3,155 @@
   gap: 18px;
 }
 
-/* ---------- Água: número grande, ±50 ml e tamanhos comuns ---------- */
+/* ---------- Água: o copo, o número grande e os tamanhos comuns (sempre em .mesa-sheet) ---------- */
 .water-editor {
   display: grid;
-  justify-items: center;
-  gap: 12px;
+  gap: 20px;
 }
-.water-editor-label {
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
-  color: var(--wf-text-2);
+.water-pour {
+  display: grid;
+  grid-template-columns: clamp(76px, 29vw, 112px) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(12px, 5vw, 22px);
+}
+.water-glass-big {
+  display: block;
+  width: 100%;
+}
+.water-glass-rim {
+  fill: var(--wf-mesa-glass-rim);
+}
+.water-glass-back {
+  fill: var(--wf-mesa-glass);
+}
+.water-glass-level {
+  transition: transform 0.35s var(--wf-ease);
+}
+.water-glass-water {
+  fill: var(--wf-mesa-water-deep);
+}
+.water-glass-surface {
+  fill: color-mix(in srgb, var(--wf-mesa-water-deep) 64%, var(--wf-mesa-plate));
+}
+.water-pour-side {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
 }
 .water-editor-row {
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
   align-items: center;
-  gap: 12px;
-  width: 100%;
-  max-width: 320px;
 }
 .water-step {
   display: grid;
   place-items: center;
-  width: 48px;
+  width: 44px;
   height: 48px;
-  border-radius: 50%;
-  border: 1px solid var(--wf-tone-water-border);
-  background: var(--wf-tone-water-bg);
-  color: var(--wf-tone-water-fg);
-  transition:
-    transform var(--wf-spring-snappy-duration) var(--wf-spring-snappy),
-    background 0.2s;
+  border-radius: 12px;
+  color: var(--wf-mesa-ink);
+  transition: transform var(--wf-spring-snappy-duration) var(--wf-spring-snappy);
 }
-.water-step:hover:not(:disabled) {
-  background: var(--wf-sky-100);
+.water-step:hover:not(:disabled),
+.water-tool:hover {
+  background: var(--wf-mesa-water-wash);
 }
 .water-step:active:not(:disabled) {
   transform: scale(0.9);
 }
-.water-editor-big {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 6px;
-}
-.water-editor-big input {
-  width: 5ch;
-  /* Onde houver suporte, o campo abraça o número (3 a 4 dígitos). */
-  field-sizing: content;
-  min-width: 3ch;
-  padding: 4px 6px;
-  border-radius: var(--wf-radius-md);
-  border-color: transparent;
-  background: var(--wf-surface-3);
+.water-editor-row input {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
   text-align: center;
-  font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-6xl);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
-  color: var(--wf-tone-water-fg);
-  font-variant-numeric: tabular-nums;
+  font-family: inherit;
+  font-size: var(--wf-fs-hero);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--wf-mesa-ink);
   appearance: textfield;
   -moz-appearance: textfield;
 }
-.water-editor-big input::-webkit-outer-spin-button,
-.water-editor-big input::-webkit-inner-spin-button {
+.water-editor-row input:focus {
+  background: var(--wf-mesa-water-wash);
+}
+.water-editor-row input::-webkit-outer-spin-button,
+.water-editor-row input::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
-.water-editor-big > span {
+.water-unit {
+  grid-column: 2;
   font-size: var(--wf-fs-lg);
-  font-weight: 700;
-  color: var(--wf-text-muted);
+  line-height: 1.2;
+  text-align: center;
+  color: var(--wf-mesa-ink-2);
+}
+.water-hold {
+  min-height: 50px;
+  padding: 0 8px;
+  border-radius: 12px;
+  background: var(--wf-mesa-water-wash);
+  color: var(--wf-mesa-ink);
+  font-size: var(--wf-fs-lg);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.water-hold.is-pouring {
+  background: var(--wf-mesa-water-deep);
+  color: var(--wf-mesa-plate-ink);
+}
+.water-presets {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin-inline: -6px;
+}
+.water-presets button {
+  min-height: 46px;
+  padding: 0;
+  color: var(--wf-mesa-ink);
+  font-size: var(--wf-fs-lg);
+}
+.water-presets button[aria-pressed="true"] {
+  box-shadow: inset 0 -3px var(--wf-mesa-water-deep);
+}
+.water-when {
+  margin: 0;
+  font-size: var(--wf-fs-md);
+  text-align: center;
+  color: var(--wf-mesa-ink-2);
+}
+.water-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.water-foot .btn {
+  flex: 1;
+  min-height: 54px;
+}
+.water-tool {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 50px;
+  height: 54px;
+  border-radius: 14px;
+  color: var(--wf-mesa-ink);
+}
+.water-tool[aria-expanded="true"] {
+  background: var(--wf-mesa-water-wash);
+}
+.mesa-sheet :is(.water-step, .water-tool, .water-hold, .water-presets button):focus-visible {
+  outline: 3px solid var(--wf-mesa-ink);
+  outline-offset: 0;
 }
 
 /* ---------- Chips (volumes, sono, marcadores) ---------- */
@@ -91,27 +167,39 @@
 .entry-chips button {
   min-height: 40px;
   padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--wf-border);
-  background: var(--wf-surface);
-  color: var(--wf-text-2);
-  font-size: var(--wf-fs-sm);
-  font-weight: 700;
+  border-radius: 12px;
+  border: 0;
+  background: var(--wf-surface-2);
+  color: var(--wf-text);
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 .entry-chips button:hover {
-  border-color: var(--wf-mint-200);
-  background: var(--wf-mint-50);
+  background: var(--wf-mesa-wash);
 }
 .entry-chips button[aria-pressed="true"] {
-  border-color: var(--wf-accent-fill);
   background: var(--wf-accent-fill);
   color: var(--wf-white);
 }
-.water-editor .entry-chips button[aria-pressed="true"] {
-  border-color: var(--wf-sky-600);
-  background: var(--wf-sky-600);
+/* No visual da mesa, data e horário são uma linha de texto com a ação sublinhada. */
+html[data-mesa] .when-summary {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
+}
+html[data-mesa] .when-toggle {
+  padding-inline: 0;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+html[data-mesa] .when-toggle svg {
+  display: none;
 }
 
 /* ---------- Bem-estar ---------- */
@@ -128,9 +216,9 @@
 .entry-fieldset legend {
   padding: 0;
   margin-bottom: 10px;
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
-  color: var(--wf-text-2);
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
+  color: var(--wf-text);
 }
 .mood-options {
   display: grid;
@@ -142,37 +230,41 @@
   justify-items: center;
   gap: 6px;
   padding: 8px 2px;
-  border-radius: var(--wf-radius-md);
-  border: 2px solid transparent;
+  border-radius: 14px;
+  border: 0;
   cursor: pointer;
   transition:
     transform var(--wf-spring-snappy-duration) var(--wf-spring-snappy),
     background 0.2s,
     border-color 0.2s;
 }
+/* Cinco rostos cabem em 320 px: abaixo disso de largura, o desenho encolhe com a coluna. */
+.mood-option svg {
+  width: min(48px, 100%);
+  height: auto;
+}
 .mood-option span {
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
+  font-size: var(--wf-fs-sm);
+  font-weight: 400;
   line-height: 1.2;
   text-align: center;
   color: var(--wf-text-muted);
 }
 .mood-option:hover {
-  background: var(--wf-surface-3);
+  background: var(--wf-mesa-wash);
 }
 .mood-option:active {
   transform: scale(0.94);
 }
 .mood-option:has(input:checked) {
-  border-color: var(--wf-green-600);
-  background: var(--wf-mint-50);
+  background: var(--wf-surface-2);
 }
 .mood-option:has(input:checked) span {
   color: var(--wf-text);
-  font-weight: 700;
+  font-weight: 400;
 }
 .mood-option:has(input:focus-visible) {
-  outline: 3px solid rgb(0 208 132 / 0.45);
+  outline: 3px solid var(--wf-focus-ring);
   outline-offset: 2px;
 }
 
@@ -191,7 +283,7 @@
   background: var(--wf-surface-3);
   border: 1px solid var(--wf-border-soft);
   font-size: var(--wf-fs-sm);
-  font-weight: 600;
+  font-weight: 400;
   color: var(--wf-text-2);
 }
 .when-summary > svg {
@@ -209,14 +301,26 @@
   padding: 6px 10px;
   border-radius: 999px;
   font-size: var(--wf-fs-sm);
-  font-weight: 700;
+  font-weight: 400;
   color: var(--wf-green-700);
 }
 .when-toggle:hover {
   background: var(--wf-mint-50);
 }
 
+@media (max-width: 359px) {
+  .water-editor-row {
+    grid-template-columns: 40px minmax(0, 1fr) 40px;
+  }
+  .water-step {
+    width: 40px;
+  }
+  .water-editor-row input {
+    font-size: var(--wf-fs-6xl);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  .water-glass-level,
   .water-step,
   .mood-option {
     transition: none;

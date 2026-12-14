@@ -1,9 +1,9 @@
-import { ChevronDown, MessageSquarePlus } from "lucide-react-native";
+import { ChevronDown, NotebookPen } from "@/components/ui/icons";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { AppText, TextField } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 
 const NOTES_MAX = 2000;
 
@@ -22,17 +22,17 @@ export function NoteRow({ notes, onNotes }: { notes: string; onNotes: (notes: st
         onPress={() => setOpen(!isOpen)}
         style={({ pressed }) => [styles.toggle, pressed && styles.pressed]}
       >
-        <MessageSquarePlus size={16} color={colors.green700} />
-        <AppText size={fontSize.sm} weight={700} color={colors.green700}>
+        <NotebookPen size={18} color={colors.muted} />
+        <AppText size={fontSize.lg} style={styles.label}>
           Adicionar observação
         </AppText>
         <View style={isOpen && styles.chevronOpen}>
-          <ChevronDown size={14} color={colors.green700} />
+          <ChevronDown size={16} color={colors.text} />
         </View>
       </Pressable>
       {isOpen && (
         <View style={styles.field}>
-          <AppText size={fontSize.sm} weight={600} color={colors.text2}>
+          <AppText size={fontSize.md}>
             Observação
           </AppText>
           <TextField
@@ -49,9 +49,10 @@ export function NoteRow({ notes, onNotes }: { notes: string; onNotes: (notes: st
   );
 }
 
-const useStyles = makeStyles(() => ({
-  note: { gap: 8 },
-  toggle: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 6, minHeight: 44, paddingRight: 8, borderRadius: radius.pill },
+const useStyles = makeStyles((colors) => ({
+  note: { gap: 8, borderTopWidth: 1, borderTopColor: colors.borderSoft },
+  toggle: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, paddingRight: 4 },
+  label: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.7 },
   chevronOpen: { transform: [{ rotate: "180deg" }] },
   field: { gap: 7 },

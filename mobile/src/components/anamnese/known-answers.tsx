@@ -1,4 +1,4 @@
-import { CircleCheck, Target } from "lucide-react-native";
+import { CircleCheck, Target } from "@/components/ui/icons";
 import { useState } from "react";
 import { View } from "react-native";
 import { questionnaire } from "@shared/data/questionnaire";
@@ -34,30 +34,30 @@ export function KnownAnswers({ keys, answers, error, set }: Props) {
   const goalText = GOAL.options?.find(([value]) => value === answers.goal)?.[1] ?? "";
   return (
     <View testID="anamnese-known" style={styles.card}>
-      <AppText heading size={fontSize.md} weight={700} color={colors.text} accessibilityRole="header">
+      <AppText size={fontSize.md} color={colors.muted} accessibilityRole="header">
         O que você já contou
       </AppText>
       {keys.includes("goal") ? (
-        <View style={styles.item}>
+        <View>
           <View style={styles.row}>
-            <Target size={18} color={colors.green700} />
+            <Target size={22} color={colors.text} />
             <View style={styles.text}>
-              <AppText size={fontSize.xs} weight={600} color={colors.muted}>
+              <AppText size={fontSize.sm} color={colors.muted}>
                 Objetivo
               </AppText>
-              <AppText size={fontSize.sm} weight={700} color={colors.text}>
+              <AppText size={fontSize.md}>
                 {goalText}
               </AppText>
             </View>
-            <Button label="Alterar" variant="text" accessibilityLabel="Alterar objetivo" expanded={isGoalOpen} onPress={() => setGoalOpen(!isGoalOpen)} style={styles.change} />
+            <Button label="Alterar" variant="secondary" size="sm" accessibilityLabel="Alterar objetivo" expanded={isGoalOpen} onPress={() => setGoalOpen(!isGoalOpen)} />
           </View>
           {isGoalOpen ? <ChoiceCards field={GOAL} value={String(answers.goal ?? "")} error={error} focusChecked onChange={(next) => set("goal", next)} /> : null}
         </View>
       ) : null}
       {keys.includes("consentLocal") ? (
         <View style={styles.row}>
-          <CircleCheck size={18} color={colors.green700} />
-          <AppText size={fontSize.sm} weight={600} color={colors.text2} style={styles.text}>
+          <CircleCheck size={22} color={colors.text} />
+          <AppText size={fontSize.md} style={styles.text}>
             {onDevice("Respostas salvas neste navegador")}
           </AppText>
           <Button label="Ler termos completos" variant="link" onPress={() => setTermsOpen(true)} />
@@ -69,9 +69,19 @@ export function KnownAnswers({ keys, answers, error, set }: Props) {
 }
 
 const useStyles = makeStyles((colors) => ({
-  card: { gap: 12, paddingVertical: 16, paddingHorizontal: 14, borderRadius: 15, borderWidth: 1, borderColor: colors.mint200, backgroundColor: colors.mint50 },
-  item: { gap: 12 },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 10, rowGap: 4 },
+  card: { gap: 0 },
+
+  row: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 12,
+    rowGap: 4,
+    minHeight: 60,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
+  },
   text: { flex: 1, minWidth: 120 },
-  change: { minWidth: 44, paddingHorizontal: 6 },
+
 }));

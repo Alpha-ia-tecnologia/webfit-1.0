@@ -35,8 +35,12 @@ async function putState(page: Page, state: AppState) {
   await page.goto("/api/status");
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open("webfit-personal-v1", 1);
-      req.onupgradeneeded = () => req.result.createObjectStore("state");
+      const req = indexedDB.open("webfit-personal-v1", 2);
+      req.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!req.result.objectStoreNames.contains("state")) req.result.createObjectStore("state");
+        if (!req.result.objectStoreNames.contains("files")) req.result.createObjectStore("files");
+      };
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const db = req.result;
@@ -75,7 +79,7 @@ async function saved(page: Page): Promise<AppState> {
   return page.evaluate(
     () =>
       new Promise<AppState>((resolve, reject) => {
-        const req = indexedDB.open("webfit-personal-v1", 1);
+        const req = indexedDB.open("webfit-personal-v1", 2);
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
           const db = req.result;
@@ -145,12 +149,13 @@ test("triagem sensível vem antes das medidas e esconde IMC, silhueta, peso dese
   await expect(page.getByTestId("measure-figure")).toHaveCount(0);
   await expect(anamnese(page)).not.toContainText("IMC");
 
-  await seedDraft(page, { ...base(), goal: "perder", eatingDisorder: "sim" }, 6);
+  await seedDraft(page, { ...base(), goal: "perder", eatingDisorder: "sim", manualCalories: null }, 6);
   await expect(page.locator('input[name="targetWeight"]')).toHaveCount(0);
   await expect(page.getByTestId("weight-projection")).toHaveCount(0);
   const goals = page.getByTestId("goals-recommended");
-  await expect(goals).toContainText("avaliação individual");
-  await expect(goals).not.toContainText(/kcal/);
+  // A meta aparece e cobre o gasto, sem corte, mesmo com o objetivo de perder peso.
+  await expect(goals).toContainText("Pela sua anamnese");
+  await expect(goals).toContainText(/kcal/);
   await expect(
     goals.getByRole("button", { name: "Informar metas de um profissional" }),
   ).toBeVisible();
@@ -222,11 +227,12 @@ test("IMC em faixas neutras e silhueta de medidas só para adulto não sensível
     return {
       marker: marker ? getComputedStyle(marker).color : "",
       body: probe("var(--wf-tone-body-fg)"),
+      // O âmbar do texto virou a tinta comum: o amarelo de aviso é o que não pode aparecer.
       forbidden: [
         "--wf-rose-600",
         "--wf-rose-700",
-        "--wf-amber-600",
-        "--wf-amber-700",
+        "--wf-amber-100",
+        "--wf-amber-500",
       ].map((token) => probe(`var(${token})`)),
       used: elements.flatMap((el) => {
         const style = getComputedStyle(el);
@@ -530,7 +536,7 @@ test("projeção do peso desejado em faixa de meses, com cautela abaixo da refer
   await page.locator('input[name="targetWeight"]').fill("49");
   await expect(projection.locator("p")).toHaveText(UNDERWEIGHT_TEXT);
   await expect(projection).not.toContainText("Entre");
-  // Condição que pede avaliação individual: peso desejado fica, a projeção sai.
+  // Condição que pede acompanhamento: peso desejado fica, a projeção sai.
   await seedDraft(page, { ...losing, conditionTags: "doenca_renal" }, goalsStep);
   await expect(
     page.getByRole("slider", { name: "Peso desejado (kg)" }),
@@ -543,6 +549,33 @@ test("projeção do peso desejado em faixa de meses, com cautela abaixo da refer
   await expect(
     page.getByRole("slider", { name: "Peso desejado (kg)" }),
   ).toHaveCount(0);
+});
+
+test("plano inicial: quem usa caneta vê o que ela muda na meta", async ({ page }) => {
+  const goalsStep = stepOf("Objetivos e metas");
+  const pen = {
+    ...base(),
+    goal: "perder",
+    weight: 92,
+    height: 170,
+    manualCalories: null,
+    manualProtein: null,
+    manualCarbs: null,
+    manualFat: null,
+    weightLossPen: "sim",
+    weightLossPenName: "Mounjaro (tirzepatida)",
+    weightLossPenDose: "5 mg",
+    weightLossPenPerMonth: 4,
+    medications: "Mounjaro",
+  };
+  await seedDraft(page, pen, goalsStep);
+  await next(page);
+  await page.getByRole("button", { name: "Pular e ver o plano" }).click();
+  await expect(page.getByTestId("plan-pen")).toHaveText(/^Com a caneta: menos [\d.]+ kcal e mais \d+ g de proteína$/);
+  await expect(page.getByTestId("plan-cascade").locator("li")).toHaveCount(2);
+  // Com as calorias ocultas, só a proteína.
+  await page.getByRole("switch", { name: /Ocultar números de calorias/ }).click();
+  await expect(page.getByTestId("plan-pen")).toHaveText(/^Com a caneta: mais \d+ g de proteína$/);
 });
 
 test("plano inicial: carregamento que pode ser pulado, anel, cascata, água e linha do dia", async ({
@@ -586,10 +619,11 @@ test("plano inicial: carregamento que pode ser pulado, anel, cascata, água e li
   await expect(page.getByTestId("plan-reveal")).not.toContainText(/kcal/);
 
   await seedDraft(page, { ...base(), eatingDisorder: "sim" }, 7);
-  await expect(page.getByRole("heading", { name: /^Seu plano de hábitos, / })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Seu plano inicial, / })).toBeVisible();
   await expect(page.locator(".anamnese-confetti")).toHaveCount(0);
-  await expect(page.getByTestId("plan-ring")).toHaveCount(0);
-  await expect(page.getByTestId("plan-reveal")).not.toContainText(/kcal/);
+  await expect(page.getByTestId("plan-ring")).toBeVisible();
+  await expect(page.getByTestId("plan-reveal")).toContainText(/kcal/);
+  await expect(page.getByTestId("weight-projection")).toHaveCount(0);
 });
 
 test("rascunho antigo abre na etapa equivalente do fluxo novo e ganha a marca ao salvar", async ({
@@ -654,9 +688,7 @@ test("condições: perfil antigo escolhe na lista, 'Outra' pede os detalhes e 'N
   const details = page.locator('[data-field="conditions"]');
   const chip = (name: string) => tags.getByRole("button", { name, exact: true });
   await expect(tags.getByRole("group", { name: "Com ajustes nas metas" })).toBeVisible();
-  await expect(tags.getByRole("group", { name: "Com orientação individual" })).toBeVisible();
-  // Divisor próprio da pergunta de múltipla escolha (decorativo).
-  await expect(tags.locator(".choice-divider")).toHaveText("ou marque o que se aplica");
+  await expect(tags.getByRole("group", { name: "Com metas mais cautelosas" })).toBeVisible();
   await expect(tags.getByRole("button", { name: /^Outros/ })).toHaveCount(0);
   for (const name of ["Nenhuma", "Obesidade", "Doença renal", "Outra"])
     await expect(chip(name)).toHaveAttribute("aria-pressed", "false");

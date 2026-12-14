@@ -1,669 +1,340 @@
-/* ---------- Diário (Onda 2 · Lote 4): balanço, grupos por refeição, água e bem-estar ---------- */
+/* ==========================================================================
+   Diário: o dia em linhas (.table-line, em styles/mesa.css), sem cartões nem títulos. Tocar numa linha abre o
+   resto dela embaixo.
+   ========================================================================== */
+
+/* ---------- quanto falta ---------- */
 .diary-balance {
   display: grid;
-  gap: 14px;
-}
-.diary-balance-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: 12px;
+  min-width: 0;
 }
-.diary-balance-head h2 {
-  font-size: var(--wf-fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--wf-text-muted);
+.diary-left {
+  display: grid;
+  gap: 8px;
 }
-/* Título e o chip do ajuste lado a lado; a 320 px o chip desce para a linha de baixo. */
-.diary-balance-lead {
+.diary-left-line {
   display: flex;
-  flex: 1;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-  min-width: 0;
+  align-items: baseline;
+  gap: 0 8px;
+  min-height: 44px;
+  padding: 0;
+  color: var(--wf-mesa-ink);
+  text-align: left;
 }
-/* Delta do ajuste dinâmico: chip no tom da comida (informação, nunca alerta); com "Como calculamos" é botão. */
-.balance-delta {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--wf-tone-food-border);
-  border-radius: 999px;
-  background: var(--wf-tone-food-bg);
-  color: var(--wf-tone-food-fg);
-  font-family: inherit;
-  font-size: var(--wf-fs-xs);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-button.balance-delta {
-  cursor: pointer;
-  transition:
-    transform 0.15s var(--wf-ease),
-    border-color 0.2s var(--wf-ease);
-}
-button.balance-delta:hover {
-  border-color: var(--wf-tone-food-fg);
-}
-button.balance-delta:active {
-  transform: scale(0.97);
-}
-button.balance-delta:focus-visible {
-  outline: 2px solid var(--wf-green-700);
-  outline-offset: 2px;
-}
-/* (i) sem fundo, só o traço cinza; o alvo continua com 44 px. */
-.diary-balance-info {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  margin: -10px -10px -10px 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--wf-text-muted);
-}
-.diary-balance-info:hover {
-  background: var(--wf-surface-2);
-  color: var(--wf-text-2);
-}
-.diary-balance-info:focus-visible {
-  outline: 2px solid var(--wf-green-700);
-  outline-offset: 2px;
-}
-/* A conta centralizada (conceito 03): 1.645 − 1.210 = [435 Restam]. */
-.balance-eq {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1.15fr);
-  align-items: center;
-  gap: 6px;
-}
-.eq-term {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  min-width: 0;
-  text-align: center;
-}
-.eq-term strong {
-  font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-2xl);
-  font-weight: 800;
+.diary-left-line strong {
+  font-size: var(--wf-fs-6xl);
+  font-weight: 400;
+  line-height: 1;
   letter-spacing: -0.02em;
-  line-height: 1.1;
-  color: var(--wf-text-2);
-  font-variant-numeric: tabular-nums;
 }
-.eq-term small {
-  font-size: var(--wf-fs-sm);
-  font-weight: 500;
-  color: var(--wf-text-muted);
-}
-.eq-term.result {
-  padding: 8px 10px;
-  border-radius: 16px;
-  background: var(--wf-mint-50);
-  border: 1px solid var(--wf-mint-200);
-}
-.eq-term.result strong {
-  font-size: var(--wf-fs-3xl);
-  color: var(--wf-green-700);
-}
-.eq-term.result small {
-  font-weight: 800;
-  color: var(--wf-green-700);
-}
-/* Acima do planejado é informação, não erro: caixa e cor neutras, nunca vermelho. */
-.eq-term.result.over {
-  background: var(--wf-surface-2);
-  border-color: var(--wf-border);
-}
-.eq-term.result.over strong,
-.eq-term.result.over small {
-  color: var(--wf-text-2);
-}
-.eq-op {
-  margin-bottom: 18px;
-  font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-xl);
-  font-weight: 600;
-  color: var(--wf-text-muted);
-}
-/* Macros como no Hoje (ponto, rótulo, "82 / 115 g", barra de 4 px), um degrau menores e sem divisórias (conceito 03). */
-.diary-balance .day-macros {
-  padding-top: 14px;
-}
-.diary-balance .day-macro {
-  padding-inline: 0 12px;
-}
-.diary-balance .day-macro + .day-macro {
-  border-left: 0;
-}
-.diary-balance .day-macro-label {
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
-  color: var(--wf-text-muted);
-}
-.diary-balance .day-macro strong {
-  font-size: var(--wf-fs-xl);
-}
-.diary-balance .day-macro strong small {
-  font-size: var(--wf-fs-sm);
-  font-weight: 500;
+.diary-left-line span {
+  font-size: var(--wf-fs-lg);
+  color: var(--wf-mesa-ink-2);
 }
 .diary-balance-bar {
   display: block;
-  height: 8px;
-  border-radius: 999px;
-  background: var(--wf-surface-3);
+  height: 7px;
+  background: var(--wf-mesa-tomato-track);
   overflow: hidden;
 }
 .diary-balance-bar > span {
   display: block;
   height: 100%;
-  border-radius: inherit;
-  background: var(--wf-gradient);
+  background: var(--wf-mesa-tomato);
   transform-origin: left;
   transition: transform 0.5s var(--wf-ease);
 }
-.diary-balance-plain {
-  font-size: var(--wf-fs-sm);
-  color: var(--wf-text-2);
-}
-.diary-balance-plain strong {
-  font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-2xl);
-  font-weight: 800;
-  color: var(--wf-text);
+.balance-delta {
+  font-size: var(--wf-fs-md);
+  color: var(--wf-mesa-ink-2);
 }
 
-/* Faixa de 56 px que acompanha a rolagem: âncora de altura zero, presa sob o cabeçalho. */
+/* Faixa que acompanha a rolagem: âncora de altura zero sob o cabeçalho; cor cheia de borda a borda. */
 .diary-band-anchor {
   position: sticky;
   z-index: 30;
   height: 0;
-  /* Anula o gap da coluna da página: a âncora não deve abrir espaço entre o cartão e a lista. */
+  /* Anula o gap da coluna da página: a âncora não deve abrir espaço entre o balanço e a lista. */
   margin-bottom: -16px;
 }
 .diary-band {
+  --bleed: max(16px, calc((100vw - 100%) / 2));
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  height: 56px;
-  margin-top: 6px;
-  padding: 0 16px;
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--wf-surface) 94%, transparent);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--wf-border-soft);
-  box-shadow: var(--wf-shadow-float);
-  animation: wf-fade-up 0.2s var(--wf-ease) both;
+  height: 48px;
+  margin-inline: calc(-1 * var(--bleed));
+  padding-inline: var(--bleed);
+  border-bottom: 1px solid var(--wf-mesa-line);
+  background: var(--wf-mesa-page);
 }
 .diary-band-kcal {
-  display: grid;
-  line-height: 1.1;
+  /* Em tela estreita quem cede espaço é a legenda, não os macros. */
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--wf-fs-xl);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--wf-mesa-ink);
 }
-.diary-band-kcal strong {
-  font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-lg);
-  font-weight: 800;
-  color: var(--wf-text);
-}
-.diary-band-kcal small,
-.diary-band-macros {
-  font-size: var(--wf-fs-2xs);
-  font-weight: 600;
-  color: var(--wf-text-muted);
+.diary-band-kcal small {
+  font-size: var(--wf-fs-base);
+  color: var(--wf-mesa-ink-2);
 }
 .diary-band-macros {
+  --art: 18px;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px 12px;
+  flex: none;
+  gap: 12px;
+  font-size: var(--wf-fs-base);
+  color: var(--wf-mesa-ink-2);
 }
 .diary-band-macros > span {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   white-space: nowrap;
-  color: var(--wf-text-2);
 }
 
+/* ---------- as linhas ---------- */
+.diary-columns,
+.diary-column,
 .diary-section {
-  display: grid;
-  gap: 12px;
-  margin-top: 6px;
+  min-width: 0;
 }
-.diary-section > h2 {
-  font-size: var(--wf-fs-xl);
-  font-weight: 800;
-  letter-spacing: -0.01em;
+.diary-none {
+  padding: 10px 0 18px;
+  font-size: var(--wf-fs-lg);
+  color: var(--wf-mesa-ink-2);
 }
-.diary-section > .text-btn {
-  justify-self: start;
-}
-/* Com um "⋯" aberto, o cartão sobe acima dos vizinhos (o menu não fica por baixo do próximo). */
-.diary-section .meal-card:has(.overflow-menu-list),
-.diary-section .diary-card:has(.overflow-menu-list) {
-  z-index: 3;
-}
-
-/* Grupos de refeição (conceito 03): MealCard "group" + as linhas do grupo. */
-.diary-subtotal {
-  align-items: baseline;
-}
-.diary-add {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  margin: -4px -6px -4px 0;
-  border: 0;
-  border-radius: 14px;
-  background: transparent;
-  color: var(--wf-green-700);
-}
-.diary-add > span {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: var(--wf-mint-50);
-  border: 1px solid var(--wf-mint-200);
-  transition: background 0.2s var(--wf-ease);
-}
-.diary-add:hover > span {
-  background: var(--wf-mint-100);
-}
-.diary-add:focus-visible,
-.diary-row-hit:focus-visible,
-.diary-water-toggle:focus-visible,
-.diary-water-add:focus-visible,
-.diary-search-hit:focus-visible {
-  outline: 2px solid var(--wf-green-700);
-  outline-offset: 2px;
-}
-.diary-rows {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-/* Linha do registro: toda ela abre a edição (o botão cobre a linha); ⋯ e "Como ficou?" ficam por cima. */
-.diary-group .diary-meal-row {
-  position: relative;
+.diary-line-row {
+  display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 52px;
-  padding: 2px 0;
-  border: 0;
-  border-radius: 14px;
-  background: transparent;
-  box-shadow: none;
 }
-.diary-group .diary-meal-row:hover {
-  box-shadow: none;
+.diary-line-row > h3 {
+  flex: 1;
+  min-width: 0;
+  font-size: inherit;
+  line-height: inherit;
 }
-.diary-row-hit {
-  position: absolute;
-  inset: -4px -6px;
-  z-index: 1;
-  padding: 0;
-  border: 0;
-  border-radius: 16px;
-  background: transparent;
-  cursor: pointer;
-}
-.diary-row-hit:hover {
-  background: color-mix(in srgb, var(--wf-surface-2) 55%, transparent);
-}
-.diary-meal-row .overflow-menu,
-.diary-meal-row .diary-satiety {
-  position: relative;
-  z-index: 2;
-}
-/* O conteúdo fica acima do toque da linha (o fundo do hover passa por trás do texto) e deixa o toque passar. */
-.diary-meal-row .food-glyph,
-.diary-meal-row .diary-thumb,
-.diary-meal-row .diary-row-copy,
-.diary-meal-row .entry-kcal {
-  position: relative;
-  z-index: 2;
-  pointer-events: none;
-}
-.diary-meal-row .diary-row-copy .diary-satiety {
-  pointer-events: auto;
-}
-/* Horário, barra P/C/G e "Como ficou?" numa linha (conceito 03): a barra encolhe para a pergunta caber. */
-.diary-meal-row .diary-row-meta {
-  flex-wrap: nowrap;
+.diary-line .mood-art,
+.diary-line .table-line-hit > svg:first-child {
+  flex-shrink: 0;
+  margin: 0;
 }
 .diary-thumb {
   flex-shrink: 0;
   width: 40px;
   height: 40px;
-  border-radius: 12px;
+  border-radius: 10px;
   object-fit: cover;
 }
-.diary-row-copy {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 4px;
-}
-.diary-row-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--wf-fs-md);
-  font-weight: 700;
-  color: var(--wf-text);
-}
-.diary-row-meta {
+/* Dois registros na mesma refeição: o nome com o subtotal e, embaixo, um por linha. */
+.diary-group-head {
   display: flex;
   align-items: center;
+  gap: 13px;
+  min-height: 48px;
+}
+.diary-group-head h3 {
+  flex: 1;
+  font-size: var(--wf-fs-lg);
+}
+.diary-line.is-inner {
+  margin-left: 16px;
+}
+.is-inner .table-line-name,
+.is-inner .table-line-kcal {
+  font-size: var(--wf-fs-md);
+}
+
+/* ---------- a linha aberta ---------- */
+.diary-panel {
+  padding-bottom: 12px;
+  animation: diary-open 0.2s var(--wf-ease) both;
+}
+@keyframes diary-open {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.diary-facts {
+  display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
-  min-width: 0;
+  gap: 2px 16px;
+  padding-bottom: 8px;
+  font-size: var(--wf-fs-md);
+  color: var(--wf-mesa-ink-2);
 }
-.diary-row-time {
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
-  color: var(--wf-text-muted);
-  font-variant-numeric: tabular-nums;
+.diary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(10px, 3.6vw, 20px);
 }
-.diary-row-sub {
-  font-size: var(--wf-fs-sm);
-  color: var(--wf-text-muted);
-}
-.diary-meal-row .macro-bar {
-  flex: 0 1 auto;
-  min-width: 48px;
-}
-.diary-meal-row .entry-kcal {
-  font-size: var(--wf-fs-sm);
-}
-/* "Como ficou?" (SERINGA-07) na linha do horário: chip fantasma, alvo de 44 px sem abrir a linha. */
-.diary-row-meta .diary-satiety {
-  flex: none;
-  min-height: 0;
-  margin: -10px 0;
+.diary-actions button,
+.diary-water-list button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
+  border-radius: 10px;
+  color: var(--wf-mesa-ink);
+  font-size: var(--wf-fs-md);
 }
-.diary-row-meta .satiety-ask {
+.diary-actions button:hover,
+.diary-water-list button:hover,
+.diary-plus:hover {
+  background: var(--wf-mesa-wash);
+}
+/* ---------- água ---------- */
+.diary-plus {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  margin-right: -7px;
+  border-radius: 12px;
+  color: var(--wf-mesa-ink);
+}
+.cup-art {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+}
+.cup-art-rim {
+  fill: var(--wf-mesa-glass-rim);
+}
+.cup-art-water {
+  fill: var(--wf-mesa-water-deep);
+}
+.cup-art-shine {
+  fill: none;
+  stroke: var(--wf-mesa-glass);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+/* Copos chapados: água no azul da mesa, vazio só com o fundo claro. Nome próprio do Diário: a anamnese tem o seu
+   .water-glasses, e este CSS (carregado na abertura) não pode vazar para lá. */
+.diary-water-glasses {
+  display: flex;
+  gap: 4px;
+  max-width: 260px;
+}
+.diary-water-glasses > i {
+  flex: 1 1 13px;
+  min-width: 0;
+  max-width: 22px;
+  aspect-ratio: 13 / 18;
+  background: var(--wf-mesa-line);
+  clip-path: polygon(0 0, 100% 0, 84% 100%, 16% 100%);
+}
+.diary-water-glasses > i.is-full {
+  background: var(--wf-mesa-water-deep);
+}
+.diary-water-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.diary-water-list li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   min-height: 44px;
-  padding: 0 6px;
-  font-size: var(--wf-fs-sm);
-  font-weight: 700;
+  font-size: var(--wf-fs-md);
 }
-.diary-row-meta .satiety-chip {
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 14px;
-  background: linear-gradient(var(--wf-surface-2), var(--wf-surface-2)) center / 100% 28px no-repeat;
-  font-weight: 700;
-  color: var(--wf-text-2);
+.diary-water-time {
+  color: var(--wf-mesa-ink-2);
 }
-.is-highlight {
+.diary-water-amount {
+  flex: 1;
+}
+
+/* ---------- bem-estar ---------- */
+.diary-feelings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+.diary-symptom {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Um resultado da busca fica destacado por um instante. */
+.diary-line.is-highlight,
+.diary-water-list .is-highlight {
   animation: diary-flash 2.4s var(--wf-ease) both;
 }
 @keyframes diary-flash {
   0%,
   40% {
-    background: var(--wf-mint-50);
-    box-shadow: 0 0 0 2px var(--wf-mint-200);
+    background: color-mix(in srgb, var(--wf-mesa-sun) 40%, transparent);
   }
   100% {
     background: transparent;
-    box-shadow: 0 0 0 0 transparent;
   }
 }
-.diary-card.is-highlight {
-  animation-name: diary-card-flash;
-}
-@keyframes diary-card-flash {
-  0%,
-  40% {
-    box-shadow: 0 0 0 2px var(--wf-mint-200);
-  }
-  100% {
-    box-shadow: var(--wf-shadow-card);
-  }
+.diary-left-line:focus-visible,
+.diary-plus:focus-visible,
+.diary-actions button:focus-visible,
+.diary-water-list button:focus-visible,
+.diary-search-hit:focus-visible {
+  outline: 3px solid var(--wf-mesa-ink);
+  outline-offset: 0;
 }
 
-/* Refeições sem registro: vagas tracejadas de meia largura com "+ Adicionar", sem cobrança. */
-.diary-pending {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.diary-pending .meal-card-subtitle {
-  overflow: visible;
-}
-.diary-pending-add {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--wf-fs-md);
-  font-weight: 800;
-  color: var(--wf-green-700);
-}
-.diary-pending .meal-card.is-slot:hover {
-  border-color: var(--wf-green-600);
-  background: var(--wf-mint-50);
-}
-/* Abaixo de 360 px a vaga de meia largura não tem espaço para o ícone e "+ Adicionar" lado a lado: o nome e a ação ficam. */
 @media (max-width: 359px) {
-  .diary-pending .meal-card-tile {
-    display: none;
+  .diary-left-line strong {
+    font-size: var(--wf-fs-5xl);
   }
-  /* "Café da manhã" quebra em 2 linhas em vez de reticências ao lado do subtotal e do "+". */
-  .diary-group .meal-card-title {
-    white-space: normal;
+  .diary-line .table-line-hit > svg:first-child {
+    width: 28px;
+    height: 28px;
   }
 }
-
-/* Cartões de água, bem-estar e aplicação (conceito 03): brancos, raio 24, sombra, sem borda. */
-.diary-card {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 14px 16px;
-  border: 0;
-  border-radius: 24px;
-  background: var(--wf-surface);
-  box-shadow: var(--wf-shadow-card);
+/* Tela larga: o que falta ao lado dos macros; as refeições de um lado, água, bem-estar e variedade do outro. */
+@media (min-width: 1024px) {
+  .diary-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: start;
+    gap: 48px;
+  }
+  .diary-balance {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    align-items: end;
+    column-gap: 48px;
+  }
+  .diary-balance > * {
+    grid-column: 1;
+  }
+  .diary-balance > .day-macros {
+    grid-column: 2;
+    grid-row: 1;
+  }
 }
-.diary-card.diary-entry:hover {
-  border-color: transparent;
-  box-shadow: var(--wf-shadow-card);
-}
-.diary-water {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 12px;
-}
-.diary-water-head {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-}
-.diary-water-copy {
-  flex: 1;
-  min-width: 0;
-}
-.diary-water-copy h3 {
-  font-size: var(--wf-fs-lg);
-  font-weight: 800;
-}
-.diary-water-value {
-  margin: 0;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.diary-water-value strong {
-  font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-xl);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  color: var(--wf-text);
-}
-.diary-water-value small {
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
-  color: var(--wf-text-muted);
-}
-.diary-water-toggle {
-  position: absolute;
-  inset: -6px -8px;
-  z-index: 1;
-  padding: 0;
-  border: 0;
-  border-radius: 16px;
-  background: transparent;
-  cursor: pointer;
-}
-.diary-water-toggle:hover {
-  background: color-mix(in srgb, var(--wf-surface-2) 55%, transparent);
-}
-.diary-water-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-/* 10 copos: cheio em gradiente azul, vazio só com o contorno. Nome próprio do Diário: a anamnese
-   tem o seu .water-glasses, e este CSS (carregado na abertura) não pode vazar para lá. */
-.diary-water-glasses {
-  flex: 1;
-  display: grid;
-  grid-template-columns: repeat(10, minmax(0, 20px));
-  gap: 4px;
-  min-width: 0;
-}
-.diary-water-glasses:has(> i:nth-child(8):last-child) {
-  grid-template-columns: repeat(8, minmax(0, 20px));
-}
-.diary-water-glasses > i {
-  position: relative;
-  height: 24px;
-  background: var(--wf-border);
-  clip-path: polygon(0 0, 100% 0, 86% 100%, 14% 100%);
-}
-.diary-water-glasses > i::after {
-  content: "";
-  position: absolute;
-  inset: 1.5px 1.5px 1.5px;
-  background: var(--wf-surface);
-  clip-path: polygon(0 0, 100% 0, 86% 100%, 14% 100%);
-}
-.diary-water-glasses > i.is-full {
-  background: linear-gradient(180deg, var(--wf-sky-300), var(--wf-blue));
-}
-.diary-water-glasses > i.is-full::after {
-  inset: 0 0 auto;
-  height: 3px;
-  background: color-mix(in srgb, var(--wf-surface) 70%, transparent);
-}
-.diary-water-add {
-  position: relative;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: 4px;
-  min-height: 44px;
-  padding: 0 14px;
-  border-radius: 16px;
-  border: 1px solid var(--wf-sky-100);
-  background: var(--wf-sky-50);
-  font-size: var(--wf-fs-md);
-  font-weight: 800;
-  /* Azul da água um tom mais escuro: 4,5:1 sobre o sky-50 no claro; no escuro, azul claro. */
-  color: var(--wf-sky-700);
-  white-space: nowrap;
-}
-.diary-water-add:hover {
-  border-color: var(--wf-sky-600);
-}
-.diary-water-list {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 8px 0 0;
-  border-top: 1px solid var(--wf-border-soft);
-  list-style: none;
-}
-.diary-water-list > li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 0 0 52px;
-  border-radius: 12px;
-}
-.diary-water-amount {
-  flex: 1;
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
-}
-/* Bem-estar: rosto, anotação, barra de 5 do humor, horário e o sono num chip. */
-.diary-mood-row .diary-row-title {
-  font-size: var(--wf-fs-lg);
-  font-weight: 800;
-}
-/* 5 segmentos em 72 px como no conceito; o seletor composto vence o width: 100% do SegmentMeter.css. */
-.diary-row-meta .diary-mood-meter {
-  flex: none;
-  width: 72px;
-}
-.diary-sleep-chip {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  gap: 4px;
-  min-height: 28px;
-  padding: 0 10px;
-  border-radius: 999px;
-  background: var(--wf-tone-body-bg);
-  color: var(--wf-indigo-700);
-  font-size: var(--wf-fs-sm);
-  font-weight: 800;
-  white-space: nowrap;
-}
-.diary-chip {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--wf-surface-3);
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
-  color: var(--wf-text-2);
-}
-.diary-chip.is-tag {
-  background: var(--wf-tone-mind-bg);
-  color: var(--wf-text-2);
-  box-shadow: inset 0 0 0 1px var(--wf-tone-mind-border);
-}
-.diary-injection-row .diary-row-title {
-  font-size: var(--wf-fs-md);
-  font-weight: 700;
+@media (prefers-reduced-motion: reduce) {
+  .diary-balance-bar > span {
+    transition: none;
+  }
+  .diary-panel {
+    animation: none;
+  }
+  .diary-line.is-highlight,
+  .diary-water-list .is-highlight {
+    animation: none;
+    background: color-mix(in srgb, var(--wf-mesa-sun) 40%, transparent);
+  }
 }
 
 /* Rosca P/C/G com as calorias ocultas. */
@@ -690,7 +361,6 @@ button.balance-delta:focus-visible {
   align-items: center;
   gap: 8px;
   font-size: var(--wf-fs-sm);
-  font-weight: 600;
   color: var(--wf-text-2);
 }
 .macro-donut-legend strong {
@@ -710,34 +380,29 @@ button.balance-delta:focus-visible {
 }
 .diary-search-results h3 {
   margin-bottom: 6px;
-  font-size: var(--wf-fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--wf-text-muted);
+  font-size: var(--wf-fs-md);
+  color: var(--wf-text);
 }
 .diary-search-results ul {
   display: grid;
-  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .diary-search-hit {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  align-items: baseline;
+  gap: 14px;
   width: 100%;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: var(--wf-surface-2);
+  padding: 12px 0;
+  border-top: 1px solid var(--wf-mesa-line);
   text-align: left;
 }
 .diary-search-hit:hover {
-  background: var(--wf-mint-50);
+  background: var(--wf-mesa-wash);
 }
-.diary-search-hit .diary-row-time {
-  padding-top: 2px;
+.diary-search-time {
+  color: var(--wf-text-muted);
 }
 .diary-search-copy {
   display: grid;
@@ -745,46 +410,11 @@ button.balance-delta:focus-visible {
   min-width: 0;
 }
 .diary-search-copy strong {
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   color: var(--wf-text);
 }
 .diary-search-copy span {
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-base);
   color: var(--wf-text-muted);
-}
-
-@media (max-width: 600px) {
-  .diary-band-anchor {
-    margin-bottom: -14px;
-  }
-  .diary-band {
-    padding: 0 12px;
-  }
-}
-/* Celular estreito: a conta encolhe um degrau e os copos ficam mais juntos. */
-@media (max-width: 360px) {
-  .eq-term strong {
-    font-size: var(--wf-fs-xl);
-  }
-  .eq-term.result strong {
-    font-size: var(--wf-fs-2xl);
-  }
-  .eq-term.result {
-    padding: 6px 8px;
-  }
-  .diary-water-glasses {
-    gap: 3px;
-  }
-  .diary-water-list > li {
-    padding-left: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .diary-band,
-  .is-highlight {
-    animation: none;
-  }
-  .diary-balance-bar > span {
-    transition: none;
-  }
 }

@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  allowsCredentials,
+  defaultSchemeFor,
   DISCOVERY_DECLINED,
   discoveryDecision,
+  isLocalNetworkHost,
   isLoopbackUrl,
   scanConfirmCopy,
   settleDiscovery,
@@ -103,4 +106,23 @@ test("isLoopbackUrl: só o endereço padrão do build e o do emulador", () => {
     assert.equal(isLoopbackUrl(url), true, url);
   for (const url of ["http://192.168.0.10:3000", "http://127.0.0.10:3000", "http://meu-pc.local:3000"])
     assert.equal(isLoopbackUrl(url), false, url);
+});
+
+test("rede local x internet: só IPs privados, loopback, enlace local e .local contam como locais", () => {
+  for (const host of ["localhost", "127.0.0.1", "10.0.2.2", "10.1.2.3", "172.16.0.1", "172.31.255.1", "192.168.0.10", "169.254.1.1", "meu-pc.local", "[::1]"])
+    assert.equal(isLocalNetworkHost(host), true, host);
+  for (const host of ["webfit.com.br", "172.32.0.1", "172.15.0.1", "54.232.189.113", "8.8.8.8", "192.169.0.1", "local", "evil.local.com"])
+    assert.equal(isLocalNetworkHost(host), false, host);
+  assert.equal(defaultSchemeFor("192.168.0.10"), "http");
+  assert.equal(defaultSchemeFor("webfit.seudominio.com.br"), "https");
+});
+
+test("senha e sessão: https sempre; http só dentro da rede local", () => {
+  assert.equal(allowsCredentials("https://webfit.seudominio.com.br"), true);
+  assert.equal(allowsCredentials("https://54.232.189.113:3000"), true);
+  assert.equal(allowsCredentials("http://192.168.0.10:3000"), true);
+  assert.equal(allowsCredentials("http://meu-pc.local:3000"), true);
+  assert.equal(allowsCredentials("http://webfit.seudominio.com.br"), false);
+  assert.equal(allowsCredentials("http://54.232.189.113:3000"), false);
+  assert.equal(allowsCredentials("ftp://192.168.0.10"), false);
 });

@@ -13,8 +13,12 @@ async function seed(page: Page, state: AppState) {
   await expect(page.getByRole("button", { name: "Personalizar alimentação", exact: true })).toBeVisible();
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open("webfit-personal-v1", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("state");
+      const request = indexedDB.open("webfit-personal-v1", 2);
+      request.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!request.result.objectStoreNames.contains("state")) request.result.createObjectStore("state");
+        if (!request.result.objectStoreNames.contains("files")) request.result.createObjectStore("files");
+      };
       request.onsuccess = () => {
         const db = request.result;
         const tx = db.transaction("state", "readwrite");
@@ -34,7 +38,7 @@ async function saved(page: Page): Promise<AppState> {
   return page.evaluate(
     () =>
       new Promise((resolve, reject) => {
-        const request = indexedDB.open("webfit-personal-v1", 1);
+        const request = indexedDB.open("webfit-personal-v1", 2);
         request.onsuccess = () => {
           const db = request.result;
           const tx = db.transaction("state");
@@ -71,7 +75,7 @@ test("atalho de água abre a folha, limpa o endereço e só registra depois de s
   await expect.poll(() => page.url()).not.toContain("atalho");
   await expect(sheet.getByLabel("Volume (ml)")).toHaveValue("250");
   expect(await waterEntries(page)).toHaveLength(0);
-  await sheet.getByRole("button", { name: "Salvar registro", exact: true }).click();
+  await sheet.getByRole("button", { name: "Salvar", exact: true }).click();
   await expect(sheet).toHaveCount(0);
   await expect.poll(async () => (await waterEntries(page)).map((e) => e.amountMl)).toEqual([250]);
   // O atalho vale uma vez: recarregar não abre a folha de novo.

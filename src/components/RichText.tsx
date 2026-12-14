@@ -1,4 +1,4 @@
-import { Clock, EyeOff, Info, Users, Utensils } from "lucide-react";
+import { Clock, EyeOff, Info, Users, Utensils } from "./icons";
 import {
   parseRichText,
   type RichBlock,

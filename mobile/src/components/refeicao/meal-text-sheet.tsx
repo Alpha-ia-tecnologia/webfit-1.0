@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react-native";
+import { Sparkles } from "@/components/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import { MEAL_TEXT_COPY, MEAL_TEXT_MAX_CHARS, type MealText } from "@shared/lib/meal-text";
@@ -102,7 +102,7 @@ export function MealTextSheet({ allergyDetails, hideCalories, onAdd, onSearch, o
   const compose = (
     <View style={styles.stack}>
       <View style={styles.field}>
-        <AppText size={fontSize.sm} weight={600} color={colors.text2}>
+        <AppText size={fontSize.md}>
           {MEAL_TEXT_COPY.field}
         </AppText>
         <View style={styles.inputRow}>
@@ -133,25 +133,25 @@ export function MealTextSheet({ allergyDetails, hideCalories, onAdd, onSearch, o
           ) : null}
         </View>
         <View style={styles.hintRow}>
-          <AppText id={HINT_ID} size={fontSize.xs} color={colors.muted} lineHeight={18} style={styles.hint}>
+          <AppText id={HINT_ID} size={fontSize.sm} color={colors.muted} style={styles.hint}>
             {MEAL_TEXT_COPY.hint}
           </AppText>
-          <AppText id={COUNTER_ID} size={fontSize.xs} color={colors.muted} aria-live="off" style={styles.counter}>
+          <AppText id={COUNTER_ID} size={fontSize.sm} color={colors.muted} aria-live="off" style={styles.counter}>
             {`${text.length}/${MEAL_TEXT_MAX_CHARS}`}
           </AppText>
         </View>
       </View>
       {dictationNote ? (
-        <AppText size={fontSize.xs} weight={600} color={colors.amber900} lineHeight={18} accessibilityLiveRegion="polite">
+        <AppText size={fontSize.base} accessibilityLiveRegion="polite">
           {dictationNote}
         </AppText>
       ) : null}
       {!canDictate ? (
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={18}>
+        <AppText size={fontSize.base} color={colors.muted}>
           {MEAL_TEXT_COPY.keyboardHint}
         </AppText>
       ) : null}
-      <AppText size={fontSize.xs} color={colors.muted} lineHeight={18}>
+      <AppText size={fontSize.base} color={colors.muted}>
         {MEAL_TEXT_COPY.privacy}
       </AppText>
       {isBlocked ? <Notice tone="attention">{MEAL_TEXT_COPY.blocked}</Notice> : null}
@@ -189,16 +189,16 @@ export function MealTextSheet({ allergyDetails, hideCalories, onAdd, onSearch, o
       <View style={styles.stack}>
         {outcome.kind === "urgent" ? (
           <View role="alert" style={styles.urgent}>
-            <AppText size={fontSize.sm} weight={600} lineHeight={21} color={colors.amber900}>
+            <AppText size={fontSize.md}>
               {outcome.text}
             </AppText>
           </View>
         ) : (
           <Notice>
-            <AppText size={fontSize.sm} lineHeight={22} color={colors.green800}>
+            <AppText size={fontSize.md}>
               {outcome.text}
             </AppText>
-            <AppText size={fontSize.xs} color={colors.muted} lineHeight={19}>
+            <AppText size={fontSize.base} color={colors.muted}>
               {MEAL_TEXT_COPY.textOnly}
             </AppText>
           </Notice>
@@ -222,15 +222,8 @@ const useStyles = makeStyles((colors) => ({
   input: { flex: 1, minWidth: 0, width: "auto" },
   hintRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   hint: { flex: 1, minWidth: 0 },
-  counter: { flexShrink: 0, fontVariant: ["tabular-nums"] },
+  counter: { flexShrink: 0, fontVariant: ["lining-nums", "tabular-nums"] },
   actions: { gap: 10 },
   // Aviso de segurança: âmbar (atenção), nunca o vermelho de erro.
-  urgent: {
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.amberBorder,
-    backgroundColor: colors.amber50,
-  },
+  urgent: { paddingVertical: 14, paddingHorizontal: 16, borderRadius: 14, backgroundColor: colors.sunWash },
 }));

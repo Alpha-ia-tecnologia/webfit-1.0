@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Pause, Play, X } from "lucide-react-native";
+import { ChevronLeft, ChevronRight, Pause, Play, X } from "@/components/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Modal, PanResponder, ScrollView, View } from "react-native";
 import Animated, {
@@ -127,7 +127,7 @@ export function WeekStories({ recap, onClose }: Props) {
           ))}
         </View>
         <View style={styles.head}>
-          <AppText heading size={fontSize.xl} weight={800} accessibilityRole="header" style={styles.grow}>
+          <AppText heading size={fontSize.xl} accessibilityRole="header" style={styles.grow}>
             Sua semana
           </AppText>
           {!isReduced && (
@@ -176,7 +176,7 @@ const useStyles = makeStyles((colors) => ({
   root: { flex: 1, paddingHorizontal: 16, gap: 12, backgroundColor: colors.bg },
   progress: { flexDirection: "row", gap: 4 },
   track: { flex: 1, height: 4, borderRadius: radius.pill, overflow: "hidden", backgroundColor: colors.border },
-  fill: { width: "100%", height: "100%", borderRadius: radius.pill, backgroundColor: colors.marker, transformOrigin: "left" },
+  fill: { width: "100%", height: "100%", borderRadius: radius.pill, backgroundColor: colors.text, transformOrigin: "left" },
   head: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
   grow: { flex: 1, minWidth: 0 },
   stage: { flex: 1, minHeight: 0 },

@@ -1,13 +1,11 @@
-import { ChevronRight, type LucideIcon } from "lucide-react-native";
+import { ChevronRight, type AppIcon } from "@/components/ui/icons";
 import type { ReactNode } from "react";
-import { Pressable, Switch, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { webAttrs } from "@/components/refeicao/web-a11y";
-import { AppText, IconTile } from "@/components/ui";
-import { makeStyles, useTheme, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone, type ColorScheme, type ThemeColors } from "@/theme/tokens";
+import { AppText, IconTile, Switch } from "@/components/ui";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize } from "@/theme/tokens";
 
-/** Altura mínima de cada linha da lista de preferências (lista nativa). */
-const ROW_MIN_HEIGHT = 52;
 
 /** Grupo de linhas com divisórias suaves (.set-group). */
 export function SettingGroup({ children }: { children: ReactNode }) {
@@ -23,18 +21,17 @@ export function SwitchRow({
   disabled,
   onChange,
 }: {
-  icon: LucideIcon;
+  icon: AppIcon;
   label: string;
   value: boolean;
   disabled?: boolean;
   onChange: (value: boolean) => void;
 }) {
   const styles = useStyles();
-  const colors = useThemeColors();
   return (
     <View style={styles.row} testID="setting-row">
       <IconTile icon={icon} size="md" tone="neutral" />
-      <AppText size={fontSize.sm} color={colors.text2} lineHeight={19} style={styles.grow}>
+      <AppText size={fontSize.lg} style={styles.grow}>
         {label}
       </AppText>
       <Switch
@@ -42,8 +39,6 @@ export function SwitchRow({
         value={value}
         disabled={disabled}
         onValueChange={onChange}
-        trackColor={{ false: colors.border, true: colors.green500 }}
-        thumbColor={colors.white}
       />
     </View>
   );
@@ -60,7 +55,7 @@ export function ValueRow({
   opensSheet = true,
   onPress,
 }: {
-  icon: LucideIcon;
+  icon: AppIcon;
   label: string;
   value: string;
   /** Abre um painel (aria-haspopup="dialog"); false para navegação. */
@@ -79,27 +74,18 @@ export function ValueRow({
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <IconTile icon={icon} size="md" tone="neutral" />
-      <AppText size={fontSize.sm} color={colors.text2} lineHeight={19} style={styles.grow}>
+      <AppText size={fontSize.lg} style={styles.grow}>
         {label}
       </AppText>
-      <AppText size={fontSize.sm} weight={600} color={colors.muted} style={styles.value} numberOfLines={1}>
+      <AppText size={fontSize.md} color={colors.muted} style={styles.value} numberOfLines={1}>
         {value}
       </AppText>
-      <ChevronRight size={18} color={colors.faint} />
+      <ChevronRight size={18} color={colors.muted} />
     </Pressable>
   );
 }
 
 type StatusTone = "ok" | "attention" | "neutral";
-
-function statusTones(colors: ThemeColors, scheme: ColorScheme): Record<StatusTone, { fg: string; bg: string }> {
-  const attention = themeDomainTone(scheme).attention;
-  return {
-    ok: { fg: colors.green800, bg: colors.mint50 },
-    attention: { fg: attention.fg, bg: attention.bg },
-    neutral: { fg: colors.muted, bg: colors.surface2 },
-  };
-}
 
 /** Linha de situação (ex.: "Agente · Pronto · DeepSeek"); o tom nunca é vermelho. */
 export function StatusRow({
@@ -109,7 +95,7 @@ export function StatusRow({
   tone,
   testID,
 }: {
-  icon: LucideIcon;
+  icon: AppIcon;
   label: string;
   status: string;
   tone: StatusTone;
@@ -117,16 +103,16 @@ export function StatusRow({
   testID?: string;
 }) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const t = statusTones(colors, scheme)[tone];
+  const colors = useThemeColors();
+  const isAttention = tone === "attention";
   return (
     <View style={styles.row} accessible accessibilityLabel={`${label}: ${status}`} testID={testID}>
       <IconTile icon={icon} size="md" tone="neutral" />
-      <AppText size={fontSize.sm} color={colors.text2} style={styles.grow}>
+      <AppText size={fontSize.lg} style={styles.grow}>
         {label}
       </AppText>
-      <View style={[styles.status, { backgroundColor: t.bg }]}>
-        <AppText size={fontSize.xs} weight={700} color={t.fg} numberOfLines={2}>
+      <View style={[styles.status, isAttention && styles.attention]}>
+        <AppText size={fontSize.md} align="right" color={isAttention ? colors.text : colors.muted} numberOfLines={2}>
           {status}
         </AppText>
       </View>
@@ -140,7 +126,7 @@ const useStyles = makeStyles((colors) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    minHeight: ROW_MIN_HEIGHT,
+    minHeight: 56,
     paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: colors.borderSoft,
@@ -148,11 +134,6 @@ const useStyles = makeStyles((colors) => ({
   grow: { flex: 1, minWidth: 0 },
   value: { flexShrink: 1, maxWidth: "45%", textAlign: "right" },
   pressed: { opacity: 0.7 },
-  status: {
-    flexShrink: 1,
-    maxWidth: "60%",
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderRadius: radius.pill,
-  },
+  status: { flexShrink: 1, maxWidth: "60%" },
+  attention: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: 9, backgroundColor: colors.sunWash },
 }));

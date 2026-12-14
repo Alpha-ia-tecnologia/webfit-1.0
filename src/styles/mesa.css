@@ -1,0 +1,526 @@
+/* ==========================================================================
+   A mesa: o visual do app.
+   Página branca, uma tinta só, uma fonte só e nenhum negrito: o tamanho e a cor fazem a hierarquia. A cor da hora
+   fica no jogo americano, embaixo do prato (hoje/Mesa.css).
+   O <html> recebe data-mesa (useMesa, em App.tsx): a hora (manha | tarde | noite) no Hoje e "papel" nas outras telas.
+   As cores vêm de `mesa`/`darkMesa` e os tamanhos de `mesaFontSize` (src/design/tokens.ts).
+   ========================================================================== */
+
+:root {
+  --mesa-font: "Alegreya Sans", "Gill Sans", "Segoe UI", system-ui, sans-serif;
+}
+
+/* Os nomes --wf-* que os componentes já usam passam a apontar para as cores e os tamanhos da mesa. */
+html:root[data-mesa],
+.modal.mesa-sheet {
+  --wf-font: var(--mesa-font);
+  --wf-font-heading: var(--mesa-font);
+  --wf-fs-2xs: var(--wf-mesa-fs-2xs);
+  --wf-fs-xs: var(--wf-mesa-fs-xs);
+  --wf-fs-sm: var(--wf-mesa-fs-sm);
+  --wf-fs-base: var(--wf-mesa-fs-base);
+  --wf-fs-md: var(--wf-mesa-fs-md);
+  --wf-fs-lg: var(--wf-mesa-fs-lg);
+  --wf-fs-xl: var(--wf-mesa-fs-xl);
+  --wf-fs-2xl: var(--wf-mesa-fs-2xl);
+  --wf-fs-3xl: var(--wf-mesa-fs-3xl);
+  --wf-fs-4xl: var(--wf-mesa-fs-4xl);
+  --wf-fs-5xl: var(--wf-mesa-fs-5xl);
+  --wf-fs-6xl: var(--wf-mesa-fs-6xl);
+  --wf-fs-7xl: var(--wf-mesa-fs-7xl);
+  --wf-fs-hero: var(--wf-mesa-fs-hero);
+  --wf-bg: var(--wf-mesa-page);
+  --wf-surface: var(--wf-mesa-panel);
+  --wf-surface-2: var(--wf-mesa-panel-2);
+  --wf-surface-3: var(--wf-mesa-panel-2);
+  --wf-text: var(--wf-mesa-ink);
+  --wf-text-2: var(--wf-mesa-ink);
+  --wf-text-muted: var(--wf-mesa-ink-2);
+  --wf-border: var(--wf-mesa-panel-line);
+  --wf-border-soft: var(--wf-mesa-line);
+  --wf-shadow-card: none;
+  --wf-shadow-float: none;
+  --wf-gradient: var(--wf-mesa-tomato);
+  --wf-gradient-btn: var(--wf-mesa-action);
+  --wf-gradient-fab: var(--wf-mesa-fill);
+  --wf-gradient-user: var(--wf-mesa-fill);
+  --wf-accent-fill: var(--wf-mesa-fill);
+  --wf-accent-fill-strong: var(--wf-mesa-fill);
+  --wf-accent-text-soft: var(--wf-mesa-ink);
+  --wf-primary: var(--wf-mesa-ink);
+  --wf-emerald: var(--wf-mesa-ink);
+  --wf-green-500: var(--wf-mesa-ink);
+  --wf-green-600: var(--wf-mesa-ink);
+  --wf-green-700: var(--wf-mesa-ink);
+  --wf-green-800: var(--wf-mesa-ink);
+  --wf-mint-50: var(--wf-mesa-wash);
+  --wf-mint-100: var(--wf-mesa-wash);
+  --wf-mint-200: var(--wf-mesa-panel-line);
+  --wf-mint-300: var(--wf-mesa-panel-line);
+  --wf-blue: var(--wf-mesa-water-deep);
+  --wf-sky-50: var(--wf-mesa-water-wash);
+  --wf-sky-100: var(--wf-mesa-water-wash);
+  --wf-sky-300: var(--wf-mesa-water);
+  --wf-sky-400: var(--wf-mesa-water);
+  --wf-sky-500: var(--wf-mesa-water-deep);
+  --wf-sky-600: var(--wf-mesa-ink);
+  --wf-sky-700: var(--wf-mesa-ink);
+  --wf-sky-800: var(--wf-mesa-ink);
+  --wf-amber-50: var(--wf-mesa-sun-wash);
+  --wf-amber-100: var(--wf-mesa-sun-wash);
+  --wf-amber-200: var(--wf-mesa-sun);
+  --wf-amber-500: var(--wf-mesa-sun);
+  --wf-amber-600: var(--wf-mesa-ink);
+  --wf-amber-700: var(--wf-mesa-ink);
+  --wf-amber-900: var(--wf-mesa-ink);
+  --wf-indigo-50: var(--wf-mesa-panel-2);
+  --wf-indigo-500: var(--wf-mesa-ink);
+  --wf-indigo-700: var(--wf-mesa-ink);
+  --wf-teal-50: var(--wf-mesa-panel-2);
+  --wf-teal-500: var(--wf-mesa-ink);
+  --wf-teal-600: var(--wf-mesa-ink);
+  --wf-teal-700: var(--wf-mesa-ink);
+  --wf-violet-50: var(--wf-mesa-panel-2);
+  --wf-violet-100: var(--wf-mesa-panel-2);
+  --wf-violet-600: var(--wf-mesa-ink);
+  --wf-slate-100: var(--wf-mesa-panel-2);
+  --wf-slate-200: var(--wf-mesa-line);
+  --wf-slate-300: var(--wf-mesa-panel-line);
+  --wf-slate-400: var(--wf-mesa-ink-off);
+  --wf-slate-500: var(--wf-mesa-ink-2);
+  --wf-slate-700: var(--wf-mesa-ink);
+  --wf-text-faint: var(--wf-mesa-ink-off);
+  --wf-navy: var(--wf-mesa-fill);
+  --wf-navy-soft: var(--wf-mesa-fill);
+  --wf-inverse: var(--wf-mesa-fill);
+  --wf-inverse-border: transparent;
+  --wf-marker: var(--wf-mesa-ink);
+  --wf-surface-glass: var(--wf-mesa-page);
+  --wf-on-fill-mint: var(--wf-mesa-on-fill-soft);
+  --wf-on-fill-mint-50: var(--wf-mesa-on-fill-soft);
+  --wf-on-fill-slate: var(--wf-mesa-on-fill-soft);
+  --wf-on-fill-amber: var(--wf-mesa-on-fill-soft);
+  --wf-on-fill-sky: var(--wf-mesa-on-fill-soft);
+  --wf-on-fill-rose: var(--wf-mesa-on-fill-soft);
+  --wf-art-ink: var(--wf-mesa-plate-ink);
+  --wf-focus-ring: var(--wf-mesa-ink);
+  --wf-radius-lg: 16px;
+  --wf-macro-protein: var(--wf-mesa-protein);
+  --wf-macro-carbs: var(--wf-mesa-carbs);
+  --wf-macro-fat: var(--wf-mesa-fat);
+  /* Um assunto, um tom pastel era a marca do visual anterior: aqui todos os ícones são tinta, sem fundo. */
+  --wf-tone-food-bg: transparent;
+  --wf-tone-food-fg: var(--wf-mesa-ink);
+  --wf-tone-food-border: var(--wf-mesa-panel-line);
+  --wf-tone-habit-bg: transparent;
+  --wf-tone-habit-fg: var(--wf-mesa-ink);
+  --wf-tone-habit-border: var(--wf-mesa-panel-line);
+  --wf-tone-body-bg: transparent;
+  --wf-tone-body-fg: var(--wf-mesa-ink);
+  --wf-tone-body-border: var(--wf-mesa-panel-line);
+  --wf-tone-medication-bg: transparent;
+  --wf-tone-medication-fg: var(--wf-mesa-ink);
+  --wf-tone-medication-border: var(--wf-mesa-panel-line);
+  --wf-tone-mind-bg: transparent;
+  --wf-tone-mind-fg: var(--wf-mesa-ink);
+  --wf-tone-mind-border: var(--wf-mesa-panel-line);
+  --wf-tone-neutral-bg: transparent;
+  --wf-tone-neutral-fg: var(--wf-mesa-ink);
+  --wf-tone-neutral-border: var(--wf-mesa-panel-line);
+  --wf-tone-water-bg: var(--wf-mesa-water-wash);
+  --wf-tone-water-fg: var(--wf-mesa-ink);
+  --wf-tone-water-border: var(--wf-mesa-panel-line);
+  /* Aviso: o amarelo da mesa, com a frase em tinta. Vermelho continua só para erro e para o que apaga. */
+  --wf-tone-attention-bg: var(--wf-mesa-sun-wash);
+  --wf-tone-attention-fg: var(--wf-mesa-ink);
+  --wf-tone-attention-border: transparent;
+  --wf-tone-warn-bg: var(--wf-mesa-sun-wash);
+  --wf-tone-warn-fg: var(--wf-mesa-ink);
+  --wf-tone-warn-border: transparent;
+}
+/* Só o peso 400 da fonte é carregado e o navegador não pode engrossá-lo: nada aqui fica em negrito, mesmo nas peças
+   comuns que pedem 600 ou 700. Os algarismos alinhados são os de tabela; os de origem da fonte sobem e descem. */
+html[data-mesa] body,
+.modal.mesa-sheet {
+  font-family: var(--mesa-font);
+  font-weight: 400;
+  font-synthesis: none;
+  font-feature-settings: "lnum";
+}
+
+/* ---------- peças comuns: frase e botões ---------- */
+.table-say {
+  font-family: var(--mesa-font);
+  font-size: var(--wf-fs-3xl);
+  font-weight: 400;
+  line-height: 1.14;
+  letter-spacing: -0.01em;
+  color: var(--wf-mesa-ink);
+  text-wrap: pretty;
+}
+.table-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--wf-mesa-panel-2);
+  color: var(--wf-mesa-ink);
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
+  line-height: 1.2;
+  text-align: center;
+  transition: transform 0.15s var(--wf-ease);
+}
+.table-pill:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.table-pill.is-main {
+  background: var(--wf-mesa-action);
+  color: var(--wf-mesa-on-action);
+}
+
+/* ---------- desenhos de comida ---------- */
+.food-art {
+  display: block;
+  flex-shrink: 0;
+  width: var(--art, 27px);
+  height: var(--art, 27px);
+}
+.food-art.is-idle {
+  filter: grayscale(1);
+  opacity: 0.36;
+}
+/* O desenho no lugar do emoji, do tamanho pedido por quem usa. */
+.emoji-art {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+}
+.food-art-row {
+  display: flex;
+  flex-shrink: 0;
+  gap: 3px;
+}
+.table-line {
+  border-top: 1px solid var(--wf-mesa-line);
+}
+.table-line-hit {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 0;
+  color: var(--wf-mesa-ink);
+  text-align: left;
+}
+.table-line-hit:hover {
+  background: linear-gradient(90deg, transparent, var(--wf-mesa-wash) 12px calc(100% - 12px), transparent);
+}
+.table-line-hit > svg {
+  flex-shrink: 0;
+  margin: 0 3px;
+}
+.table-line-name {
+  flex: 1 0 auto;
+  font-size: var(--wf-fs-lg);
+  line-height: 1.2;
+}
+.is-open .table-line-name,
+.table-line-time {
+  color: var(--wf-mesa-ink-2);
+}
+.table-line-time {
+  font-size: var(--wf-fs-md);
+}
+.table-line-kcal {
+  flex-shrink: 0;
+  min-width: 72px;
+  font-size: var(--wf-fs-lg);
+  text-align: right;
+  white-space: nowrap;
+}
+.table-line-kcal small {
+  font-size: var(--wf-fs-base);
+  color: var(--wf-mesa-ink-2);
+}
+/* Duas linhas de texto no mesmo lugar do nome: o que foi comido, o efeito sentido. */
+.table-line-copy {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.table-line-copy .table-line-name {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.table-line-sub {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 1px;
+  font-size: var(--wf-fs-base);
+  line-height: 1.25;
+  color: var(--wf-mesa-ink-2);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.table-line-hit[aria-expanded="true"] .table-line-sub {
+  -webkit-line-clamp: none;
+}
+.table-line-hit:focus-visible {
+  outline: 3px solid var(--wf-mesa-ink);
+  outline-offset: -3px;
+}
+@media (max-width: 359px) {
+  .table-line {
+    --art: 22px;
+  }
+  .table-line-hit {
+    gap: 9px;
+  }
+  .table-line-kcal {
+    min-width: 62px;
+  }
+}
+
+/* ---------- cabeçalho ---------- */
+html[data-mesa] .app-header,
+html[data-mesa] .app-header.is-scrolled {
+  border-bottom-color: transparent;
+  background: var(--wf-mesa-page);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+}
+html[data-mesa] .app-header.is-scrolled {
+  border-bottom-color: var(--wf-mesa-line);
+}
+html[data-mesa] .avatar-ring {
+  width: 44px;
+  height: 44px;
+  padding: 4px;
+  background: none;
+  box-shadow: none;
+}
+html[data-mesa] .avatar-ring > span {
+  background: var(--wf-mesa-avatar);
+  color: var(--wf-mesa-ink);
+  letter-spacing: 0;
+}
+html[data-mesa] .app-header .icon-btn {
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--wf-mesa-ink);
+}
+html[data-mesa] .app-header .icon-btn:hover:not(:disabled) {
+  background: var(--wf-mesa-wash);
+  box-shadow: none;
+  color: var(--wf-mesa-ink);
+}
+html[data-mesa] .header-actions {
+  gap: 4px;
+  margin-right: -8px;
+}
+html[data-mesa] .notification-dot {
+  background: var(--wf-mesa-tomato);
+  box-shadow: 0 0 0 2px var(--wf-mesa-page);
+}
+/* Em outro dia, a data por extenso fica ao lado do título, sem empurrar a tela. */
+html[data-mesa] .header-large {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+}
+html[data-mesa] .header-large .header-kicker {
+  order: 1;
+  margin: 0;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
+  color: var(--wf-mesa-ink-2);
+}
+html[data-mesa] .header-title-large {
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+@media (max-width: 800px) {
+  html[data-mesa] .main-content {
+    padding-top: 4px;
+  }
+}
+
+/* ---------- componentes que já existem, sobre a mesa: linhas, não cartões ---------- */
+html[data-mesa] .main-content .card {
+  padding-inline: 0;
+  border: 0;
+  border-top: 1px solid var(--wf-mesa-line);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+html[data-mesa] h1,
+html[data-mesa] h2,
+html[data-mesa] h3,
+.mesa-sheet h2,
+.mesa-sheet h3 {
+  font-weight: 400;
+  letter-spacing: -0.005em;
+}
+/* ---------- o pano ---------- */
+/* Listrado e chapado, na cor da hora do dia: a mesa do Hoje e os pratos do agente. */
+.cloth {
+  --cloth: var(--wf-mesa-manha);
+  --shade: var(--wf-mesa-manha-shade);
+  --stripe: var(--wf-mesa-manha-stripe);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 22px, var(--stripe) 22px 24px),
+    var(--cloth);
+}
+html[data-mesa="tarde"] .cloth {
+  --cloth: var(--wf-mesa-tarde);
+  --shade: var(--wf-mesa-tarde-shade);
+  --stripe: var(--wf-mesa-tarde-stripe);
+}
+html[data-mesa="noite"] .cloth {
+  --cloth: var(--wf-mesa-noite);
+  --shade: var(--wf-mesa-noite-shade);
+  --stripe: var(--wf-mesa-noite-stripe);
+}
+
+html[data-mesa] .btn,
+.mesa-sheet .btn {
+  min-height: 50px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--wf-mesa-action);
+  box-shadow: none;
+  color: var(--wf-mesa-on-action);
+  font-family: var(--mesa-font);
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
+}
+html[data-mesa] .btn.btn-sm {
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: var(--wf-fs-md);
+}
+html[data-mesa] .btn:hover:not(:disabled),
+.mesa-sheet .btn:hover:not(:disabled) {
+  box-shadow: none;
+}
+html[data-mesa] .btn-secondary {
+  border: 0;
+  border-radius: 14px;
+  background: var(--wf-mesa-panel-2);
+  box-shadow: none;
+  color: var(--wf-mesa-ink);
+  font-family: var(--mesa-font);
+}
+html[data-mesa] .section-header-action,
+html[data-mesa] .text-btn,
+html[data-mesa] .link-btn {
+  font-weight: 400;
+  text-decoration: none;
+}
+html[data-mesa] .text-btn {
+  min-height: 44px;
+  font-size: var(--wf-fs-md);
+}
+html[data-mesa] .modal-overlay,
+.modal-overlay:has(> .mesa-sheet) {
+  background: color-mix(in srgb, var(--wf-mesa-plate-ink) 42%, transparent);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-mesa] .modal,
+.modal.mesa-sheet {
+  box-shadow: none;
+}
+html[data-mesa] .entry-chips button {
+  border: 0;
+  border-radius: 10px;
+  background: var(--wf-mesa-panel-2);
+  color: var(--wf-mesa-ink);
+  font-weight: 400;
+}
+html[data-mesa] .entry-chips button[aria-pressed="true"] {
+  background: var(--wf-mesa-action);
+  color: var(--wf-mesa-on-action);
+}
+html[data-mesa] .modal .icon-btn,
+.mesa-sheet .icon-btn {
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  box-shadow: none;
+  color: var(--wf-mesa-ink);
+}
+/* O foco do campo é a própria linha ou borda em tinta, sem halo. */
+html[data-mesa] input:focus,
+html[data-mesa] textarea:focus,
+html[data-mesa] select:focus,
+.mesa-sheet input:focus,
+.mesa-sheet textarea:focus {
+  box-shadow: none;
+}
+/* Rosto do bem-estar no amarelo da mesa, em tinta: a boca diz a nota, a cor não julga. */
+html[data-mesa] .mood-art circle:first-of-type {
+  fill: var(--wf-mesa-sun);
+  stroke: none;
+}
+html[data-mesa] .mood-art circle:not(:first-of-type) {
+  fill: var(--wf-mesa-plate-ink);
+}
+html[data-mesa] .mood-art path {
+  stroke: var(--wf-mesa-plate-ink);
+}
+html[data-mesa] .icon-tile {
+  width: auto;
+  background: none;
+  color: var(--wf-mesa-ink);
+}
+
+/* ---------- folha "Registrar água" ---------- */
+.modal.mesa-sheet {
+  border: 0;
+  border-radius: 22px;
+  background: var(--wf-mesa-panel);
+  color: var(--wf-mesa-ink);
+}
+/* No celular a folha sobe da borda de baixo, perto do polegar, com a alça no lugar do título. */
+@media (max-width: 600px) {
+  .modal-overlay:has(> .mesa-sheet) {
+    align-items: flex-end;
+    padding: 0;
+  }
+  .modal.mesa-sheet {
+    position: relative;
+    padding: 34px 22px calc(22px + env(safe-area-inset-bottom));
+    border-radius: 22px 22px 0 0;
+  }
+  .modal.mesa-sheet::before {
+    content: "";
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    width: 40px;
+    height: 4px;
+    margin-left: -20px;
+    border-radius: 2px;
+    background: var(--wf-mesa-panel-line);
+  }
+  /* Título e "Fechar" continuam para o leitor de tela e o teclado; tocar fora também fecha. */
+  .mesa-sheet > .row-between:not(:has(:focus-visible)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

@@ -15,10 +15,11 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { chromium, expect as baseExpect } from "@playwright/test";
 import { localDate, shiftDate } from "../../src/lib/domain.ts";
-import { domainTone, palette } from "../../src/design/tokens.ts";
+import { mesa, palette } from "../../src/design/tokens.ts";
 import { questionnaire } from "../../src/data/questionnaire.ts";
 import { STALE_RECIPE_TEXT } from "../../src/lib/injection.ts";
 import { stateFixture } from "../../tests/fixtures.ts";
+import { openRest } from "./home-nav.mjs";
 
 const target = path.resolve(process.argv[2] ?? "dist/o2l5");
 const shots = path.resolve(process.argv[3] ?? path.join(target, "..", "o2l5-shots"));
@@ -146,12 +147,12 @@ async function open(state, { width = 390, route = "/", ready } = {}) {
     throw Error("Arquivo SQLite de teste não encontrado");
   }, [...readFileSync(seedFile)]);
   await page.goto(url + route);
-  await expect(ready ? ready(page) : page.getByRole("group", { name: "Esta semana" })).toBeVisible({ timeout: 30000 });
+  await expect(ready ? ready(page) : page.getByTestId("one-stage")).toBeVisible({ timeout: 30000 });
   await page.waitForTimeout(600);
   return { page, context, errors };
 }
 const injecaoReady = (page) => page.getByRole("heading", { name: "Seringa e dose", exact: true });
-const diaryReady = (page) => page.getByRole("heading", { name: "Meu diário", exact: true });
+const diaryReady = (page) => page.getByRole("heading", { name: "Diário", exact: true });
 
 /** Lê o estado gravado no SQLite do navegador (sai da tela: use no fim de um bloco). */
 async function readState(page, name) {
@@ -523,7 +524,7 @@ async function wheel(page, dy) {
     await expect(button(page, "Dose de 0,25 mg")).toHaveAttribute("aria-pressed", "false");
     await expect(track()).toHaveAttribute("aria-label", "Faixa da bula: Titulação (1,00 mg)");
   });
-  await check('digitar "0,3": 22 UI, dose real "0,29" e a dica de 12 px da marca mais próxima', async () => {
+  await check('digitar "0,3": 22 UI, dose real "0,29" e a dica da marca mais próxima', async () => {
     await page.getByRole("button", { name: /^Dose prescrita: / }).click();
     const input = page.getByLabel("Dose prescrita em mg", { exact: true });
     await input.fill("0,3");
@@ -533,7 +534,7 @@ async function wheel(page, dy) {
     const hint = page.getByTestId("injection-nearest-mark");
     await expect(hint).toHaveText("22 UI é a marca mais próxima de 0,30 mg na seringa (0,29 mg).");
     const size = await hint.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-    if (size !== 12) throw Error(`dica com ${size} px`);
+    if (size < 12) throw Error(`dica com ${size} px`);
     await expect(track()).toHaveAttribute("aria-label", "Faixa da bula: Titulação (0,30 mg)");
   });
   await page.getByTestId("injection-dose").scrollIntoViewIfNeeded();
@@ -629,7 +630,7 @@ async function wheel(page, dy) {
     await sheet(page, "Confirmar aplicação").getByRole("button", { name: "Registrar aplicação", exact: true }).click();
     await openDiaryFromSaved(page);
     await expect(page).toHaveURL(/\/diario/);
-    await expect(page.getByRole("heading", { name: "Tirzepatida 2,50 mg", exact: true })).toHaveCount(1);
+    await expect(page.getByRole("heading", { name: /^Tirzepatida 2,50 mg, / })).toHaveCount(1);
     await expect(page.getByText("50 UI · 0,50 ml · Coxa", { exact: true }).filter({ visible: true })).toBeVisible();
   });
   await check("(f) sem erros de página nem de console", async () => {
@@ -717,7 +718,7 @@ async function wheel(page, dy) {
     await panel.getByRole("button", { name: "Registrar aplicação", exact: true }).click();
     await openDiaryFromSaved(page);
     await expect(page).toHaveURL(/\/diario/);
-    await expect(page.getByRole("heading", { name: "Tirzepatida 5,00 mg", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^Tirzepatida 5,00 mg, / })).toBeVisible();
     await expect(page.getByText("Caneta · Abdômen", { exact: true }).filter({ visible: true })).toBeVisible();
   });
   await check("(h) sem erros de página nem de console", async () => {
@@ -734,11 +735,25 @@ async function wheel(page, dy) {
 
 // ---------- (j) Hoje: anel da próxima dose estimada, ciclo, promoção no dia e perfis sem contagem ----------
 const card = (page) => page.getByTestId("injection-card");
+/** O atalho da caneta no Hoje: o anel da próxima dose no ícone; tocar abre a folha. */
+const penTool = (page) => page.getByTestId("tool-injection");
+const openPen = async (page) => {
+  if (!(await penTool(page).isVisible())) await openRest(page);
+  await penTool(page).click();
+  await expect(card(page)).toBeVisible();
+  await page.waitForTimeout(450);
+};
+const firstTool = (page) => page.getByTestId("home-tools").getByRole("button").first();
 {
   const { page, context, errors } = await open(stateWith(TIRZ, [inj("h1", 2, { site: "abdomen" })]));
-  await card(page).scrollIntoViewIfNeeded();
+  await check('(j) aplicação há 2 dias: o atalho mostra "5 dias" e diz a próxima dose estimada', async () => {
+    await openRest(page);
+    await expect(penTool(page)).toHaveAttribute("aria-label", /^Medicação injetável: Próxima dose estimada em 5 dias/);
+    await expect(penTool(page)).toHaveText("5 dias");
+  });
+  await openPen(page);
   await shoot(page, "390-hoje-anel.png", card(page));
-  // Conceito 01: o card do Hoje é um widget (anel, remédio, próxima, última e o mapa, que abre a calculadora); a faixa do ciclo saiu, como no web.
+  // A folha da caneta: anel, remédio, próxima, última e o mapa, que abre a calculadora.
   await check('(j) aplicação há 2 dias: anel "em 5 dias", sem faixa do ciclo e o mapa "Calcular dose e registrar" com Coxa', async () => {
     await expect(page.getByTestId("next-dose-ring")).toHaveAttribute("aria-label", /^Próxima dose estimada em 5 dias/);
     await expect(page.getByTestId("dose-cycle-strip")).toHaveCount(0);
@@ -749,7 +764,7 @@ const card = (page) => page.getByTestId("injection-card");
     const text = await page.locator("body").innerText();
     if (/atrasad/i.test(text)) throw Error("\"atrasad…\" na tela");
   });
-  await check("(m) card do Hoje: texto ≥ 12 px e \"Como você está?\" com 44 px", async () => {
+  await check("(m) folha da caneta: texto ≥ 12 px e \"Como você está?\" com 44 px", async () => {
     const small = await smallestText(page, '[data-testid="injection-card"]');
     if (small < 12) throw Error(`texto de ${small} px`);
     await touch44(button(page, "Como você está? Registrar bem-estar"), "Como você está?");
@@ -770,13 +785,14 @@ const card = (page) => page.getByTestId("injection-card");
 {
   const { page, context, errors } = await open(stateWith(TIRZ, [inj("h7", 7, { site: "braco" })]));
   await shoot(page, "390-hoje-promovido.png");
-  // A Água fica oculta por padrão (Editar Hoje): a referência é a linha do tempo das refeições, que vem antes da caneta.
-  await check("(j) no dia estimado o card sobe acima das Refeições e oferece \"Registrar aplicação\"", async () => {
-    const [inj7, meals] = [await card(page).boundingBox(), await page.getByTestId("meals-timeline").boundingBox()];
-    if (!(inj7.y < meals.y)) throw Error(`card ${inj7.y} x refeições ${meals.y}`);
+  await check('(j) no dia estimado a caneta é o primeiro atalho, com o ícone cheio, e a folha oferece "Registrar aplicação"', async () => {
+    await openRest(page);
+    await expect(firstTool(page)).toHaveAttribute("data-testid", "tool-injection");
+    await expect(penTool(page)).toHaveText("hoje");
+    await openPen(page);
     await expect(page.getByTestId("next-dose-ring")).toHaveAttribute("aria-label", "Próxima dose estimada para hoje");
   });
-  await check('(j) "Registrar aplicação" → confirmação → aviso; o card desce, o anel lê 7 e o título recebe o foco', async () => {
+  await check('(j) "Registrar aplicação" → confirmação → aviso; o foco volta para a alça da gaveta, onde o atalho lê 7 dias', async () => {
     await card(page).getByRole("button", { name: "Registrar aplicação", exact: true }).click();
     const panel = sheet(page, "Confirmar aplicação");
     await expect(panel).toContainText("Dose 2,50 mg");
@@ -784,11 +800,12 @@ const card = (page) => page.getByTestId("injection-card");
     await panel.getByRole("button", { name: "Registrar aplicação", exact: true }).click();
     await expect(page.getByText("Aplicação registrada no diário: Tirzepatida 2,50 mg.", { exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Confirmar aplicação", exact: true })).toHaveCount(0);
-    await expect(card(page).getByRole("button", { name: "Registrar aplicação", exact: true })).toHaveCount(0);
-    await expect(page.getByTestId("next-dose-ring")).toHaveAttribute("aria-label", /^Próxima dose estimada em 7 dias/);
-    const [injBox, meals] = [await card(page).boundingBox(), await page.getByTestId("meals-timeline").boundingBox()];
-    if (!(injBox.y > meals.y)) throw Error("o card continuou promovido");
-    await expect(page.getByRole("heading", { name: /^Medicação injetável: / })).toBeFocused({ timeout: 3000 });
+    await expect(card(page)).toHaveCount(0);
+    await expect(page.getByTestId("rest-handle")).toBeFocused({ timeout: 3000 });
+    await openRest(page);
+    await expect(penTool(page)).toHaveAttribute("aria-label", /^Medicação injetável: Próxima dose estimada em 7 dias/);
+    await expect(penTool(page)).toHaveText("7 dias");
+    await expect(firstTool(page)).not.toHaveAttribute("data-testid", "tool-injection");
   });
   await check("(j) sem erros de página nem de console", async () => {
     if (errors.length) throw Error(errors.join(" | "));
@@ -797,20 +814,20 @@ const card = (page) => page.getByTestId("injection-card");
 }
 {
   const { page, context, errors } = await open(stateWith(TIRZ, [inj("h9", 9)]));
-  await card(page).scrollIntoViewIfNeeded();
+  await openPen(page);
   await shoot(page, "390-hoje-estimada-passou.png", card(page));
-  await check("(j) passou do dia: \"estimada\", nada de \"atrasad…\" e anel no tom da medicação", async () => {
+  await check("(j) passou do dia: \"estimada\", nada de \"atrasad…\" e anel na tinta da mesa, sem vermelho", async () => {
     const ring = page.getByTestId("next-dose-ring");
     await expect(ring).toHaveAttribute("aria-label", /estimada/);
     const text = await page.locator("body").innerText();
     if (/atrasad/i.test(text)) throw Error("\"atrasad…\" na tela");
     await expect(card(page)).toContainText("Se já aplicou, registre para atualizar a estimativa.");
-    const strokes = await ring.evaluate((el) => [...el.querySelectorAll("path, circle")].map((n) => (n.getAttribute("stroke") ?? "").toLowerCase()));
-    if (!strokes.includes(domainTone.medication.fg.toLowerCase())) throw Error(`traços ${strokes.join(" ")}`);
+    const strokes = await ring.evaluate((el) => [...el.querySelectorAll("path, circle")].map((n) => (n.getAttribute("stroke") ?? "none").toLowerCase()));
+    if (!strokes.length || strokes.some((stroke) => stroke !== "none" && stroke !== mesa.ink)) throw Error(`traços ${strokes.join(" ")}`);
     const warm = [palette.rose400, palette.rose600, palette.rose700, palette.amber500, palette.amber600, palette.amber700].map((c) => c.toLowerCase());
     if (strokes.some((s) => warm.includes(s))) throw Error(`traço rosa/âmbar: ${strokes.join(" ")}`);
     const fill = await ring.evaluate((el) => getComputedStyle(el.querySelector("path")).stroke);
-    if (fill !== rgbOf(domainTone.medication.fg)) throw Error(`traço calculado ${fill}`);
+    if (fill !== rgbOf(mesa.ink)) throw Error(`traço calculado ${fill}`);
   });
   await check("(j) sem erros de página nem de console", async () => {
     if (errors.length) throw Error(errors.join(" | "));
@@ -824,7 +841,7 @@ for (const [label, profile, list] of [
 ]) {
   const { page, context, errors } = await open(stateWith(profile, list));
   await check(`(j) ${label}: sem anel, sem ciclo e sem promoção; "Calcular dose e registrar" à vista`, async () => {
-    await card(page).scrollIntoViewIfNeeded();
+    await openPen(page);
     await expect(page.getByTestId("next-dose-ring")).toHaveCount(0);
     await expect(page.getByTestId("dose-cycle-strip")).toHaveCount(0);
     await expect(card(page).getByRole("button", { name: "Registrar aplicação", exact: true })).toHaveCount(0);
@@ -851,15 +868,15 @@ for (const [label, profile, list] of [
   const steps = [inj("s1", 20), inj("s2", 13), inj("s3", 6, { units: 100, volumeMl: 1, doseMg: 5 })];
   const { page, context, errors } = await open(stateWith(TIRZ, steps), {
     route: "/espaco",
-    ready: (p) => p.getByTestId("health-mosaic"),
+    ready: (p) => p.getByTestId("space-facts"),
   });
-  // Conceito 11 (como o web): "Meu tratamento" é uma folha aberta pela linha Medicação do mosaico.
+  // Como no web: "Meu tratamento" é uma folha aberta pelo ícone da caneta.
   const treatmentTitle = page.getByRole("heading", { name: "Meu tratamento", exact: true });
   const openTreatment = async () => {
-    await page.getByTestId("health-mosaic").getByRole("button", { name: "Medicação", exact: true }).click();
+    await page.getByTestId("space-facts").getByRole("button", { name: /^Caneta/ }).click();
     await expect(treatmentTitle).toBeVisible();
   };
-  await check('(k) "Meu tratamento" (linha Medicação): Tirzepatida · semanal · Frasco e seringa e os degraus de dose', async () => {
+  await check('(k) "Meu tratamento" (ícone da caneta): Tirzepatida · semanal · Frasco e seringa e os degraus de dose', async () => {
     await openTreatment();
     const treatment = page.getByTestId("treatment-card");
     await treatment.scrollIntoViewIfNeeded();
@@ -872,10 +889,10 @@ for (const [label, profile, list] of [
     await page.getByRole("button", { name: "Fechar", exact: true }).click();
     await expect(treatmentTitle).toHaveCount(0);
   });
-  await check('(k) "Anamnese completa" abre as seções: cada uma é um alvo real de 44 px que abre as respostas', async () => {
-    const toggle = page.getByTestId("health-hub-toggle");
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await check('(k) "Suas respostas" abre as seções: cada uma é um alvo real de 44 px que abre as respostas', async () => {
+    await page.getByRole("button", { name: /^Suas respostas/ }).click();
+    const answers = page.getByRole("heading", { name: "Suas respostas", exact: true });
+    await expect(answers).toBeVisible();
     const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const card = (title) => page.getByRole("button", { name: new RegExp(`^${escape(title)}`) });
     for (const section of questionnaire.slice(0, -1)) {
@@ -887,8 +904,10 @@ for (const [label, profile, list] of [
     await expect(page.getByRole("heading", { name: first, exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Editar esta seção", exact: true })).toBeVisible();
     // O fundo escurecido ("Fechar painel") fecha a folha: toque no canto de cima, fora do painel.
-    await page.getByRole("button", { name: "Fechar painel", exact: true }).click({ position: { x: 12, y: 12 } });
+    await page.getByRole("button", { name: "Fechar painel", exact: true }).last().click({ position: { x: 12, y: 12 } });
     await expect(page.getByRole("heading", { name: first, exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    await expect(answers).toHaveCount(0);
   });
   await check('(k) "Abrir Seringa e dose" fecha a folha e leva à calculadora', async () => {
     await openTreatment();

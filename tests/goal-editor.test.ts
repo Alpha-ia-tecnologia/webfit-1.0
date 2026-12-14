@@ -112,7 +112,7 @@ test("coerência: macros manuais acima da meta de energia sugerem ajuste pela me
   assert.equal(goalsCoherence(fits, goalsFor(fits, DAY), false), null);
 });
 
-test("cartão recomendado: origem, calorias ocultas e perfil sensível sem números", () => {
+test("cartão recomendado: origem, calorias ocultas e perfil sensível com a meta da anamnese", () => {
   const auto = { ...base(), manualCalories: null };
   const goals = goalsFor(auto, DAY);
   const model = recommendedModel(auto, goals, false, false);
@@ -140,11 +140,11 @@ test("cartão recomendado: origem, calorias ocultas e perfil sensível sem núme
   assert.ok(hidden.macros?.length);
   const sensitive = { ...auto, eatingDisorder: "sim" as const };
   const careful = recommendedModel(sensitive, goalsFor(sensitive, DAY), false, true);
-  assert.equal(careful.calories, null);
-  assert.equal(careful.macros, null);
-  assert.equal(careful.origin, "Aguardando orientação profissional");
+  assert.ok(careful.calories);
+  assert.equal(careful.macros?.length, 3);
+  assert.equal(careful.origin, "Pela sua anamnese");
   assert.equal(careful.actionLabel, "Informar metas de um profissional");
-  assert.ok(careful.reason);
+  assert.equal(careful.reason, null);
   const noWater = recommendedModel({ ...auto, manualWater: null }, goalsFor({ ...auto, manualWater: null }, DAY), false, false);
   assert.equal(noWater.water, null);
 });

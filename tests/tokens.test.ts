@@ -7,11 +7,14 @@ import {
   contrastRatio,
   darkDomainTone,
   darkMacroColor,
+  darkMesa,
   darkPalette,
   darkRoles,
   darkSemantic,
   domainTone,
+  gradients,
   macroColor,
+  mesa,
   motion,
   nearestFontStep,
   palette,
@@ -196,7 +199,8 @@ test("papéis da varredura: preenchimentos, inverso, marcador e papel da seringa
   assert.ok(contrastRatio(palette.white, darkRoles.inverse) >= 4.5, ratio(palette.white, darkRoles.inverse));
   assert.ok(contrastRatio(darkRoles.marker, darkPalette.slate100) >= 3, ratio(darkRoles.marker, darkPalette.slate100));
   assert.ok(contrastRatio(roles.artInk, darkRoles.artPaper) >= 7, ratio(roles.artInk, darkRoles.artPaper));
-  assert.deepEqual(browserThemeColor, { light: palette.emerald, dark: darkSemantic.bg });
+  assert.deepEqual(browserThemeColor, { light: mesa.page, dark: darkMesa.page });
+  assert.equal(mesa.night, darkMesa.page, "a amostra de Aparência mostra a página escura de verdade");
 });
 
 test("constantes da marca não mudam no escuro e os papéis têm o valor claro de hoje", () => {
@@ -209,6 +213,7 @@ test("constantes da marca não mudam no escuro e os papéis têm o valor claro d
     surfaceGlassSoft: "rgba(255, 255, 255, 0.6)",
     glassBorder: "rgba(226, 232, 240, 0.7)",
     accentFill: "#047857",
+    focusRing: "#047857",
     accentFillStrong: "#065f46",
     accentTextSoft: "#059669",
     inverse: "#0a192f",
@@ -232,6 +237,7 @@ test("constantes da marca não mudam no escuro e os papéis têm o valor claro d
   const light = tokenMap("light");
   const SWEEP: Record<string, string> = {
     "accent-fill": "green-700",
+    "focus-ring": "green-700",
     "accent-fill-strong": "green-800",
     "accent-text-soft": "green-600",
     inverse: "navy",
@@ -407,4 +413,33 @@ test("contraste nos dois temas: o escuro não cria falha que o claro não tenha"
   assert.deepEqual(light.filter((pair) => !LIGHT_KNOWN_FAILURES.has(pair)), [], "falha nova no tema claro");
   assert.deepEqual(dark.filter((pair) => !light.includes(pair)), [], "falha nova no tema escuro");
   assert.deepEqual(dark, [], "o tema escuro passa em todos os pares");
+});
+
+test("mesa: textos e números legíveis nos dois temas", () => {
+  for (const [theme, colors] of Object.entries({ claro: mesa, escuro: { ...mesa, ...darkMesa } })) {
+    const reads = (fg: keyof typeof mesa, bg: keyof typeof mesa, min = 4.5) =>
+      assert.ok(contrastRatio(colors[fg], colors[bg]) >= min, `${theme}: ${fg} sobre ${bg} ${ratio(colors[fg], colors[bg])}`);
+    for (const surface of ["page", "panel", "panel2", "wash", "waterWash"] as const) {
+      reads("ink", surface);
+      reads("ink2", surface);
+    }
+    for (const surface of ["plate", "water", "waterDeep", "sun"] as const) reads("plateInk", surface);
+    reads("plateInk2", "plate");
+    reads("onAction", "action");
+    // As abas fechadas são só o ícone.
+    reads("inkOff", "page", 3);
+  }
+});
+
+test("botão principal e anel de foco: contraste nos dois temas", () => {
+  // Texto branco de 13 px sobre o gradiente: 4,5:1 em qualquer ponto (as pontas são os extremos).
+  const stops = gradients.button.match(/#[0-9a-f]{6}/gi) ?? [];
+  assert.equal(stops.length, 2);
+  for (const stop of stops) assert.ok(contrastRatio(palette.white, stop) >= 4.5, `branco sobre ${stop}: ${ratio(palette.white, stop)}`);
+  // Indicador de foco (WCAG 1.4.11): 3:1 sobre o fundo e as superfícies de cada tema.
+  for (const [ring, surfaces] of [
+    [roles.focusRing, [semantic.bg, semantic.surface, semantic.surface2, semantic.surface3]],
+    [darkRoles.focusRing, [darkSemantic.bg, darkSemantic.surface, darkSemantic.surface2, darkSemantic.surface3]],
+  ] as const)
+    for (const surface of surfaces) assert.ok(contrastRatio(ring, surface) >= 3, `${ring} sobre ${surface}: ${ratio(ring, surface)}`);
 });

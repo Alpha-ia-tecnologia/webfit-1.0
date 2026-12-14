@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { FileText, PencilLine } from "lucide-react";
+import { FileText, PencilLine } from "../icons";
 import type { Domain } from "../../design/tokens";
 import { useApp } from "../../lib/context";
 import { ESSENTIAL_COPY, essentialSummary, type EssentialKey } from "../../lib/essential";

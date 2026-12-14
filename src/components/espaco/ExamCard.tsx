@@ -4,7 +4,7 @@ import {
   FileText,
   Sparkles,
   Trash2,
-} from "lucide-react";
+} from "../icons";
 import { useApp } from "../../lib/context";
 import { fmtDateBr } from "../../lib/format";
 import { EXAM_AI_HINT, examFileKind } from "../../lib/exams";

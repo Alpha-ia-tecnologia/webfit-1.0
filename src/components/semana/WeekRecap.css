@@ -1,137 +1,5 @@
-/* "Sua semana" (Onda 4 · Lote 2): cartão do Hoje/Evolução, stories e folha da imagem. Só tokens;
+/* "Sua semana" (Onda 4 · Lote 2): stories e folha da imagem. A linha do Hoje está em hoje/Mesa.css. Só tokens;
    anima só transform e opacity; sem movimento reduzido, nada anda sozinho. */
-
-/* ---------- Cartão ---------- */
-@media (min-width: 1024px) {
-  .hoje-grid > .hoje-recap {
-    grid-column: 1 / -1;
-  }
-}
-.card.week-recap {
-  container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.week-recap-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-.week-recap-head h2 {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
-  margin: 0;
-  font-size: var(--wf-fs-lg);
-}
-.week-recap-range {
-  font-family: var(--wf-font);
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
-  color: var(--wf-text-muted);
-}
-.icon-btn.week-recap-dismiss {
-  width: 44px;
-  height: 44px;
-  margin: -8px -8px 0 0;
-}
-.recap-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-@container (min-width: 640px) {
-  .recap-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-.recap-tile {
-  position: relative;
-  min-width: 0;
-  padding: 12px 14px;
-  border-radius: 18px;
-  background: var(--wf-surface-3);
-  box-shadow: inset 0 0 0 1px var(--wf-border-soft);
-}
-.recap-tile-visual {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  min-width: 0;
-}
-.recap-tile-visual > svg {
-  margin-bottom: 2px;
-}
-.recap-icon {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  margin-bottom: 2px;
-  border-radius: 10px;
-}
-.recap-icon.tone-habit {
-  color: var(--wf-tone-habit-fg);
-  background: var(--wf-tone-habit-bg);
-}
-.recap-icon.tone-body {
-  color: var(--wf-tone-body-fg);
-  background: var(--wf-tone-body-bg);
-}
-.recap-icon.tone-water {
-  color: var(--wf-tone-water-fg);
-  background: var(--wf-tone-water-bg);
-}
-.recap-icon.tone-food {
-  color: var(--wf-tone-food-fg);
-  background: var(--wf-tone-food-bg);
-}
-.recap-icon.tone-mind {
-  color: var(--wf-tone-mind-fg);
-  background: var(--wf-tone-mind-bg);
-}
-.recap-label {
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
-  color: var(--wf-text-muted);
-}
-.recap-value {
-  font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-xl);
-  font-weight: 800;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-  color: var(--wf-text);
-}
-.recap-detail {
-  font-size: var(--wf-fs-xs);
-  color: var(--wf-text-muted);
-}
-/* Variação neutra (navy), nunca vermelha nem verde, como nas pesagens. */
-.recap-delta {
-  max-width: 100%;
-  padding: 3px 9px;
-  border-radius: 999px;
-  font-size: var(--wf-fs-xs);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--wf-white);
-  background: var(--wf-inverse);
-  box-shadow: inset 0 0 0 1px var(--wf-inverse-border);
-}
-.btn.week-recap-open {
-  align-self: flex-start;
-  min-height: 44px;
-}
 
 /* ---------- Stories ---------- */
 .modal.stories-modal {
@@ -171,20 +39,20 @@
 .story-progress {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 4px;
+  gap: 6px;
 }
 .story-seg {
   display: block;
-  height: 4px;
+  height: 2px;
   overflow: hidden;
   border-radius: 999px;
-  background: var(--wf-surface-2);
+  background: var(--wf-border-soft);
 }
 .story-seg i {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: var(--wf-marker);
+  background: var(--wf-text);
   transform: scaleX(0);
   transform-origin: left center;
 }
@@ -225,24 +93,24 @@
 }
 .story-title {
   margin: 0;
-  font-size: var(--wf-fs-2xl);
-  font-weight: 800;
+  font-size: var(--wf-fs-3xl);
+  font-weight: 400;
   color: var(--wf-text);
 }
 .story-range {
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   color: var(--wf-text-muted);
 }
 .story-lead {
-  font-size: var(--wf-fs-md);
+  font-size: var(--wf-fs-lg);
   color: var(--wf-text-2);
 }
 .story-lead strong {
   font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-4xl);
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font-size: var(--wf-fs-6xl);
+  font-weight: 400;
+  letter-spacing: 0;
   font-variant-numeric: tabular-nums;
   color: var(--wf-text);
 }
@@ -274,8 +142,8 @@
   height: 100%;
 }
 .story-ring-day {
-  font-size: var(--wf-fs-2xs);
-  font-weight: 700;
+  font-size: var(--wf-fs-sm);
+  font-weight: 400;
   color: var(--wf-text-2);
 }
 .story-block {
@@ -286,29 +154,29 @@
 .story-big strong {
   display: block;
   font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-5xl);
-  font-weight: 800;
-  letter-spacing: -0.03em;
+  font-size: var(--wf-fs-6xl);
+  font-weight: 400;
+  letter-spacing: 0;
   font-variant-numeric: tabular-nums;
   color: var(--wf-text);
 }
 .story-big span {
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
   color: var(--wf-text-muted);
 }
 .story-bars {
-  --bar-from: var(--wf-sky-100);
-  --bar-to: var(--wf-blue);
+  --bar-from: transparent;
+  --bar-to: color-mix(in srgb, var(--wf-mesa-water) 52%, var(--wf-bg));
 }
 .story-bars .evol-bars {
   height: 120px;
 }
 .story-line {
-  font-size: var(--wf-fs-md);
+  font-size: var(--wf-fs-lg);
   color: var(--wf-text-2);
 }
 .story-empty {
-  font-size: var(--wf-fs-md);
+  font-size: var(--wf-fs-lg);
   color: var(--wf-text-muted);
 }
 .story-habits {
@@ -321,9 +189,9 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 0;
+  padding: 14px 0;
   border-bottom: 1px solid var(--wf-border-soft);
-  font-size: var(--wf-fs-md);
+  font-size: var(--wf-fs-lg);
   color: var(--wf-text);
 }
 .story-habit-title {
@@ -332,8 +200,8 @@
 }
 .story-habit-days {
   flex-shrink: 0;
-  font-size: var(--wf-fs-sm);
-  font-weight: 700;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--wf-text-2);
 }
@@ -342,10 +210,38 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
-  padding: 14px 16px;
-  border-radius: 18px;
-  background: var(--wf-surface-3);
-  box-shadow: inset 0 0 0 1px var(--wf-border-soft);
+  padding: 14px 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  border-top: 1px solid var(--wf-border-soft);
+}
+.recap-label {
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
+  color: var(--wf-text-muted);
+}
+.recap-value {
+  font-family: var(--wf-font-heading);
+  font-size: var(--wf-fs-3xl);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  color: var(--wf-text);
+}
+/* Variação neutra (navy), nunca vermelha nem verde, como nas pesagens. */
+.recap-delta {
+  max-width: 100%;
+  padding: 0;
+  border-radius: 0;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--wf-text-muted);
+  background: none;
+  box-shadow: none;
 }
 .story-weight .recap-label {
   flex-basis: 100%;
@@ -362,13 +258,13 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: var(--wf-fs-md);
-  font-weight: 600;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   color: var(--wf-text);
 }
 .story-wins svg {
   flex-shrink: 0;
-  color: var(--wf-tone-food-fg);
+  color: var(--wf-text);
 }
 .story-share {
   display: flex;
@@ -427,9 +323,7 @@
 .share-preview {
   display: block;
   object-fit: contain;
-  box-shadow:
-    0 0 0 1px var(--wf-border),
-    var(--wf-shadow-card);
+  box-shadow: 0 0 0 1px var(--wf-border);
 }
 .share-error {
   margin: 0;
@@ -444,4 +338,15 @@
 .share-actions .btn,
 .share-actions .btn-secondary {
   min-height: 44px;
+}
+/* A capa já diz "Sua semana": no topo fica só o fechar (o título continua para o leitor de tela). */
+.modal.stories-modal > .row-between {
+  justify-content: flex-end;
+}
+.modal.stories-modal > .row-between h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }

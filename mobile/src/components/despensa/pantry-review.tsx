@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Minus, Plus, Trash2, type LucideIcon } from "lucide-react-native";
+import { ChevronDown, ChevronUp, Minus, Plus, Trash2, type AppIcon } from "@/components/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, TextInput, View } from "react-native";
 import { localDate, shiftDate } from "@shared/lib/dates";
@@ -21,7 +21,7 @@ import {
 } from "@/components/ui";
 import { selectionHaptic } from "@/lib/haptics";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { AreaAlert, AreaStatus } from "./area-status";
 import { AFTER_MENU_MS, focusWithin } from "./focus";
 import { ToggleRow } from "./toggle-row";
@@ -88,7 +88,7 @@ export function PantryReview(props: Props) {
     <View style={styles.root}>
       {/* Na edição, o título da folha ("Editar alimento") já diz o que é. */}
       {!isEditing && <SectionHead title="Revise os itens antes de salvar" />}
-      <AppText size={fontSize.sm} color={colors.muted}>
+      <AppText size={fontSize.base} color={colors.muted}>
         Quantidade e validade são opcionais.
       </AppText>
       {!!props.notes && <Notice>{visiblePlainText(props.notes, props.hide)}</Notice>}
@@ -238,13 +238,20 @@ function DraftRow({ item, index, isBusy, isEditing, quantities, inputRef, onRemo
   );
 }
 
-/** "+3 d" / "+7 d", a data escolhida nas rodas e "Limpar validade". */
+/** A data escolhida nas rodas, "+3 d" / "+7 d" e "Limpar validade". */
 function Validity({ item, n, isBusy, onChange }: { item: PantryDraft; n: number; isBusy: boolean; onChange: (value: string | null) => void }) {
   const styles = useStyles();
   const colors = useThemeColors();
   const today = localDate();
   return (
     <View role="group" accessibilityLabel={`Validade do item ${n}`} style={styles.validity}>
+      <DateField
+        label="Validade"
+        value={item.expiresOn ?? ""}
+        onChange={(value) => {
+          if (!isBusy) onChange(value || null);
+        }}
+      />
       <View style={styles.shortcuts}>
         {EXPIRY_SHORTCUTS.map((days) => {
           const date = shiftDate(today, days);
@@ -263,26 +270,19 @@ function Validity({ item, n, isBusy, onChange }: { item: PantryDraft; n: number;
               }}
               style={({ pressed }) => [styles.shortcut, isOn && styles.shortcutOn, pressed && styles.pressed, isBusy && styles.disabled]}
             >
-              <AppText size={fontSize.sm} weight={700} color={isOn ? colors.white : colors.text2}>
+              <AppText size={fontSize.md} color={isOn ? colors.white : colors.text}>
                 {`+${days} d`}
               </AppText>
             </Pressable>
           );
         })}
       </View>
-      <DateField
-        label="Validade"
-        value={item.expiresOn ?? ""}
-        onChange={(value) => {
-          if (!isBusy) onChange(value || null);
-        }}
-      />
       {!!item.expiresOn && <Button label="Limpar validade" variant="text" disabled={isBusy} onPress={() => onChange(null)} />}
     </View>
   );
 }
 
-function StepButton({ icon: Icon, label, disabled, onPress }: { icon: LucideIcon; label: string; disabled: boolean; onPress: () => void }) {
+function StepButton({ icon: Icon, label, disabled, onPress }: { icon: AppIcon; label: string; disabled: boolean; onPress: () => void }) {
   const styles = useStyles();
   const colors = useThemeColors();
   return (
@@ -297,31 +297,20 @@ function StepButton({ icon: Icon, label, disabled, onPress }: { icon: LucideIcon
       }}
       style={({ pressed }) => [styles.step, pressed && styles.pressed, disabled && styles.disabled]}
     >
-      <Icon size={18} color={colors.text2} />
+      <Icon size={18} color={colors.text} />
     </Pressable>
   );
 }
 
 function Caption({ text }: { text: string }) {
-  const colors = useThemeColors();
-  return (
-    <AppText size={fontSize.sm} weight={600} color={colors.text2}>
-      {text}
-    </AppText>
-  );
+  return <AppText size={fontSize.md}>{text}</AppText>;
 }
 
 const useStyles = makeStyles((colors) => ({
   /** Dentro da folha "Adicionar alimentos" (o Card saiu com o formulário da tela). */
   root: { gap: 12 },
   self: { alignSelf: "flex-start" },
-  row: {
-    gap: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-  },
+  row: { gap: 14, paddingTop: 4, paddingBottom: 16, borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
   nameLine: { flexDirection: "row", alignItems: "center", gap: 8 },
   grow: { flex: 1, minWidth: 0 },
   field: { gap: 7 },
@@ -332,10 +321,8 @@ const useStyles = makeStyles((colors) => ({
     height: MIN_TOUCH,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderRadius: 12,
+    backgroundColor: colors.surface2,
   },
   chip: { minHeight: MIN_TOUCH, minWidth: MIN_TOUCH, justifyContent: "center" },
   validity: { gap: 8 },
@@ -346,12 +333,10 @@ const useStyles = makeStyles((colors) => ({
     paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderRadius: 12,
+    backgroundColor: colors.surface2,
   },
-  shortcutOn: { backgroundColor: colors.green600, borderColor: colors.green600 },
+  shortcutOn: { backgroundColor: colors.fill },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.45 },
 }));

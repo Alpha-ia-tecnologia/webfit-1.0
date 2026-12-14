@@ -1,39 +1,86 @@
-import { LinearGradient } from "expo-linear-gradient";
-import { ArrowUp, ClipboardList, Droplets, History, Utensils, type LucideIcon } from "lucide-react-native";
-import type { ReactNode } from "react";
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { useEffect, useRef, type ReactNode } from "react";
+import { Pressable, TextInput, View } from "react-native";
+import Animated, { useReducedMotion, type CSSAnimationKeyframes } from "react-native-reanimated";
+import type { PhosphorName } from "@shared/design/phosphor";
 import type { ChatSuggestion } from "@shared/lib/agent-presentation";
-import { AppText } from "@/components/ui";
-import { makeStyles, useTheme } from "@/theme/theme";
-import { diagonalDown, fontFamily, fontSize, gradients, radius, shadows, themeDomainTone } from "@/theme/tokens";
+import { AppText, LiveAnnouncement } from "@/components/ui";
+import { Phosphor } from "@/components/ui/icons";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontFamily, fontSize, textSize } from "@/theme/tokens";
 import { AttachButton } from "./attach-sheet";
-import { VoiceButton } from "./voice-button";
+import { PromptPill, PromptPills } from "./prompt-pill";
+import { useVoice } from "./use-voice";
 
 export const MAX_INPUT = 6000;
 /** O contador de caracteres só aparece perto do limite. */
 const COUNTER_FROM = MAX_INPUT * 0.8;
 
-function suggestionIcon(suggestion: ChatSuggestion): LucideIcon {
-  if (suggestion.kind === "diet") return Utensils;
-  if (/água/i.test(suggestion.label)) return Droplets;
-  if (/anamnese/i.test(suggestion.label)) return ClipboardList;
-  if (/registros/i.test(suggestion.label)) return History;
-  return Utensils;
+const PADDING = 16;
+/** O botão de enviar vira microfone no mesmo lugar: um toque duplo no envio não pode abrir o ditado. */
+const MIC_REST_MS = 700;
+
+const BAR: CSSAnimationKeyframes = { from: { transform: [{ scaleY: 0.25 }] }, to: { transform: [{ scaleY: 1 }] } };
+/** Atraso de cada barra: fora de passo, como uma voz. */
+const BAR_DELAYS = ["0s", "-0.35s", "-0.6s", "-0.2s"] as const;
+
+/** Quatro barras que se mexem enquanto o aparelho ouve. */
+function ListenBars() {
+  const styles = useStyles();
+  const isReduced = useReducedMotion();
+  return (
+    <View style={styles.bars} aria-hidden>
+      {BAR_DELAYS.map((delay) => (
+        <Animated.View
+          key={delay}
+          style={[
+            styles.bar,
+            !isReduced && {
+              animationName: BAR,
+              animationDuration: "0.9s",
+              animationDelay: delay,
+              animationDirection: "alternate",
+              animationIterationCount: "infinite",
+            },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
+/** O botão à direita do campo: microfone, enviar ou fechar a fala, sempre no mesmo lugar. */
+function DockButton({ icon, label, isDisabled = false, onPress }: { icon: PhosphorName; label: string; isDisabled?: boolean; onPress: () => void }) {
+  const styles = useStyles();
+  const colors = useThemeColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: isDisabled }}
+      disabled={isDisabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.send, isDisabled && styles.sendDisabled, pressed && styles.sendPressed]}
+    >
+      <Phosphor name={icon} size={24} color={colors.onAction} />
+    </Pressable>
+  );
 }
 
 type Props = {
   value: string;
   onChange: (value: string) => void;
-  onSubmit: (text: string) => void;
-  /** Envio possível agora (sem outra solicitação ou verificação em curso). */
+  onSubmit: (text: string, isVoice: boolean) => void;
+  /** Envio possível agora (sem outra mensagem em curso). */
   canSend: boolean;
-  canDictate: boolean;
+  /** A tela está à vista; fora dela, a escuta se encerra. */
+  isFocused: boolean;
   /** Atalhos do app; a tela só passa quando a última resposta não trouxe as próprias sugestões. */
   suggestions: ChatSuggestion[];
   onSuggestion: (suggestion: ChatSuggestion) => void;
-  onTranscript: (text: string) => void;
+  /** A pessoa começou a falar: a leitura em voz alta se cala. */
+  onListen: () => void;
   onVoiceError: (message: string) => void;
-  /** Aviso de conexão/consentimento logo acima do campo. */
+  /** Por que a mensagem do campo não foi: fica junto dele, com o texto preservado. */
   notice?: ReactNode;
   paddingBottom: number;
   /** "+" → Foto do prato (data URL já reduzida). */
@@ -49,19 +96,19 @@ type Props = {
 };
 
 /**
- * Barra fixa do chat (ChatDock do web, conceito 05): "+" redondo (foto do prato, exame, despensa, análise do perfil), o campo em pílula com
- * o ditado dentro, à direita, e o envio redondo. Os atalhos do app só aparecem quando a última resposta não trouxe
- * sugestões; o aviso de revisão fica em "O que o agente considera".
+ * Barra fixa do chat (ChatDock do web): "+" (foto do prato, exame, despensa, análise do perfil), o campo e um botão só à
+ * direita. Com o campo vazio ele é o microfone, e a fala é enviada sozinha quando a pessoa para; com texto, envia. Os
+ * atalhos do app só aparecem quando a última resposta não trouxe sugestões nem espera resposta.
  */
 export function ChatDock({
   value,
   onChange,
   onSubmit,
   canSend,
-  canDictate,
+  isFocused,
   suggestions,
   onSuggestion,
-  onTranscript,
+  onListen,
   onVoiceError,
   notice,
   paddingBottom,
@@ -72,49 +119,41 @@ export function ChatDock({
   canAnalyze,
 }: Props) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const domainTone = themeDomainTone(scheme);
-  const isSendDisabled = !value.trim() || !canSend;
+  const colors = useThemeColors();
+  const lastSent = useRef(0);
+  const submit = (text: string, isVoice: boolean) => {
+    if (!text.trim() || !canSend) return;
+    lastSent.current = Date.now();
+    onSubmit(text.slice(0, MAX_INPUT), isVoice);
+  };
+  const voice = useVoice({
+    // Sem poder enviar agora, a fala fica escrita no campo.
+    onSaid: (text) => (canSend ? submit(text, true) : onChange(text)),
+    onPart: onChange,
+    onError: onVoiceError,
+  });
+  const { cancel } = voice;
+  useEffect(() => {
+    if (!isFocused) cancel();
+  }, [isFocused, cancel]);
+  const listen = () => {
+    if (Date.now() - lastSent.current < MIC_REST_MS) return;
+    onListen();
+    void voice.start();
+  };
+  const isMic = voice.isSupported && !value.trim();
   return (
     <View style={[styles.dock, { paddingBottom }]}>
       {suggestions.length ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.pillsScroller}
-          contentContainerStyle={styles.pills}
-          keyboardShouldPersistTaps="handled"
-          role="group"
-          aria-label="Sugestões"
-        >
-          {suggestions.map((suggestion) => {
-            const Icon = suggestionIcon(suggestion);
-            const isDiet = suggestion.kind === "diet";
-            // A rolagem corta hitSlop: a área de 44 pt é o próprio Pressable, a pílula de 36 pt fica dentro.
-            return (
-              <Pressable
-                key={suggestion.label}
-                accessibilityRole="button"
-                accessibilityLabel={suggestion.label}
-                onPress={() => onSuggestion(suggestion)}
-                style={styles.pillTarget}
-              >
-                {({ pressed }) => (
-                  <View style={[styles.pill, isDiet && styles.pillDiet, pressed && styles.pillPressed]}>
-                    <Icon size={16} color={isDiet ? domainTone.food.fg : colors.green700} />
-                    <AppText size={fontSize.base} weight={700} color={colors.green800} numberOfLines={1}>
-                      {suggestion.label}
-                    </AppText>
-                  </View>
-                )}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
+        <PromptPills label="Sugestões" inset={PADDING}>
+          {suggestions.map((suggestion) => (
+            <PromptPill key={suggestion.label} text={suggestion.label} icon={suggestion.icon} onPress={() => onSuggestion(suggestion)} />
+          ))}
+        </PromptPills>
       ) : null}
       {notice}
       {value.length >= COUNTER_FROM ? (
-        <AppText size={fontSize.xs} color={colors.muted} style={styles.counter}>
+        <AppText size={fontSize.sm} color={colors.muted} style={styles.counter}>
           {`${value.length}/${MAX_INPUT}`}
         </AppText>
       ) : null}
@@ -126,59 +165,52 @@ export function ChatDock({
           onAnalyzeProfile={onAnalyzeProfile}
           canAnalyze={canAnalyze}
         />
-        <View style={styles.field}>
-          <TextInput
-            accessibilityLabel="Mensagem para o agente"
-            placeholder="Pergunte ao seu agente…"
-            placeholderTextColor={colors.muted}
-            multiline
-            maxLength={MAX_INPUT}
-            value={value}
-            onChangeText={onChange}
-            style={styles.input}
-          />
-          <VoiceButton disabled={!canDictate} onTranscript={onTranscript} onError={onVoiceError} />
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Enviar mensagem"
-          accessibilityState={{ disabled: isSendDisabled }}
-          disabled={isSendDisabled}
-          onPress={() => onSubmit(value)}
-          style={({ pressed }) => [styles.send, isSendDisabled && styles.sendDisabled, pressed && styles.sendPressed]}
-        >
-          <LinearGradient colors={gradients.fab} start={diagonalDown.start} end={diagonalDown.end} style={[StyleSheet.absoluteFill, styles.sendFill]} />
-          <View>
-            <ArrowUp size={20} color={colors.white} />
+        {voice.isListening ? (
+          <View style={[styles.field, styles.listening]}>
+            <ListenBars />
+            <AppText size={fontSize.md} lineHeight={22} style={styles.heard} testID="chat-heard">
+              {voice.heard || "Ouvindo"}
+            </AppText>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cancelar ditado"
+              onPress={voice.cancel}
+              style={({ pressed }) => [styles.cancel, pressed && styles.sendPressed]}
+            >
+              <Phosphor name="x" size={22} color={colors.text} />
+            </Pressable>
           </View>
-        </Pressable>
+        ) : (
+          <View style={styles.field}>
+            <TextInput
+              accessibilityLabel="Mensagem para o agente"
+              placeholder="Mensagem"
+              placeholderTextColor={colors.muted}
+              multiline
+              maxLength={MAX_INPUT}
+              value={value}
+              onChangeText={onChange}
+              style={styles.input}
+            />
+          </View>
+        )}
+        {voice.isListening ? (
+          <DockButton key="finish" icon="arrowUp" label="Enviar o que falei" onPress={voice.finish} />
+        ) : isMic ? (
+          <DockButton key="mic" icon="microphone" label="Ditar mensagem" isDisabled={!canSend} onPress={listen} />
+        ) : (
+          <DockButton key="send" icon="arrowUp" label="Enviar mensagem" isDisabled={!value.trim() || !canSend} onPress={() => submit(value, false)} />
+        )}
+        <LiveAnnouncement message={voice.isListening ? "Ouvindo. Quando você parar de falar, a mensagem é enviada." : ""} />
       </View>
     </View>
   );
 }
 
 const useStyles = makeStyles((colors, scheme) => ({
-  dock: { gap: 8, paddingTop: 8, paddingHorizontal: 12, backgroundColor: colors.bg },
-  // Os alvos de 44 pt avançam 4 pt no respiro acima e abaixo: a barra mantém a altura.
-  pillsScroller: { marginVertical: -4, marginHorizontal: -12, flexGrow: 0 },
-  pills: { gap: 8, paddingHorizontal: 12, paddingBottom: 2 },
-  pillTarget: { minHeight: 44, justifyContent: "center" },
-  pill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    minHeight: 36,
-    paddingHorizontal: 14,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.mint200,
-    maxWidth: 280,
-  },
-  pillDiet: { backgroundColor: themeDomainTone(scheme).food.bg, borderColor: themeDomainTone(scheme).food.border },
-  pillPressed: { transform: [{ scale: 0.97 }] },
+  dock: { gap: 10, paddingTop: 12, paddingHorizontal: PADDING, backgroundColor: colors.bg },
   counter: { alignSelf: "flex-end", fontVariant: ["tabular-nums"] },
-  /** "+" · campo em pílula (com o microfone dentro) · envio, cada um na sua forma. */
+  /** "+", campo e o botão que fala ou envia. */
   form: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   field: {
     flex: 1,
@@ -189,10 +221,14 @@ const useStyles = makeStyles((colors, scheme) => ({
     paddingLeft: 16,
     paddingRight: 2,
     paddingVertical: 2,
-    borderRadius: 24,
-    backgroundColor: colors.surface,
-    boxShadow: shadows.card,
+    borderRadius: 16,
+    backgroundColor: colors.surface2,
   },
+  listening: { alignItems: "center", gap: 12, boxShadow: `0px 0px 0px 1px ${colors.text}` },
+  heard: { flex: 1, minWidth: 0, paddingVertical: 9 },
+  cancel: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  bars: { flexDirection: "row", alignItems: "center", gap: 3, height: 22 },
+  bar: { width: 3, height: 22, borderRadius: 2, backgroundColor: colors.tomato },
   input: {
     flex: 1,
     minHeight: 44,
@@ -200,20 +236,18 @@ const useStyles = makeStyles((colors, scheme) => ({
     paddingVertical: 11,
     paddingHorizontal: 0,
     color: colors.text,
-    fontFamily: fontFamily(400),
-    fontSize: fontSize.md,
+    fontFamily: fontFamily(),
+    fontSize: textSize(fontSize.md, scheme),
   },
   send: {
     width: 44,
     height: 44,
     marginBottom: 2,
-    borderRadius: 22,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    overflow: "hidden",
-    boxShadow: shadows.fab,
+    backgroundColor: colors.action,
   },
-  sendFill: { borderRadius: 22 },
   sendDisabled: { opacity: 0.45 },
   sendPressed: { transform: [{ scale: 0.94 }] },
 }));

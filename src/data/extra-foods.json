@@ -1,0 +1,222 @@
+[
+  {
+    "id": "tbca-BRC0065J",
+    "name": "Ovos mexidos, sem óleo",
+    "category": "Ovos e derivados",
+    "caloriesPer100g": 146,
+    "proteinPer100g": 12.2,
+    "carbsPer100g": 2.3,
+    "fatPer100g": 9.77,
+    "source": "TBCA, USP/FoRC, alimento BRC0065J",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC0067J",
+    "name": "Ovos mexidos, com margarina",
+    "category": "Ovos e derivados",
+    "caloriesPer100g": 165,
+    "proteinPer100g": 11.8,
+    "carbsPer100g": 2.22,
+    "fatPer100g": 12.1,
+    "source": "TBCA, USP/FoRC, alimento BRC0067J",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC0044G",
+    "name": "Leite, de vaca, integral",
+    "category": "Leite e derivados",
+    "caloriesPer100g": 65,
+    "proteinPer100g": 2.35,
+    "carbsPer100g": 7.16,
+    "fatPer100g": 3.04,
+    "source": "TBCA, USP/FoRC, alimento BRC0044G",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC0036G",
+    "name": "Leite, de vaca, desnatado",
+    "category": "Leite e derivados",
+    "caloriesPer100g": 37,
+    "proteinPer100g": 3.12,
+    "carbsPer100g": 5.14,
+    "fatPer100g": 0.4,
+    "source": "TBCA, USP/FoRC, alimento BRC0036G",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC0044H",
+    "name": "Café com leite, sem açúcar",
+    "category": "Leite e derivados",
+    "caloriesPer100g": 37,
+    "proteinPer100g": 1.82,
+    "carbsPer100g": 3.7,
+    "fatPer100g": 1.65,
+    "source": "TBCA, USP/FoRC, alimento BRC0044H",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC0043H",
+    "name": "Café com leite, com açúcar",
+    "category": "Leite e derivados",
+    "caloriesPer100g": 59,
+    "proteinPer100g": 1.72,
+    "carbsPer100g": 9.42,
+    "fatPer100g": 1.55,
+    "source": "TBCA, USP/FoRC, alimento BRC0043H",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC0072G",
+    "name": "Vitamina, banana e leite",
+    "category": "Leite e derivados",
+    "caloriesPer100g": 70,
+    "proteinPer100g": 2.7,
+    "carbsPer100g": 9.22,
+    "fatPer100g": 2.56,
+    "source": "TBCA, USP/FoRC, alimento BRC0072G",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC0116A",
+    "name": "Macarrão, trigo, cozido",
+    "category": "Cereais e derivados",
+    "caloriesPer100g": 101,
+    "proteinPer100g": 3.73,
+    "carbsPer100g": 21.0,
+    "fatPer100g": 0.48,
+    "source": "TBCA, USP/FoRC, alimento BRC0116A",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC1226A",
+    "name": "Granola, mel",
+    "category": "Cereais e derivados",
+    "caloriesPer100g": 440,
+    "proteinPer100g": 9.76,
+    "carbsPer100g": 62.7,
+    "fatPer100g": 19.1,
+    "source": "TBCA, USP/FoRC, alimento BRC1226A",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC0225A",
+    "name": "Pizza, muçarela",
+    "category": "Alimentos preparados",
+    "caloriesPer100g": 286,
+    "proteinPer100g": 14.1,
+    "carbsPer100g": 28.9,
+    "fatPer100g": 13.1,
+    "source": "TBCA, USP/FoRC, alimento BRC0225A",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC0425A",
+    "name": "Pizza, calabresa",
+    "category": "Alimentos preparados",
+    "caloriesPer100g": 297,
+    "proteinPer100g": 12.2,
+    "carbsPer100g": 33.0,
+    "fatPer100g": 13.2,
+    "source": "TBCA, USP/FoRC, alimento BRC0425A",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC0267A",
+    "name": "Misto quente, pão francês, queijo e presunto",
+    "category": "Alimentos preparados",
+    "caloriesPer100g": 257,
+    "proteinPer100g": 15.1,
+    "carbsPer100g": 29.2,
+    "fatPer100g": 9.1,
+    "source": "TBCA, USP/FoRC, alimento BRC0267A",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC0243A",
+    "name": "Cachorro-quente, molho de tomate",
+    "category": "Alimentos preparados",
+    "caloriesPer100g": 218,
+    "proteinPer100g": 8.68,
+    "carbsPer100g": 26.6,
+    "fatPer100g": 8.9,
+    "source": "TBCA, USP/FoRC, alimento BRC0243A",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC0245A",
+    "name": "Sanduíche de hambúrguer",
+    "category": "Alimentos preparados",
+    "caloriesPer100g": 257,
+    "proteinPer100g": 11.0,
+    "carbsPer100g": 37.0,
+    "fatPer100g": 7.53,
+    "source": "TBCA, USP/FoRC, alimento BRC0245A",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC0248A",
+    "name": "Cheeseburguer",
+    "category": "Alimentos preparados",
+    "caloriesPer100g": 272,
+    "proteinPer100g": 13.3,
+    "carbsPer100g": 30.5,
+    "fatPer100g": 11.1,
+    "source": "TBCA, USP/FoRC, alimento BRC0248A",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC1054A",
+    "name": "Sopa, macarrão e legumes",
+    "category": "Alimentos preparados",
+    "caloriesPer100g": 61,
+    "proteinPer100g": 1.97,
+    "carbsPer100g": 11.6,
+    "fatPer100g": 1.03,
+    "source": "TBCA, USP/FoRC, alimento BRC1054A",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC0906B",
+    "name": "Tapioca, sem recheio",
+    "category": "Alimentos preparados",
+    "caloriesPer100g": 289,
+    "proteinPer100g": 0.36,
+    "carbsPer100g": 71.9,
+    "fatPer100g": 0,
+    "source": "TBCA, USP/FoRC, alimento BRC0906B",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC0841B",
+    "name": "Tapioca, com queijo",
+    "category": "Alimentos preparados",
+    "caloriesPer100g": 298,
+    "proteinPer100g": 7.38,
+    "carbsPer100g": 51.5,
+    "fatPer100g": 6.9,
+    "source": "TBCA, USP/FoRC, alimento BRC0841B",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC0486E",
+    "name": "Tilápia, filé, grelhado",
+    "category": "Pescados e frutos do mar",
+    "caloriesPer100g": 90,
+    "proteinPer100g": 18.5,
+    "carbsPer100g": 0,
+    "fatPer100g": 1.73,
+    "source": "TBCA, USP/FoRC, alimento BRC0486E",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  },
+  {
+    "id": "tbca-BRC0097N",
+    "name": "Proteína em pó, suplemento",
+    "category": "Outros alimentos industrializados",
+    "caloriesPer100g": 346,
+    "proteinPer100g": 78.1,
+    "carbsPer100g": 3.22,
+    "fatPer100g": 1.56,
+    "source": "TBCA, USP/FoRC, alimento BRC0097N",
+    "sourceUrl": "https://www.tbca.net.br/base-dados/composicao_alimentos.php"
+  }
+]

@@ -4,7 +4,7 @@ import { RULER_FIELDS } from "@shared/data/anamneseOptions";
 import { isSensitiveDraft } from "@shared/lib/anamnese-flow";
 import { draftGoalProfile, draftGoals, goalsCoherence, recommendedModel } from "@shared/lib/goal-editor";
 import type { Draft } from "@shared/types";
-import { AppText, Button, StatusPill } from "@/components/ui";
+import { AppText, Button } from "@/components/ui";
 import { focusNode } from "@/lib/focus";
 import { makeStyles, useTheme } from "@/theme/theme";
 import { fontSize, themeMacroColor } from "@/theme/tokens";
@@ -62,7 +62,7 @@ export function GoalsWidget({ answers, errors, setMany, today }: Props) {
   if (!goals || !profile)
     return (
       <View testID="goals-recommended" style={styles.card}>
-        <AppText size={fontSize.sm} lineHeight={19} color={colors.text2}>
+        <AppText size={fontSize.md}>
           Complete as etapas anteriores para ver a recomendação.
         </AppText>
       </View>
@@ -73,13 +73,15 @@ export function GoalsWidget({ answers, errors, setMany, today }: Props) {
   return (
     <View testID="goals-recommended" style={styles.root}>
       <View style={styles.card}>
-        <StatusPill label={model.origin} tone="neutral" />
+        <AppText size={fontSize.base} color={colors.muted}>
+          {model.origin}
+        </AppText>
         {model.calories ? (
           <View style={styles.kcal}>
-            <AppText heading size={fontSize["4xl"]} weight={800} tracking={-0.03} lineHeight={36} color={colors.text}>
+            <AppText heading size={fontSize["6xl"]}>
               {model.calories}
             </AppText>
-            <AppText size={fontSize.sm} weight={600} color={colors.muted}>
+            <AppText size={fontSize.md} color={colors.muted}>
               kcal por dia
             </AppText>
           </View>
@@ -89,18 +91,18 @@ export function GoalsWidget({ answers, errors, setMany, today }: Props) {
             {model.macros.map((macro) => (
               <View key={macro.key} style={styles.macro}>
                 <View style={[styles.dot, { backgroundColor: macroColor[macro.key] }]} />
-                <AppText size={fontSize.sm} weight={600} color={colors.text2}>
+                <AppText size={fontSize.md}>
                   {`${macro.label} ${macro.grams}`}
                 </AppText>
               </View>
             ))}
           </View>
         ) : null}
-        <AppText size={fontSize.sm} color={colors.text2}>
+        <AppText size={fontSize.md}>
           {model.water ? `Água: ${model.water}` : "Água: você define abaixo"}
         </AppText>
         {model.reason ? (
-          <AppText size={fontSize.sm} lineHeight={20} color={colors.text2}>
+          <AppText size={fontSize.md}>
             {model.reason}
           </AppText>
         ) : null}
@@ -149,10 +151,10 @@ export function GoalsWidget({ answers, errors, setMany, today }: Props) {
 
 const useStyles = makeStyles((colors) => ({
   root: { gap: 14 },
-  card: { gap: 10, alignItems: "flex-start", paddingVertical: 14, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1, borderColor: colors.mint200, backgroundColor: colors.mint50 },
+  card: { gap: 10, alignItems: "flex-start" },
   kcal: { flexDirection: "row", alignItems: "baseline", gap: 8 },
-  macros: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  macro: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: colors.surface },
+  macros: { flexDirection: "row", flexWrap: "wrap", gap: 16 },
+  macro: { flexDirection: "row", alignItems: "center", gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   panel: { gap: 18 },
 }));

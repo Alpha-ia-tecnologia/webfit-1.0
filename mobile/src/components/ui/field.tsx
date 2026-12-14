@@ -1,13 +1,7 @@
 import { useState, type ReactNode } from "react";
-import {
-  TextInput,
-  View,
-  type StyleProp,
-  type TextInputProps,
-  type ViewStyle,
-} from "react-native";
+import { TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from "react-native";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontFamily, fontSize, radius, shadows } from "@/theme/tokens";
+import { fontFamily, fontSize, textSize } from "@/theme/tokens";
 import { AppText } from "./text";
 
 type FieldProps = {
@@ -24,7 +18,7 @@ export function Field({ label, hint, error, children, style }: FieldProps) {
   const colors = useThemeColors();
   return (
     <View style={[styles.field, style]}>
-      <AppText size={fontSize.sm} weight={600} color={colors.text2}>
+      <AppText size={fontSize.sm}>
         {label}
       </AppText>
       {children}
@@ -79,25 +73,21 @@ export function TextField({
   );
 }
 
-const useStyles = makeStyles((colors) => ({
+const useStyles = makeStyles((colors, scheme) => ({
   field: { gap: 7 },
   input: {
     width: "100%",
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.input,
+    borderWidth: 1.5,
+    borderColor: "transparent",
+    borderRadius: 14,
     paddingVertical: 11,
     paddingHorizontal: 13,
-    backgroundColor: colors.surface3,
+    backgroundColor: colors.surface2,
     color: colors.text,
-    fontFamily: fontFamily(400),
-    fontSize: fontSize.base,
+    fontFamily: fontFamily(400, false, scheme),
+    fontSize: textSize(fontSize.base, scheme),
   },
   multiline: { minHeight: 96, textAlignVertical: "top" },
-  focused: {
-    borderColor: colors.green500,
-    backgroundColor: colors.surface,
-    boxShadow: shadows.focus,
-  },
+  focused: { borderColor: colors.text },
   invalid: { borderColor: colors.rose400 },
 }));

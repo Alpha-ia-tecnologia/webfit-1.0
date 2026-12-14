@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { Button } from "./button";
 import { EmptyArt, type EmptyArtKind } from "./empty-art";
 import { AppText } from "./text";
@@ -30,7 +30,7 @@ export function Empty({
   const colors = useThemeColors();
   const text =
     typeof children === "string" ? (
-      <AppText size={fontSize.sm} color={colors.muted} align="center" lineHeight={20} style={art && styles.text}>
+      <AppText size={fontSize.base} color={colors.muted} align="center" lineHeight={20} style={art && styles.text}>
         {children}
       </AppText>
     ) : (
@@ -43,7 +43,7 @@ export function Empty({
         <EmptyArt kind={art} />
       </View>
       {title ? (
-        <AppText heading size={fontSize.md} weight={700} align="center" accessibilityRole="header">
+        <AppText heading size={fontSize.xl} align="center" accessibilityRole="header">
           {title}
         </AppText>
       ) : null}
@@ -53,7 +53,7 @@ export function Empty({
   );
 }
 
-/** Aviso em caixa esmeralda, âmbar (atenção, sem julgamento) ou vermelha (.notice, .notice.error). */
+/** Aviso em fundo claro, amarelo (atenção, sem julgamento) ou rosado, só para erro (.notice, .notice.error). */
 export function Notice({
   children,
   tone = "info",
@@ -67,14 +67,14 @@ export function Notice({
   const colors = useThemeColors();
   const isError = tone === "error";
   const isAttention = tone === "attention";
-  const textColor = isError ? colors.errorTextStrong : isAttention ? colors.amber700 : colors.green800;
+  const textColor = isError ? colors.errorTextStrong : colors.text;
   return (
     <View
       style={[styles.notice, isError && styles.error, isAttention && styles.attention, style]}
       accessibilityRole={isError || isAttention ? "alert" : undefined}
     >
       {typeof children === "string" ? (
-        <AppText size={fontSize.sm} lineHeight={22} color={textColor}>
+        <AppText size={fontSize.base} lineHeight={21} color={textColor}>
           {children}
         </AppText>
       ) : (
@@ -90,14 +90,7 @@ const useStyles = makeStyles((colors) => ({
   art: { marginBottom: 4 },
   text: { maxWidth: EMPTY_TEXT_WIDTH },
   action: { alignSelf: "center", marginTop: 6 },
-  notice: {
-    borderWidth: 1,
-    borderColor: colors.mintBorder,
-    backgroundColor: colors.mint50,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: radius.md,
-  },
-  error: { backgroundColor: colors.rose50, borderColor: colors.rose200 },
-  attention: { backgroundColor: colors.amber50, borderColor: colors.amberBorder },
+  notice: { backgroundColor: colors.wash, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 14 },
+  error: { backgroundColor: colors.rose50 },
+  attention: { backgroundColor: colors.sunWash },
 }));

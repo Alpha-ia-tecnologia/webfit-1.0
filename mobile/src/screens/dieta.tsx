@@ -1,5 +1,5 @@
 import { Redirect, useRouter } from "expo-router";
-import { ClipboardList, FileText, Sparkles } from "lucide-react-native";
+import { ClipboardList, FileText, Sparkles } from "@/components/ui/icons";
 import { useMemo, useRef, useState } from "react";
 import { ScrollView, View } from "react-native";
 import { SETTINGS_TAB } from "@shared/lib/copy";
@@ -18,6 +18,7 @@ import {
   type PlanMealState,
 } from "@shared/lib/diet-week";
 import { dailyTargets, localDate, totalsFor } from "@shared/lib/domain";
+import { planEnergy } from "@shared/lib/plan-energy";
 import { fmtNumber, fmtRelDate } from "@shared/lib/format";
 import { bodyNumbers, isCalmProfile } from "@shared/lib/space";
 import { visiblePlainText } from "@shared/lib/text";
@@ -43,7 +44,7 @@ import { espacoHref } from "@/lib/espaco-link";
 import { selectionHaptic } from "@/lib/haptics";
 import { useApp } from "@/state/app-context";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 
 /** Sem "Trocar" ainda: referência estável (a memória do dia não refaz a conta a cada render). */
 const NO_SWAPS: Readonly<Record<number, number>> = {};
@@ -76,19 +77,18 @@ function consumedText(consumed: number, goal: DayGoal | null, show: boolean): st
 /** O (i) "Sobre esta dieta": resumo do plano, a nota dos horários e o aviso educativo. */
 function AboutDiet({ highlights, hasTimes, createdAt }: { highlights: readonly string[]; hasTimes: boolean; createdAt: string | null }) {
   const styles = useStyles();
-  const colors = useThemeColors();
   return (
     <>
       {highlights.length ? (
         <>
-          <AppText heading size={fontSize.md} weight={800} accessibilityRole="header">
+          <AppText heading size={fontSize.lg} accessibilityRole="header">
             Resumo
           </AppText>
           <View role="list" aria-label="Resumo" style={styles.bullets}>
             {highlights.map((highlight, index) => (
               <View key={`${index}-${highlight}`} role="listitem" style={styles.bulletRow}>
                 <View style={styles.bullet} />
-                <AppText size={fontSize.sm} lineHeight={20} color={colors.text2} style={styles.bulletText}>
+                <AppText size={fontSize.md} style={styles.bulletText}>
                   {highlight}
                 </AppText>
               </View>
@@ -97,16 +97,16 @@ function AboutDiet({ highlights, hasTimes, createdAt }: { highlights: readonly s
         </>
       ) : null}
       {hasTimes ? (
-        <AppText size={fontSize.sm} color={colors.text2}>
+        <AppText size={fontSize.md}>
           {PLAN_TIMES_NOTE}
         </AppText>
       ) : null}
-      <AppText size={fontSize.sm} color={colors.text2}>
+      <AppText size={fontSize.md}>
         Sugestão alimentar educativa gerada por IA, com revisão automática. Se você segue um plano profissional, ele continua sendo a
         referência.
       </AppText>
       {createdAt ? (
-        <AppText size={fontSize.sm} color={colors.text2}>
+        <AppText size={fontSize.md}>
           Gerada em {new Date(createdAt).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })} · plano de um dia. Ao gerar
           novamente, a nova dieta substitui esta; as versões anteriores continuam na conversa do agente.
         </AppText>
@@ -116,7 +116,7 @@ function AboutDiet({ highlights, hasTimes, createdAt }: { highlights: readonly s
 }
 
 /**
- * Minha dieta (ScreenDieta do web, conceito 04): cabeçalho do dia com a meta, a rosca, os chips e "2 de 5 refeições
+ * Minha dieta (ScreenDieta do web): cabeçalho do dia com a meta, a barra dos macros, o que ela considera e "2 de 5 refeições
  * hoje"; a linha do tempo com as feitas recolhidas e a próxima destacada; "Outros dias do plano"; "Para facilitar" em
  * atalhos; o texto integral no fim. ⋯ no cabeçalho: gerar de novo, revisar a anamnese e ver o plano em texto.
  */
@@ -202,6 +202,12 @@ export function DietaScreen() {
   const goal: DayGoal | null = sensitive
     ? null
     : { calories: targets.calories, protein: targets.protein, carbs: targets.carbs, fat: targets.fat };
+  // As contas são da meta de hoje; num dia de prévia, das refeições daquele dia.
+  const energy = useMemo(
+    () => (goal === null || profile.hideCalories || !shownDay ? null : planEnergy(shownDay.plan, targets, profile.allergyDetails)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [goal === null, profile.hideCalories, profile.allergyDetails, shownDay, targets.calories, targets.expenditure],
+  );
   const progress =
     isToday && todayDay && status ? (
       <PlanProgress
@@ -246,6 +252,7 @@ export function DietaScreen() {
         updatedAt={updatedAt}
         goal={goal}
         hideCalories={profile.hideCalories}
+        energy={energy}
         chips={dietChips(profile)}
         progress={progress}
         about={
@@ -258,14 +265,14 @@ export function DietaScreen() {
       >
         {!profile.consentAi ? (
           <Notice>
-            <AppText size={fontSize.sm} lineHeight={21} color={colors.green800}>
+            <AppText size={fontSize.md}>
               Para criar sua dieta, autorize o envio da anamnese ao agente em Meu espaço → {SETTINGS_TAB.label}.
             </AppText>
             <Button label="Abrir Meu espaço" variant="text" onPress={openSettings} />
           </Notice>
         ) : !aiReady ? (
           <Notice>
-            <AppText size={fontSize.sm} lineHeight={21} color={colors.green800}>
+            <AppText size={fontSize.md}>
               O agente ainda não está conectado. Sua anamnese está salva; a dieta pode ser gerada quando a conexão voltar.
             </AppText>
             <Button label="Configurar agente" variant="text" onPress={openSettings} />
@@ -298,7 +305,7 @@ export function DietaScreen() {
         </View>
       ) : null}
       {!dietBusy && aiBusy ? (
-        <AppText size={fontSize.sm} color={colors.muted}>
+        <AppText size={fontSize.base} color={colors.muted}>
           Aguarde a solicitação atual do agente para gerar sua dieta.
         </AppText>
       ) : null}
@@ -320,11 +327,9 @@ export function DietaScreen() {
             allergyDetails={allergyDetails}
             dayNote={
               isPreview ? (
-                <View style={styles.previewNote}>
-                  <AppText size={fontSize.sm} weight={600} color={colors.text2} testID="plan-preview">
-                    {PLAN_DAY_COPY.preview(day.selected)}
-                  </AppText>
-                </View>
+                <AppText size={fontSize.md} testID="plan-preview">
+                  {PLAN_DAY_COPY.preview(day.selected)}
+                </AppText>
               ) : null
             }
             swaps={stale ? undefined : shownDay?.meals.map((meal) => meal.swaps)}
@@ -344,12 +349,12 @@ export function DietaScreen() {
   );
 }
 
-const useStyles = makeStyles((colors, scheme) => ({
+const useStyles = makeStyles((colors) => ({
   error: { gap: 10 },
   cta: { gap: 10, marginTop: 4 },
-  previewNote: { paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.sm, backgroundColor: colors.surface2 },
+
   bullets: { gap: 6 },
   bulletRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  bullet: { width: 6, height: 6, marginTop: 7, borderRadius: 3, backgroundColor: themeDomainTone(scheme).food.fg },
+  bullet: { width: 4, height: 4, marginTop: 10, borderRadius: 2, backgroundColor: colors.inkOff },
   bulletText: { flex: 1, minWidth: 0 },
 }));

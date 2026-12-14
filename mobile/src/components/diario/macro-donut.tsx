@@ -25,7 +25,7 @@ const PARTS = [
  */
 export function MacroDonut({ macros }: { macros: { protein: number; carbs: number; fat: number } }) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
+  const { scheme } = useTheme();
   const macroColor = themeMacroColor(scheme);
   const share = macroShare(macros);
   if (!share) return null;
@@ -54,10 +54,10 @@ export function MacroDonut({ macros }: { macros: { protein: number; carbs: numbe
         {PARTS.map((p, i) => (
           <View key={p.key} style={styles.item}>
             <View style={[styles.dot, { backgroundColor: macroColor[p.key] }]} />
-            <AppText size={fontSize.sm} weight={600} color={colors.text2} style={styles.name}>
+            <AppText size={fontSize.sm} style={styles.name}>
               {p.label}
             </AppText>
-            <AppText size={fontSize.sm} weight={700} color={colors.text} style={styles.value}>
+            <AppText size={fontSize.sm} style={styles.value}>
               {values[i]}%
             </AppText>
           </View>

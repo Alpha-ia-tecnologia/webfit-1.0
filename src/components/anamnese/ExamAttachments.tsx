@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
-import { Paperclip } from "lucide-react";
+import { Paperclip } from "../icons";
 import { useApp } from "../../lib/context";
 import { formatDate, localDate } from "../../lib/domain";
 import {

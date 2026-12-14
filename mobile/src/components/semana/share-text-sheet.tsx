@@ -1,4 +1,4 @@
-import { Share2 } from "lucide-react-native";
+import { Share2 } from "@/components/ui/icons";
 import { useState } from "react";
 import { Share } from "react-native";
 import type { WeekRecap } from "@shared/lib/week-recap";
@@ -45,16 +45,16 @@ export function ShareTextSheet({ visible, recap, onClose }: Props) {
       footer={<Button label="Compartilhar" icon={Share2} wide onPress={() => void send()} />}
     >
       <Card>
-        <AppText size={fontSize.sm} color={colors.text} lineHeight={21}>
+        <AppText size={fontSize.md}>
           {share.text}
         </AppText>
       </Card>
-      <AppText size={fontSize.xs} color={colors.muted} lineHeight={18}>
+      <AppText size={fontSize.sm} color={colors.muted}>
         O texto só sai do aparelho se você escolher um app para compartilhar. Mostra só registros e conquistas: sem peso,
         medicação ou humor.
       </AppText>
       {hasFailed && (
-        <AppText size={fontSize.sm} weight={600} color={colors.text2} aria-hidden>
+        <AppText size={fontSize.md} aria-hidden>
           {FAILURE}
         </AppText>
       )}

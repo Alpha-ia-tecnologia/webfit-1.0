@@ -30,6 +30,7 @@ import {
   THEME_STORAGE_KEY,
   type ThemePref,
 } from "@shared/lib/theme";
+import type { TableKey } from "@shared/lib/plate";
 import { colors, themeColors, type ColorScheme, type ThemeColors } from "./tokens";
 
 /**
@@ -113,6 +114,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
+/**
+ * Veste uma tela (ou uma folha) com a mesa, mantendo a preferência do aparelho; `look` null deixa como está. No tema
+ * escuro, a mesa é a escura o dia todo, como no web.
+ */
+export function LookProvider({ look, children }: { look: TableKey | null; children: ReactNode }) {
+  const parent = useContext(ThemeContext);
+  const isDark = parent.scheme === "dark" || parent.scheme === "escura";
+  const scheme = look && isDark ? "escura" : (look ?? parent.scheme);
+  const value = useMemo<ThemeValue>(() => ({ ...parent, scheme, colors: themeColors(scheme) }), [parent, scheme]);
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
 /** Tema efetivo, preferência salva e o jeito de trocá-la. */
 export function useTheme(): ThemeValue {
   return useContext(ThemeContext);
@@ -131,7 +144,7 @@ export function useThemeColors(): ThemeColors {
 export function makeStyles<T extends StyleSheet.NamedStyles<T> | StyleSheet.NamedStyles<any>>(
   factory: (colors: ThemeColors, scheme: ColorScheme) => T & StyleSheet.NamedStyles<any>,
 ): () => T {
-  const sheetFor = memoByScheme((scheme) => StyleSheet.create<T>(factory(themeColors(scheme), scheme)));
+  const sheetFor = memoByScheme((scheme: ColorScheme) => StyleSheet.create<T>(factory(themeColors(scheme), scheme)));
   return function useStyles() {
     return sheetFor(useContext(ThemeContext).scheme);
   };

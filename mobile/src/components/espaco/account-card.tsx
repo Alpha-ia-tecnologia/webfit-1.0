@@ -1,4 +1,4 @@
-import { Sparkles, UserRound } from "lucide-react-native";
+import { Sparkles, UserRound } from "@/components/ui/icons";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { AUTH_COPY, quotaLabel, type AccountControls } from "@shared/lib/account";
@@ -18,12 +18,12 @@ export function AccountCard({ account }: { account: AccountControls }) {
   }, [refreshQuota]);
   return (
     <Card style={styles.card}>
-      <AppText heading size={fontSize.lg} weight={700} accessibilityRole="header">
+      <AppText heading size={fontSize["2xl"]} accessibilityRole="header">
         Sua conta
       </AppText>
       <View style={styles.who}>
-        <AppText weight={600}>{info.name || "Conta"}</AppText>
-        <AppText size={fontSize.sm} color={colors.muted} testID="account-email">
+        <AppText>{info.name || "Conta"}</AppText>
+        <AppText size={fontSize.base} color={colors.muted} testID="account-email">
           {info.email}
         </AppText>
       </View>
@@ -137,10 +137,10 @@ function DeleteSheet({
         />
       }
     >
-      <AppText color={colors.text2} lineHeight={21}>
+      <AppText lineHeight={21}>
         {AUTH_COPY.deleteMessage}
       </AppText>
-      <AppText size={fontSize.sm} color={colors.muted} lineHeight={20}>
+      <AppText size={fontSize.base} color={colors.muted}>
         Exporte um backup antes se quiser guardar uma cópia sua.
       </AppText>
       <Field label="Confirme com sua senha">

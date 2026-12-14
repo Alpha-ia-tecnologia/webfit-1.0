@@ -1,17 +1,17 @@
-import type { LucideIcon } from "lucide-react-native";
+import type { AppIcon } from "@/components/ui/icons";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import { makeStyles, useTheme } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone, type Domain } from "@/theme/tokens";
-import { AppText } from "./text";
+import { themeDomainTone, type Domain } from "@/theme/tokens";
+import { EmojiArt } from "./emoji-art";
 
 export type IconTileSize = "sm" | "md" | "lg" | "xl";
 
-/** Bloco, raio, ícone e emoji de cada tamanho (os mesmos do IconTile do web). */
-const SIZES: Record<IconTileSize, { box: number; radius: number; icon: number; emoji: number }> = {
-  sm: { box: 24, radius: radius.xs, icon: 14, emoji: fontSize.xs },
-  md: { box: 36, radius: radius.sm, icon: 18, emoji: fontSize.xl },
-  lg: { box: 44, radius: radius.sm, icon: 22, emoji: fontSize["2xl"] },
-  xl: { box: 72, radius: radius.lg, icon: 32, emoji: fontSize["6xl"] },
+/** Altura da linha, ícone e desenho de cada tamanho. */
+const SIZES: Record<IconTileSize, { box: number; icon: number; art: number }> = {
+  sm: { box: 24, icon: 18, art: 22 },
+  md: { box: 36, icon: 22, art: 28 },
+  lg: { box: 44, icon: 24, art: 34 },
+  xl: { box: 72, icon: 32, art: 60 },
 };
 const HIDDEN = {
   "aria-hidden": true,
@@ -22,33 +22,29 @@ const HIDDEN = {
 type Props = {
   tone?: Domain;
   size?: IconTileSize;
-  icon?: LucideIcon;
-  /** Emoji no lugar do ícone (alimentos da despensa, receitas). */
+  icon?: AppIcon;
+  /** Emoji no lugar do ícone (alimentos da despensa, receitas): sai o desenho dele. */
   glyph?: string;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 };
 
-/**
- * Bloco arredondado no tom do domínio com um ícone ou emoji (SIS-11). Sempre decorativo: o texto
- * ao lado já diz o que é.
- */
+/** Ícone do assunto, ou o desenho do alimento, sem fundo. Sempre decorativo: o texto ao lado já diz o que é. */
 export function IconTile({ tone = "neutral", size = "md", icon: Icon, glyph, testID = "icon-tile", style }: Props) {
   const styles = useStyles();
-  const toneColors = themeDomainTone(useTheme().scheme)[tone];
+  const { scheme } = useTheme();
+  const toneColors = themeDomainTone(scheme)[tone];
   const s = SIZES[size];
   return (
     <View
       {...HIDDEN}
       testID={testID}
-      style={[styles.tile, { width: s.box, height: s.box, borderRadius: s.radius, backgroundColor: toneColors.bg }, style]}
+      style={[styles.tile, { width: Icon ? s.icon : s.art, height: s.box }, style]}
     >
       {Icon ? (
         <Icon size={s.icon} color={toneColors.fg} />
       ) : glyph ? (
-        <AppText size={s.emoji} lineHeight={Math.round(s.emoji * 1.25)} align="center" maxFontSizeMultiplier={1}>
-          {glyph}
-        </AppText>
+        <EmojiArt emoji={glyph} size={s.art} />
       ) : null}
     </View>
   );

@@ -26,11 +26,11 @@
   flex-direction: column;
   min-width: 210px;
   padding: 6px;
-  border-radius: var(--wf-radius-md);
+  border-radius: 14px;
   background: var(--wf-surface);
   border: 1px solid var(--wf-border-soft);
-  box-shadow: var(--wf-shadow-float);
   animation: wf-fade-up 0.18s var(--wf-ease) both;
+  border-color: var(--wf-border);
 }
 /* A animação de entrada (.stagger-*) deixa cada seção num contexto de empilhamento próprio: com o
    menu aberto, a seção sobe acima das irmãs seguintes, que senão cobririam as últimas ações
@@ -53,10 +53,11 @@
   width: 100%;
   padding: 10px 12px;
   border-radius: 10px;
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   text-align: left;
   color: var(--wf-text);
+  min-height: 44px;
 }
 .overflow-menu-list button svg {
   color: var(--wf-green-700);

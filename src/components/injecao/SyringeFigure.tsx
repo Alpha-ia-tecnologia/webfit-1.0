@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   fmtMl,
   syringeTicks,
@@ -52,14 +52,12 @@ function Ticks({ profile, top, h, slim = false }: { profile: SyringeProfile; top
 function Barrel({
   profile,
   units,
-  ids,
   lineEnd,
   barrel = profile.barrel,
   slim = false,
 }: {
   profile: SyringeProfile;
   units: number | null;
-  ids: string;
   /** Fim da linha do êmbolo (y do desenho); padrão: logo abaixo do cilindro. */
   lineEnd?: number;
   /** Altura do cilindro no viewBox (a seringa fina da receita usa 70% do perfil). */
@@ -76,46 +74,15 @@ function Barrel({
       <rect data-testid="syringe-barrel" x={BARREL_X} y={top} width={BARREL_W} height={h} rx={rx}
         fill="var(--wf-art-paper)" stroke={slim ? "var(--wf-art-line)" : "var(--wf-art-muted)"} strokeWidth="2" />
       <rect className="inj-liquid" x={BARREL_X} y={top + 2} width={BARREL_W} height={h - 4} rx={slim ? rx - 2 : 0}
-        fill={`url(#${ids}-liquid)`} style={{ transform: `scaleX(${fill})`, transformOrigin: `${BARREL_X}px ${MID_Y}px` }} />
+        fill="var(--wf-mesa-water-deep)" style={{ transform: `scaleX(${fill})`, transformOrigin: `${BARREL_X}px ${MID_Y}px` }} />
       <g className="inj-plunger" style={{ transform: `translateX(${x - BARREL_X}px)` }}>
         <rect x={BARREL_X} y={top + 4} width={STOPPER_W} height={h - 8} rx={slim ? 3 : 2} fill="var(--wf-art-ink)" />
         {units !== null && (
           <line x1={BARREL_X} x2={BARREL_X} y1={top - 6} y2={lineEnd ?? top + h + 6} stroke="var(--wf-accent-fill)" strokeWidth="2" />
         )}
       </g>
-      <rect x={BARREL_X} y={top} width={BARREL_W} height={h} rx={rx} fill={`url(#${ids}-glass)`} pointerEvents="none" />
       <Ticks profile={profile} top={top} h={h} slim={slim} />
     </>
-  );
-}
-
-function Gradients({ ids, slim = false }: { ids: string; slim?: boolean }) {
-  return (
-    <defs>
-      <linearGradient id={`${ids}-liquid`} x1="0" x2="1" y1="0" y2="0">
-        {slim ? (
-          <>
-            <stop offset="0" stopColor="var(--wf-green-500)" />
-            <stop offset="1" stopColor="var(--wf-emerald)" />
-          </>
-        ) : (
-          <>
-            <stop offset="0" stopColor="var(--wf-green-600)" stopOpacity="0.78" />
-            <stop offset="1" stopColor="var(--wf-green-500)" />
-          </>
-        )}
-      </linearGradient>
-      <linearGradient id={`${ids}-glass`} x1="0" x2="0" y1="0" y2="1">
-        <stop offset="0" stopColor="var(--wf-art-paper)" stopOpacity="0.85" />
-        <stop offset="0.35" stopColor="var(--wf-art-paper)" stopOpacity="0.12" />
-        <stop offset="1" stopColor="var(--wf-art-ink)" stopOpacity="0.06" />
-      </linearGradient>
-      <linearGradient id={`${ids}-cap`} x1="0" x2="1" y1="0" y2="0">
-        <stop offset="0" stopColor="var(--wf-orange-600)" />
-        <stop offset="0.6" stopColor="var(--wf-orange-500)" />
-        <stop offset="1" stopColor="var(--wf-amber-500)" />
-      </linearGradient>
-    </defs>
   );
 }
 
@@ -159,10 +126,10 @@ function Needle() {
 }
 
 /** Tampa laranja da calculadora. */
-function Cap({ ids }: { ids: string }) {
+function Cap() {
   return (
     <>
-      <rect x="14" y={MID_Y - 16} width="46" height="32" rx="5" fill={`url(#${ids}-cap)`} stroke="var(--wf-orange-700)" />
+      <rect x="14" y={MID_Y - 16} width="46" height="32" rx="5" fill="var(--wf-orange-500)" stroke="var(--wf-orange-700)" />
       <g stroke="var(--wf-orange-200)" strokeOpacity="0.7" strokeWidth="1.2">
         <line x1="26" x2="48" y1={MID_Y - 8} y2={MID_Y - 8} />
         <line x1="26" x2="48" y1={MID_Y} y2={MID_Y} />
@@ -184,7 +151,6 @@ const pillStyle = (percent: number) => {
  * lado da agulha sobre o valor, escala em HTML acima do cilindro e a pílula "Aspire até aqui".
  */
 export function SyringeFigure({ profile, units, tip = "cap", showZero = false, slim = false }: FigureProps) {
-  const ids = useId().replace(/[^a-zA-Z0-9]/g, "");
   const { ref, barrelPx } = useBarrelPx(slim ? SLIM_VIEW.width : VIEW_W);
   const h = slim ? Math.round(profile.barrel * SLIM.barrel) : profile.barrel;
   const flangeH = h + (slim ? SLIM.flangeExtra : 32);
@@ -212,13 +178,12 @@ export function SyringeFigure({ profile, units, tip = "cap", showZero = false, s
           ))}
         </div>
         <svg className={`inj-syringe${slim ? " is-slim" : ""}`} viewBox={viewBox} aria-hidden="true" focusable="false">
-          <Gradients ids={ids} slim={slim} />
-          {tip === "needle" ? <Needle /> : <Cap ids={ids} />}
+          {tip === "needle" ? <Needle /> : <Cap />}
           <rect x={BARREL_X} y={MID_Y - 6} width={rodEnd - 12 - BARREL_X} height="12" rx="2"
             fill="var(--wf-art-soft)" stroke="var(--wf-art-line)" />
           <rect x={rodEnd - 12} y={MID_Y - thumbH / 2} width="12" height={thumbH} rx={slim ? 6 : 3}
             fill={slim ? "var(--wf-art-mid)" : "var(--wf-art-faint)"} stroke={slim ? "var(--wf-art-line)" : "var(--wf-art-muted)"} />
-          <Barrel profile={profile} units={units} ids={ids} barrel={h} slim={slim} lineEnd={tip === "needle" ? VIEW_H : undefined} />
+          <Barrel profile={profile} units={units} barrel={h} slim={slim} lineEnd={tip === "needle" ? VIEW_H : undefined} />
           <rect x={FLANGE_X} y={MID_Y - flangeH / 2} width="12" height={flangeH} rx={slim ? 6 : 3}
             fill="var(--wf-art-mid)" stroke={slim ? "var(--wf-art-line)" : "var(--wf-art-muted)"} strokeWidth="1.5" />
         </svg>
@@ -237,7 +202,6 @@ export function SyringeFigure({ profile, units, tip = "cap", showZero = false, s
  * sem testids nem papel; os rótulos são HTML de 12 px.
  */
 export function SyringeLens({ profile, units }: { profile: SyringeProfile; units: number }) {
-  const ids = useId().replace(/[^a-zA-Z0-9]/g, "");
   const view = lensView(units, profile);
   const h = profile.barrel;
   const top = MID_Y - h / 2;
@@ -245,11 +209,9 @@ export function SyringeLens({ profile, units }: { profile: SyringeProfile; units
   return (
     <div className="inj-lens" data-testid="syringe-lens" aria-hidden="true">
       <svg viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`} preserveAspectRatio="xMidYMid slice" focusable="false">
-        <Gradients ids={ids} />
         <rect x={BARREL_X} y={top} width={BARREL_W} height={h} fill="var(--wf-art-paper)" />
-        <rect x={BARREL_X} y={top + 2} width={x - BARREL_X} height={h - 4} fill={`url(#${ids}-liquid)`} />
+        <rect x={BARREL_X} y={top + 2} width={x - BARREL_X} height={h - 4} fill="var(--wf-mesa-water-deep)" />
         <rect x={x} y={top + 4} width={STOPPER_W} height={h - 8} fill="var(--wf-art-ink)" />
-        <rect x={BARREL_X} y={top} width={BARREL_W} height={h} fill={`url(#${ids}-glass)`} />
         <Ticks profile={profile} top={top} h={h} />
         <line x1={x} x2={x} y1={view.y} y2={view.y + view.height} stroke="var(--wf-accent-fill)" strokeWidth="0.8" />
       </svg>

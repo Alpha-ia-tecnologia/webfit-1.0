@@ -1,10 +1,11 @@
+import type { PhosphorName } from "../design/phosphor";
 import type { Domain } from "../design/tokens";
 import type { AgentMeta, AppState, ChatMessage } from "../types";
 import { layoutSections, type ChatBlock, type ChatSection } from "./agent-blocks";
 import { isDailyCommentRequest } from "./daily-comment";
 import { DIET_PLAN_REQUEST } from "./diet";
 import { agentContext, localDate } from "./domain";
-import { fmtShortDate, plural } from "./format";
+import { fmtNumber, fmtShortDate, plural } from "./format";
 import { maskStructured } from "./structured";
 
 /** Descreve a automação sem sugerir atendimento ou revisão por um profissional. */
@@ -309,25 +310,53 @@ export function agentContextChips(
 }
 
 export interface AiProviders {
+  anthropic: boolean;
   deepseek: boolean;
   openai: boolean;
 }
+/** Resposta de /api/status: só indicadores booleanos; servidor antigo não informa a Anthropic. */
+export function parseProviders(value: unknown): AiProviders | null {
+  if (!value || typeof value !== "object") return null;
+  const { anthropic, deepseek, openai } = value as Record<string, unknown>;
+  return typeof deepseek === "boolean" && typeof openai === "boolean"
+    ? { anthropic: anthropic === true, deepseek, openai }
+    : null;
+}
 /** Quem processa o pedido, conforme a configuração do servidor (sem expor chaves). */
 export function providerLabel(providers: AiProviders | null): string {
+  if (providers?.anthropic) return "Claude, da Anthropic";
   if (providers?.deepseek && providers.openai)
     return "DeepSeek, com a OpenAI como alternativa";
   if (providers?.deepseek) return "DeepSeek";
   if (providers?.openai) return "OpenAI";
-  return "o provedor configurado no servidor";
+  return "um provedor configurado no servidor";
 }
 
-export type ChatSuggestion =
-  | { kind: "send"; label: string; prompt: string }
-  | { kind: "diet"; label: string };
+const PROMPT_ICONS: readonly [RegExp, PhosphorName][] = [
+  [/[áa]gua|garrafa|hidrat/i, "drop"],
+  [/caf[ée]/i, "coffee"],
+  [/almo[çc]o|jantar|ceia|lanche|refei[çc]|receita|prato|comer/i, "forkKnife"],
+  [/prote[íi]na/i, "egg"],
+  [/caminhad|exerc|treino/i, "personSimpleWalk"],
+  [/sono|dormi/i, "moon"],
+  [/exame/i, "testTube"],
+  [/semana|registros|evolu[çc]/i, "chartBar"],
+  [/dieta|plano/i, "bowlFood"],
+];
+/** Ícone da pergunta pronta, pelo assunto; sem assunto conhecido, um balão. */
+export const promptIcon = (text: string): PhosphorName =>
+  PROMPT_ICONS.find(([pattern]) => pattern.test(text))?.[1] ?? "chatText";
+
+export type ChatSuggestion = { icon: PhosphorName; label: string } & (
+  | { kind: "send"; prompt: string }
+  | { kind: "diet" }
+  /** Água registrada na hora, sem passar pelo agente. */
+  | { kind: "water"; ml: number }
+);
 const MEAL_SUGGESTIONS = [
   {
     until: 10,
-    label: "Ideias de café da manhã",
+    label: "Ideias de café",
     prompt: "Pode me sugerir um café da manhã prático para hoje?",
   },
   {
@@ -337,40 +366,41 @@ const MEAL_SUGGESTIONS = [
   },
   {
     until: 24,
-    label: "Sugira um jantar",
+    label: "Ideias de jantar",
     prompt: "Pode me sugerir algo prático para o jantar de hoje?",
   },
 ];
-/** Até 4 atalhos do momento: tocar envia a pergunta (ou abre a dieta). Nunca citam calorias. */
+/** Os atalhos do momento, na barra: tocar envia a pergunta, abre a dieta ou registra água. Nunca citam calorias. */
 export function chatSuggestions(input: {
   time: string;
   hasPlan: boolean;
-  waterBehind: boolean;
+  /** Um copo num toque; null com restrição de líquidos. */
+  waterMl: number | null;
   missingInformation: number;
 }): ChatSuggestion[] {
   const hour = Number(input.time.slice(0, 2));
   const meal =
     MEAL_SUGGESTIONS.find((item) => hour < item.until) ?? MEAL_SUGGESTIONS[2];
   const list: ChatSuggestion[] = [
-    { kind: "diet", label: input.hasPlan ? "Minha dieta" : "Criar minha dieta" },
-    { kind: "send", label: meal.label, prompt: meal.prompt },
+    { kind: "send", icon: promptIcon(meal.label), label: meal.label, prompt: meal.prompt },
   ];
-  if (input.waterBehind)
+  if (input.waterMl)
     list.push({
-      kind: "send",
-      label: "Bater a meta de água",
-      prompt: "Como bater minha meta de água hoje?",
+      kind: "water",
+      icon: "drop",
+      label: `Bebi ${fmtNumber(input.waterMl)} ml`,
+      ml: input.waterMl,
     });
+  list.push(
+    { kind: "send", icon: "chartBar", label: "Minha semana", prompt: "Como foi minha semana?" },
+    { kind: "diet", icon: "bowlFood", label: input.hasPlan ? "Minha dieta" : "Criar minha dieta" },
+  );
   if (input.missingInformation > 0)
     list.push({
       kind: "send",
+      icon: "clipboardText",
       label: "Completar anamnese",
       prompt: "Quais informações da minha anamnese precisam de esclarecimento?",
     });
-  list.push({
-    kind: "send",
-    label: "Revisar meus registros",
-    prompt: "Ajude-me a revisar meus registros recentes.",
-  });
-  return list.slice(0, 4);
+  return list;
 }

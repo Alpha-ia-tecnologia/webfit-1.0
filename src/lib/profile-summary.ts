@@ -261,11 +261,6 @@ export function anamneseCompletion(profile: Profile, today = localDate()): Anamn
   };
 }
 
-/** Chip do objetivo no topo do Meu espaço ("Reduzir o peso"); null em perfil calmo. */
-export function goalChip(profile: Profile, today = localDate()): string | null {
-  return isCalmProfile(profile, today) ? null : GOAL_TEXT[profile.goal];
-}
-
 /** Rótulos curtos da rotina no mosaico ("Escritório", "30 min cozinha"). */
 const OCCUPATION_SHORT: Record<string, string> = {
   "Trabalho em escritório": "Escritório",
@@ -323,7 +318,10 @@ export interface HealthMosaic {
     /** Outros medicamentos da anamnese: só a contagem aparece na face. */
     extraCount: number;
   };
-  /** Rótulos curtos da ocupação e do tempo de cozinha ("Escritório", "30 min cozinha"). */
+  /** Rótulo curto da ocupação ("Escritório") e do tempo de cozinha ("30 min cozinha"). */
+  occupation: string | null;
+  cooking: string | null;
+  /** Os dois juntos, sem os vazios. */
   routine: string[];
 }
 
@@ -342,6 +340,8 @@ export function healthMosaic(
       allergies: [],
       avoided: [],
       medication: { tags: [], name: null, dose: null, extraCount: 0 },
+      occupation: null,
+      cooking: null,
       routine: [],
     };
   const allergyGroup = essentialSummary(state).groups.find((g) => g.key === "alergias");
@@ -354,8 +354,10 @@ export function healthMosaic(
     (med) =>
       med !== PEN_MEDICATION_CHOICE && med !== name && med !== penName && med !== last?.medication,
   );
-  const occupation = choiceValues(p, "occupation")[0];
-  const cooking = choiceValues(p, "cookingTime")[0];
+  const work = choiceValues(p, "occupation")[0];
+  const time = choiceValues(p, "cookingTime")[0];
+  const occupation = work ? (OCCUPATION_SHORT[work] ?? mosaicClip(work)) : null;
+  const cooking = time ? (COOKING_SHORT[time] ?? mosaicClip(time)) : null;
   return {
     allergies: (allergyGroup?.chips ?? []).map(mosaicClip),
     avoided: choiceValues(p, "avoidedFoods").map(mosaicClip),
@@ -365,10 +367,9 @@ export function healthMosaic(
       dose: last ? fmtMg(last.doseMg) : null,
       extraCount: extras.length,
     },
-    routine: [
-      occupation ? (OCCUPATION_SHORT[occupation] ?? mosaicClip(occupation)) : null,
-      cooking ? (COOKING_SHORT[cooking] ?? mosaicClip(cooking)) : null,
-    ].filter((text): text is string => !!text),
+    occupation,
+    cooking,
+    routine: [occupation, cooking].filter((text): text is string => !!text),
   };
 }
 
@@ -408,8 +409,9 @@ export const MEASURE_STALE_DAYS = 60;
 export interface AttentionItem {
   key: "allergies" | "fluid" | "measure";
   text: string;
-  actionLabel: string;
   actionAria: string;
+  /** A linha do Meu espaço; o texto inteiro vai no nome falado. */
+  short: string;
   target: { kind: "section"; index: number } | { kind: "measure" };
 }
 
@@ -429,8 +431,8 @@ export function attentionItems(profile: Profile, today = localDate()): Attention
     items.push({
       key: "allergies",
       text: "Alergias estão como “não sei”. Confirmar ajuda o agente a evitar sugestões de risco.",
-      actionLabel: "Revisar",
       actionAria: "Revisar alergias",
+      short: "Confirme suas alergias",
       target: { kind: "section", index: allergies },
     });
   const fluid = sectionIndexOf("fluidRestriction");
@@ -438,8 +440,8 @@ export function attentionItems(profile: Profile, today = localDate()): Attention
     items.push({
       key: "fluid",
       text: "Restrição de líquidos está como “não sei”. Quando souber, atualize com a orientação do seu médico.",
-      actionLabel: "Revisar",
       actionAria: "Revisar restrição de líquidos",
+      short: "Confirme a restrição de líquidos",
       target: { kind: "section", index: fluid },
     });
   if (
@@ -449,8 +451,8 @@ export function attentionItems(profile: Profile, today = localDate()): Attention
     items.push({
       key: "measure",
       text: `Última medição ${fmtRelDate(profile.measurementDate, today)}.`,
-      actionLabel: "Registrar medidas",
       actionAria: "Registrar medidas na Evolução",
+      short: `Última medição ${fmtRelDate(profile.measurementDate, today)}`,
       target: { kind: "measure" },
     });
   return items;

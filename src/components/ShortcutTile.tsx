@@ -1,4 +1,4 @@
-import { ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronRight, type AppIcon } from "./icons";
 import type { Domain } from "../design/tokens";
 import { IconTile } from "./IconTile";
 import "./ShortcutTile.css";
@@ -11,7 +11,7 @@ export interface ShortcutSecondary {
 }
 
 type Props = {
-  icon: LucideIcon;
+  icon: AppIcon;
   tone: Domain;
   /** Título (tile: 1 linha fs-md 800; row: cabeçalho h2/h3). Sem título, o texto ocupa o lugar. */
   title?: string;
@@ -30,6 +30,8 @@ type Props = {
    * tile = substitui o texto por um botão ("Ver lista (3)").
    */
   secondary?: ShortcutSecondary;
+  /** row: a ação do próprio cartão escrita no lugar da seta ("Editar"); só visual, o cartão todo é o botão. */
+  action?: string;
   /** tile: 72 px na grade de 2 colunas · row: linha de 72 px na largura toda, com seta. */
   layout?: "tile" | "row";
   headingLevel?: 2 | 3;
@@ -51,6 +53,7 @@ export function ShortcutTile({
   onClick,
   ariaLabel,
   secondary,
+  action,
   layout = "tile",
   headingLevel = 3,
   testId,
@@ -97,7 +100,14 @@ export function ShortcutTile({
           {secondary.label}
         </button>
       )}
-      {isRow && <ChevronRight size={20} className="shortcut-tile-chevron" aria-hidden="true" />}
+      {isRow &&
+        (action ? (
+          <span className="shortcut-tile-word" aria-hidden="true">
+            {action}
+          </span>
+        ) : (
+          <ChevronRight size={20} className="shortcut-tile-chevron" aria-hidden="true" />
+        ))}
       <button
         type="button"
         className="shortcut-tile-hit"

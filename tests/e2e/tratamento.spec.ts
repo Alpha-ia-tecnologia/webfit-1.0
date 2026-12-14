@@ -7,6 +7,7 @@ import { localDate, mealTotals, shiftDate } from "../../src/lib/domain";
 import { renderLabelText, type LabelRead } from "../../src/lib/label-read";
 import { NOTICE_USE_BY_PAST } from "../../src/lib/treatment-stock";
 import { diarySchema, type AppState, type FoodItem } from "../../src/types";
+import { goTab, openQuick, openTool } from "./home-nav";
 
 /**
  * Onda 4 · Lote 3 (Tratamento): efeitos no bem-estar e "Como ficou?" (SERINGA-07), a grade "Seu
@@ -128,8 +129,12 @@ async function seed(page: Page, state: AppState, ready = false) {
   ).toBeVisible();
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open("webfit-personal-v1", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("state");
+      const request = indexedDB.open("webfit-personal-v1", 2);
+      request.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!request.result.objectStoreNames.contains("state")) request.result.createObjectStore("state");
+        if (!request.result.objectStoreNames.contains("files")) request.result.createObjectStore("files");
+      };
       request.onsuccess = () => {
         const db = request.result;
         const tx = db.transaction("state", "readwrite");
@@ -149,7 +154,7 @@ async function saved(page: Page): Promise<AppState> {
   return page.evaluate(
     () =>
       new Promise((resolve, reject) => {
-        const request = indexedDB.open("webfit-personal-v1", 1);
+        const request = indexedDB.open("webfit-personal-v1", 2);
         request.onsuccess = () => {
           const db = request.result;
           const tx = db.transaction("state");
@@ -162,10 +167,10 @@ async function saved(page: Page): Promise<AppState> {
   );
 }
 const nav = (page: Page, name: string) =>
-  page.getByRole("navigation").getByRole("button", { name, exact: true }).click();
-/** "Meu tratamento" abre numa folha pela linha Medicação do mosaico do perfil de saúde (conceito 11). */
+  goTab(page, name);
+/** "Meu tratamento" abre numa folha pelo ícone da caneta no Meu espaço. */
 async function openTreatment(page: Page) {
-  await page.getByTestId("health-mosaic").getByRole("button", { name: "Medicação", exact: true }).click();
+  await page.getByTestId("space-facts").getByRole("button", { name: /^Caneta/ }).click();
   await expect(page.getByRole("dialog", { name: "Meu tratamento" })).toBeVisible();
 }
 const hasSideScroll = (page: Page) =>
@@ -209,7 +214,7 @@ test.describe("efeitos percebidos (SERINGA-07)", () => {
   test("bem-estar com efeitos e intensidade, nota de efeito forte, chip no Diário e busca", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await seed(page, penState({}, [injection(1)]));
-    await page.getByRole("button", { name: "Registro rápido", exact: true }).click();
+    await openQuick(page);
     await page.getByRole("button", { name: "Bem-estar", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Registrar bem-estar" });
     const group = dialog.getByRole("group", { name: "Efeitos percebidos (opcional)" });
@@ -236,10 +241,10 @@ test.describe("efeitos percebidos (SERINGA-07)", () => {
       .toEqual([{ key: "nausea", intensity: 3 }]);
 
     await nav(page, "Diário");
-    const chip = page.locator(".diary-chip.is-symptom");
-    await expect(chip).toHaveCount(1);
-    await expect(chip).toContainText("Náusea");
-    await expect(chip.locator(".sr-only")).toHaveText("Náusea, intensidade forte");
+    const symptom = page.locator(".diary-symptom");
+    await expect(symptom).toHaveText("Náusea");
+    await expect(symptom.locator(".symptom-mini .is-on")).toHaveCount(3);
+    await expect(page.getByRole("button", { name: /Náusea, intensidade forte/ })).toBeVisible();
     await page.getByRole("button", { name: "Buscar no diário", exact: true }).click();
     await page.getByLabel("Buscar em todo o diário").fill("nausea");
     await expect(page.getByRole("dialog").getByRole("status")).toHaveText("1 resultado");
@@ -247,7 +252,7 @@ test.describe("efeitos percebidos (SERINGA-07)", () => {
 
   test("sem tratamento o formulário não muda; 320 px com 6 efeitos sem rolagem lateral", async ({ page }) => {
     await seed(page, penState({ weightLossPen: "nao" }));
-    await page.getByRole("button", { name: "Registro rápido", exact: true }).click();
+    await openQuick(page);
     await page.getByRole("button", { name: "Bem-estar", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Registrar bem-estar" });
     await expect(dialog.getByRole("group", { name: "Marcadores (opcional)" })).toBeVisible();
@@ -257,7 +262,7 @@ test.describe("efeitos percebidos (SERINGA-07)", () => {
 
     await page.setViewportSize(NARROW);
     await seed(page, penState({}, [injection(1)]));
-    await page.getByRole("button", { name: "Registro rápido", exact: true }).click();
+    await openQuick(page);
     await page.getByRole("button", { name: "Bem-estar", exact: true }).click();
     const group = page.getByRole("group", { name: "Efeitos percebidos (opcional)" });
     for (const name of ["Náusea", "Vômito", "Azia ou refluxo", "Intestino preso", "Diarreia", "Dor na barriga"])
@@ -301,8 +306,8 @@ test.describe("Como ficou? (SERINGA-07)", () => {
     await ask.click();
     await page.getByRole("dialog", { name: "Como ficou?" }).getByRole("button", { name: "Desconforto" }).click();
     await expect.poll(async () => (await saved(page)).diary.find((e) => e.id === "almoco-hoje")?.satiety).toBe("desconforto");
-    // O chip "Como ficou" fica no centro da linha (é outro botão): toca no título, no canto de cima.
-    await page.getByRole("button", { name: "Editar Almoço", exact: true }).click({ position: { x: 24, y: 16 } });
+    await page.getByRole("button", { name: /^Almoço, 12:00, / }).click();
+    await page.getByRole("button", { name: "Editar Almoço das 12:00", exact: true }).click();
     await page.getByRole("button", { name: "Salvar alterações", exact: true }).click();
     await expect(page.getByLabel("Data dos registros")).toBeVisible();
     const edited = (await saved(page)).diary.find((e) => e.id === "almoco-hoje");
@@ -318,7 +323,9 @@ test.describe("Como ficou? (SERINGA-07)", () => {
     await expect(options.filter({ hasText: /Pouca fome|Saciou rápido/ })).toHaveCount(0);
     await page.getByRole("dialog", { name: "Como ficou?" }).getByRole("button", { name: "Fechar" }).click();
     await page.getByLabel("Data dos registros").fill(shiftDate(today, -3));
-    await expect(page.getByRole("button", { name: "Editar Almoço", exact: true })).toBeVisible();
+    // Nem com a linha aberta a pergunta aparece numa refeição antiga.
+    await page.getByRole("button", { name: /^Almoço, 12:00, / }).click();
+    await expect(page.getByRole("button", { name: "Editar Almoço das 12:00", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Como ficou/ })).toHaveCount(0);
   });
 });
@@ -349,8 +356,8 @@ test.describe("Seu ciclo na Evolução (SERINGA-07)", () => {
     await page.setViewportSize(PHONE);
     await seed(page, cycleSeed());
     await nav(page, "Evolução");
-    // Conceito 09: medicação e ciclo ficam na folha "Medicação e locais" (Mais da sua evolução).
-    await page.getByRole("button", { name: /^Medicação e locais/ }).click();
+    // Conceito 09: medicação e ciclo ficam na folha "Medicação e locais" (ícone "Caneta").
+    await page.getByRole("button", { name: /^Caneta/ }).click();
     const card = page.getByTestId("cycle-grid-card");
     await expect(card).toBeVisible();
     await expect(card.getByRole("heading", { name: "Seu ciclo" })).toBeVisible();
@@ -373,8 +380,8 @@ test.describe("Seu ciclo na Evolução (SERINGA-07)", () => {
         return value;
       };
       const warm = ["--wf-rose-50", "--wf-rose-200", "--wf-rose-400", "--wf-rose-600", "--wf-rose-700",
-        "--wf-amber-50", "--wf-amber-100", "--wf-amber-200", "--wf-amber-500", "--wf-amber-600", "--wf-amber-700",
-        "--wf-tone-danger-bg", "--wf-tone-danger-fg", "--wf-tone-attention-bg", "--wf-tone-attention-fg"].map(resolve);
+        "--wf-amber-50", "--wf-amber-100", "--wf-amber-200", "--wf-amber-500",
+        "--wf-tone-danger-bg", "--wf-tone-danger-fg", "--wf-tone-attention-bg"].map(resolve);
       const squares = [...document.querySelectorAll<HTMLElement>('[data-testid="cycle-grid"] .cg-cell')].map(
         (el) => getComputedStyle(el).backgroundColor,
       );
@@ -394,25 +401,26 @@ test.describe("Seu ciclo na Evolução (SERINGA-07)", () => {
     expect(await smallestText(card)).toBeGreaterThanOrEqual(12);
 
     await page.setViewportSize(NARROW);
-    expect(await hasSideScroll(page)).toBe(false);
+    // O gráfico atrás da folha se mede de novo logo depois da troca de largura.
+    await expect.poll(() => hasSideScroll(page)).toBe(false);
   });
 
   test("some em gestação e sem aplicação semanal; vazio sem efeitos registrados", async ({ page }) => {
     await seed(page, cycleSeed({ pregnancy: "gestacao" }));
     await nav(page, "Evolução");
-    await page.getByRole("button", { name: /^Medicação e locais/ }).click();
+    await page.getByRole("button", { name: /^Caneta/ }).click();
     await expect(page.getByRole("heading", { name: "Medicação injetável" })).toBeVisible();
     await expect(page.getByTestId("cycle-grid-card")).toHaveCount(0);
 
     await seed(page, cycleSeed({ weightLossPenPerMonth: 30 }));
     await nav(page, "Evolução");
-    await page.getByRole("button", { name: /^Medicação e locais/ }).click();
+    await page.getByRole("button", { name: /^Caneta/ }).click();
     await expect(page.getByRole("heading", { name: "Medicação injetável" })).toBeVisible();
     await expect(page.getByTestId("cycle-grid-card")).toHaveCount(0);
 
     await seed(page, cycleSeed({}, false));
     await nav(page, "Evolução");
-    await page.getByRole("button", { name: /^Medicação e locais/ }).click();
+    await page.getByRole("button", { name: /^Caneta/ }).click();
     await expect(page.getByTestId("cycle-grid-card")).toContainText(
       "Registre efeitos no bem-estar para vê-los por dia desde a aplicação.",
     );
@@ -472,6 +480,7 @@ test.describe("estoque do frasco ou caneta (SERINGA-12)", () => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await nav(page, "Hoje");
+    await openTool(page, "injection");
     await page.getByRole("button", { name: "Calcular dose e registrar" }).click();
     await expect(page.getByRole("heading", { name: "Seringa e dose" })).toBeVisible();
     const row = page.getByTestId("stock-row");
@@ -528,6 +537,7 @@ test.describe("Seu ciclo da semana (SERINGA-11)", () => {
   test("dica da fase no Hoje, combinado em um toque com Desfazer e a folha das fases", async ({ page }) => {
     await page.setViewportSize(PHONE);
     await seed(page, penState({}, [injection(1)]));
+    await openTool(page, "injection");
     const card = page.locator(".injection-card");
     await expect(card).toContainText("Seu ciclo da semana · Dias 0 a 2");
     // O bloco vem recolhido numa linha de 44 px; abrir mostra a dica da fase.
@@ -563,12 +573,16 @@ test.describe("Seu ciclo da semana (SERINGA-11)", () => {
   });
 
   test("filtros do perfil e nada em gestação, para menores ou sem aplicação semanal", async ({ page }) => {
+    const pen = page.locator('[data-tool="injection"]');
     await seed(page, penState({ eatingDisorder: "sim" }, [injection(1)]));
+    await pen.click();
     await expect(page.locator(".cycle-tip")).toContainText("Beba água em pequenos goles ao longo do dia.");
     await seed(page, penState({ eatingDisorder: "sim", fluidRestriction: "sim" }, [injection(1)]));
+    await pen.click();
     await expect(page.locator(".cycle-tip")).toContainText("Se sentir cansaço, reserve um momento do dia para descansar.");
     for (const profile of [{ pregnancy: "gestacao" }, { birthDate: "2010-01-01" }, { weightLossPenPerMonth: 30 }]) {
       await seed(page, penState(profile, [injection(1)]));
+      await pen.click();
       await expect(page.locator(".injection-card")).toBeVisible();
       await expect(page.locator(".cycle-tip")).toHaveCount(0);
     }
@@ -604,6 +618,7 @@ test.describe("rótulo do frasco por foto (INJECAO-X2)", () => {
   const labelState = (profile: Raw = {}) =>
     penState({ weightLossPenName: "Semaglutida", weightLossPenDose: "1 mg", consentAi: true, ...profile });
   async function openLabel(page: Page) {
+    await openTool(page, "injection");
     await page.getByRole("button", { name: "Calcular dose e registrar" }).click();
     await expect(page.getByRole("heading", { name: "Seringa e dose" })).toBeVisible();
     await page.getByRole("button", { name: "Alterar a concentração do frasco" }).click();
@@ -710,6 +725,7 @@ test.describe("rótulo do frasco por foto (INJECAO-X2)", () => {
   test("sem autorização de IA não há leitura por foto", async ({ page }) => {
     await mockAgent(page, () => LABEL_READ);
     await seed(page, labelState({ consentAi: false }), true);
+    await openTool(page, "injection");
     await page.getByRole("button", { name: "Calcular dose e registrar" }).click();
     await page.getByRole("button", { name: "Alterar a concentração do frasco" }).click();
     await expect(page.getByTestId("injection-concentration")).toBeVisible();

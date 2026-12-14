@@ -4,13 +4,17 @@ import {
   profileSchema,
   type AppState,
   type Profile,
+  type GoalBlocker,
   type Goals,
   type MealItem,
   type DiaryEntry,
   type NotificationItem,
 } from "../types";
+import { chatReminders, isMealTold } from "./chat-reminders";
 import { localDate, localTime, shiftDate } from "./dates";
 import { fmtNumber } from "./format";
+import { goalReasonText, missingAnswersNote } from "./goal-reason";
+import { mealSchedule } from "./meal-schedule";
 import {
   INJECTION_REMINDER_BODY,
   INJECTION_REMINDER_TITLE,
@@ -24,10 +28,14 @@ import {
   adaptiveAdjustment,
   calorieFloorFor,
   caloriePlan,
+  basalFor,
+  goalCareFor,
   goalCareNotes,
+  isManualGoalTooLow,
   isUnderweight,
   KCAL_PER_G,
   macroPlan,
+  MANUAL_TOO_LOW_NOTE,
   proteinMaxShareFor,
   type GoalProfile,
 } from "./goal-rules";
@@ -74,7 +82,7 @@ export interface CareInput {
 const NO_CONDITIONS =
   /^(nenhum[ao]?s?|n[aã]o|sem doen[çc]as|sem condi[çc][oõ]es)[.!]?$/i;
 /**
- * Com condições marcadas, só as que pedem avaliação (incluindo "outra") bloqueiam; sem nenhuma
+ * Com condições marcadas, só as que pedem acompanhamento (incluindo "outra") contam; sem nenhuma
  * marcada (perfis antigos), vale o texto livre como antes.
  */
 function conditionsNeedCare(p: CareInput): boolean {
@@ -83,46 +91,72 @@ function conditionsNeedCare(p: CareInput): boolean {
     ? hasBlockingCondition(tags)
     : !NO_CONDITIONS.test(p.conditions.trim());
 }
-/** Respostas que pedem avaliação individual antes de estimar metas; data de nascimento ausente conta como menor de idade. */
-export function needsIndividualCare(
-  p: CareInput,
-  date = localDate(),
-): boolean {
-  const age = /^\d{4}-\d{2}-\d{2}$/.test(p.birthDate)
-    ? ageAt(p.birthDate, date)
-    : Number.NaN;
-  return (
-    !(age >= 18) ||
-    p.pregnancy !== "nao" ||
-    p.eatingDisorder !== "nao" ||
-    p.sex === "nao_informado" ||
-    conditionsNeedCare(p)
-  );
-}
-
+const UNANSWERED = new Set(["", "nao_informado"]);
+/** Condições sem resposta: nada marcado e texto vazio ou "prefiro não informar". */
+const CONDITIONS_UNANSWERED = /^(prefiro n[aã]o informar|n[aã]o sei)?[.!]?$/i;
 /**
- * Metas do dia a partir do perfil. goalsForDate recalcula datas passadas com as regras vigentes
+ * Respostas que deixam a meta mais cautelosa ("care") ou que faltam para ela ser exata ("missing"), na ordem da
+ * anamnese. Vazio = a meta segue só o objetivo e o corpo.
+ */
+export function goalBlockers(p: CareInput, date = localDate()): GoalBlocker[] {
+  const hasBirthDate = /^\d{4}-\d{2}-\d{2}$/.test(p.birthDate);
+  const answer = (key: "pregnancy" | "eatingDisorder"): GoalBlocker[] =>
+    p[key] === "nao"
+      ? []
+      : [{ key, kind: UNANSWERED.has(p[key]) ? "missing" : "care" }];
+  const isConditionsOpen =
+    !parseConditionTags(p.conditionTags).length &&
+    CONDITIONS_UNANSWERED.test(p.conditions.trim());
+  return [
+    ...(!hasBirthDate
+      ? [{ key: "birthDate", kind: "missing" } as const]
+      : ageAt(p.birthDate, date) < 18
+        ? [{ key: "birthDate", kind: "care" } as const]
+        : []),
+    ...(p.sex === "nao_informado"
+      ? [{ key: "sex", kind: "missing" } as const]
+      : []),
+    ...answer("pregnancy"),
+    ...answer("eatingDisorder"),
+    ...(conditionsNeedCare(p)
+      ? [
+          {
+            key: "conditions",
+            kind: isConditionsOpen ? "missing" : "care",
+          } as const,
+        ]
+      : []),
+  ];
+}
+/** Alguma resposta pede uma meta mais cautelosa: sem projeção de peso, sem ajuste dinâmico nem alerta de ingestão. */
+export const needsIndividualCare = (p: CareInput, date = localDate()) =>
+  goalBlockers(p, date).length > 0;
+
+/** O único caso sem meta calculada: rascunho ainda sem a data de nascimento. */
+const blocksGoal = (blockers: readonly GoalBlocker[]) =>
+  blockers.some((b) => b.key === "birthDate" && b.kind === "missing");
+/**
+ * Metas do dia a partir da anamnese: sempre há uma, mais cautelosa quando a saúde pede (goalCareFor). Só fica
+ * sem número o rascunho sem data de nascimento. Uma meta informada pela pessoa prevalece, menos quando há transtorno
+ * alimentar declarado e ela fica abaixo do piso: aí vale a da anamnese. goalsForDate recalcula datas passadas com as regras vigentes
  * (o histórico guarda o perfil, não as metas): mudanças nas regras valem também para dias anteriores.
  */
-export function goalsFor(profile: GoalProfile, date = localDate()): Goals {
+export function goalsFor(given: GoalProfile, date = localDate()): Goals {
+  const isTooLow = isManualGoalTooLow(given);
+  const profile = isTooLow ? { ...given, manualCalories: null } : given;
   const age = ageAt(profile.birthDate, date);
-  const restricted = needsIndividualCare(profile, date);
-  const basal = restricted
-    ? null
-    : Math.round(
-        10 * profile.weight +
-          6.25 * profile.height -
-          5 * age +
-          (profile.sex === "masculino" ? 5 : -161),
-      );
+  const blockers = goalBlockers(profile, date);
+  const isOff = blocksGoal(blockers);
+  const care = goalCareFor(profile, blockers);
+  const basal = isOff ? null : basalFor(profile, age);
   const expenditure =
     basal === null
       ? null
       : Math.round(basal * activityFactors[profile.activityLevel]);
-  const plan = caloriePlan(profile, expenditure);
+  const plan = caloriePlan(profile, expenditure, care);
   const isManual = profile.manualCalories !== null;
   const calories = profile.manualCalories ?? plan.calories;
-  const macros = macroPlan(profile, calories);
+  const macros = macroPlan(profile, calories, care);
   const macroKcal =
     (macros.protein ?? 0) * KCAL_PER_G.protein +
     (macros.carbs ?? 0) * KCAL_PER_G.carbs +
@@ -131,7 +165,7 @@ export function goalsFor(profile: GoalProfile, date = localDate()): Goals {
     calories !== null && macroKcal > calories * MACRO_TOLERANCE
       ? `As metas manuais de macronutrientes somam cerca de ${fmtKcal(macroKcal)} kcal, acima da meta calórica de ${fmtKcal(calories)} kcal; ajuste uma delas.`
       : null;
-  const note = [isManual ? null : plan.note, mismatch]
+  const note = [isTooLow ? MANUAL_TOO_LOW_NOTE : null, isManual ? null : plan.note, isManual || isOff ? null : missingAnswersNote(blockers), mismatch]
     .filter(Boolean)
     .join(" ");
   return {
@@ -143,10 +177,9 @@ export function goalsFor(profile: GoalProfile, date = localDate()): Goals {
     source: isManual ? "Meta informada por você" : plan.source,
     strategy: isManual ? "manual" : plan.strategy,
     note: note || null,
-    careNotes: goalCareNotes(profile, restricted),
-    reason: restricted
-      ? "As respostas pedem avaliação individual antes de estimar metas. Você pode acompanhar seus registros e informar metas orientadas por um profissional."
-      : null,
+    careNotes: isOff ? [] : goalCareNotes(profile, blockers),
+    reason: isOff && !isManual ? goalReasonText(blockers) : null,
+    blockers,
   };
 }
 export function profileForDate(state: AppState, date: string) {
@@ -172,6 +205,7 @@ export function goalsForDate(state: AppState, date: string): Goals {
         fat: null,
         source: "Sem metas registradas nesta data",
         reason: null,
+        blockers: [],
         strategy: null,
         note: null,
         careNotes: [],
@@ -258,6 +292,8 @@ function adaptsOn(state: AppState, date: string, goals: Goals): boolean {
     goals.calories !== null &&
     goals.protein !== null &&
     goals.carbs !== null &&
+    // Uma meta cautelosa não sobe nem desce pelo dia anterior.
+    goals.blockers.length === 0 &&
     !hasManualGoals(profile) &&
     !isCalmOn(profile, date) &&
     !isCalmOn(current, date)
@@ -385,6 +421,7 @@ export function initialState(): AppState {
     aiDailyComment: true,
     aiDailyCommentDate: null,
     signalDismissals: {},
+    activityReadings: [],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -461,6 +498,8 @@ export function emptyDraft() {
     breakfastTime: "08:00",
     lunchTime: "12:00",
     dinnerTime: "19:00",
+    morningSnackTime: "",
+    afternoonSnackTime: "",
   };
 }
 export function updateProfile(state: AppState, input: Profile): AppState {
@@ -562,14 +601,11 @@ export function notificationsFor(
       "agua",
       clock,
     );
-  for (const [category, time] of [
-    ["Café da manhã", p.breakfastTime],
-    ["Almoço", p.lunchTime],
-    ["Jantar", p.dinnerTime],
-  ])
+  for (const { category, time } of mealSchedule(p))
     if (
       clock >= time &&
-      !state.diary.some((e) => e.date === date && e.categoryTag === category)
+      !state.diary.some((e) => e.date === date && e.categoryTag === category) &&
+      !isMealTold(state, category, date)
     )
       add(
         category,
@@ -591,6 +627,8 @@ export function notificationsFor(
         "habito",
         h.timeOfDay,
       );
+  for (const { key, title, body, time, date: day } of chatReminders(state, date))
+    if (day === date && clock >= time) add(key, title, body, "conversa", time);
   // Sem convite a registrar peso em perfil calmo (transtorno alimentar, gestação ou menor de idade).
   if (
     !isCalmOn(p, date) &&

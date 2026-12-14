@@ -1,4 +1,4 @@
-import { Minus, Plus } from "lucide-react-native";
+import { Minus, Plus } from "@/components/ui/icons";
 import { useEffect, useState, type Ref } from "react";
 import {
   AccessibilityInfo,
@@ -26,8 +26,7 @@ import { MAX_ITEM_GRAMS } from "@shared/lib/meals";
 import type { FoodItem } from "@shared/types";
 import { AppText } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { LinearGradient } from "expo-linear-gradient";
-import { diagonalDown, fontFamily, fontSize, gradients, shadows } from "@/theme/tokens";
+import { fontFamily, fontSize, textSize } from "@/theme/tokens";
 import { MeasureIcon } from "./measure-icon";
 import { srOnly, webAttrs } from "./web-a11y";
 
@@ -35,8 +34,8 @@ import { srOnly, webAttrs } from "./web-a11y";
 const gramsText = (grams: number) => (grams > 0 ? String(grams).replace(".", ",") : "");
 /** Leitor de tela do aparelho: o React Native não tem estado "inválido" para campos. */
 const INVALID_HINT = "Porção inválida: informe mais de 0 g.";
-/** Largura de um algarismo a 14 px (Inter 600) e a folga do campo de gramas da linha "≈ 100 g". */
-const SUB_DIGIT_PX = 9;
+/** Largura de um algarismo no tamanho do campo e a folga do campo de gramas da linha "≈ 100 g". */
+const SUB_DIGIT_PX = 8;
 const SUB_FIELD_PAD = 6;
 
 type Announcement = { text: string; count: number };
@@ -131,16 +130,17 @@ export function PortionEditor({ food, grams, unit, hideCalories, onChange, plusR
         </Pressable>
         <View style={styles.value}>
           {measure ? (
-            <AppText heading size={fontSize.lg} weight={800} align="center" lineHeight={38}>
-              <AppText heading size={fontSize["4xl"]} weight={800} style={styles.tabular}>
+            <AppText heading size={fontSize.lg} lineHeight={fontSize["6xl"] * 1.15} align="center">
+              <AppText heading size={fontSize["6xl"]} lineHeight={fontSize["6xl"] * 1.15} style={styles.tabular}>
                 {fmtQty(qty)}
-              </AppText>{" "}
+              </AppText>
+              {"\u00a0 "}
               {unitWord(qty, measure)}
             </AppText>
           ) : (
             <View style={styles.mainGrams}>
               {gramsInput(true)}
-              <AppText size={fontSize.md} weight={700} aria-hidden importantForAccessibility="no">
+              <AppText size={fontSize.lg} aria-hidden importantForAccessibility="no">
                 g
               </AppText>
             </View>
@@ -149,22 +149,22 @@ export function PortionEditor({ food, grams, unit, hideCalories, onChange, plusR
             <View style={styles.sub}>
               {measure ? (
                 <>
-                  <AppText size={fontSize.base} weight={600} color={colors.muted} aria-hidden importantForAccessibility="no">
+                  <AppText size={fontSize.md} color={colors.muted} aria-hidden importantForAccessibility="no">
                     ≈
                   </AppText>
                   {gramsInput(false)}
-                  <AppText size={fontSize.base} weight={600} color={colors.muted} aria-hidden importantForAccessibility="no">
+                  <AppText size={fontSize.md} color={colors.muted} aria-hidden importantForAccessibility="no">
                     g
                   </AppText>
                 </>
               ) : null}
               {measure && kcal ? (
-                <AppText size={fontSize.base} weight={600} color={colors.muted} aria-hidden importantForAccessibility="no">
+                <AppText size={fontSize.md} color={colors.muted} aria-hidden importantForAccessibility="no">
                   ·
                 </AppText>
               ) : null}
               {kcal ? (
-                <AppText size={fontSize.base} weight={600} color={colors.muted} style={styles.tabular}>
+                <AppText size={fontSize.md} color={colors.muted} style={styles.tabular}>
                   {kcal}
                 </AppText>
               ) : null}
@@ -177,13 +177,9 @@ export function PortionEditor({ food, grams, unit, hideCalories, onChange, plusR
           accessibilityRole="button"
           accessibilityLabel={`Aumentar ${food.name}`}
           onPress={() => step(1)}
-          style={({ pressed }) => [styles.step, styles.plus, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.step, pressed && styles.pressed]}
         >
-          <LinearGradient colors={gradients.button} start={diagonalDown.start} end={diagonalDown.end} style={styles.plusFill} />
-          {/* O ícone numa View própria: no web, a camada absoluta do gradiente pintaria por cima de um svg solto. */}
-          <View>
-            <Plus size={22} color={colors.white} />
-          </View>
+          <Plus size={22} color={colors.text} />
         </Pressable>
       </View>
       {measures.length > 0 && (
@@ -210,8 +206,8 @@ export function PortionEditor({ food, grams, unit, hideCalories, onChange, plusR
                 onPress={() => apply(grams, id, m)}
                 style={({ pressed }) => [styles.unit, isOn && styles.unitOn, pressed && styles.pressed]}
               >
-                <MeasureIcon unit={id} size={18} color={isOn ? colors.green700 : colors.muted} />
-                <AppText size={fontSize.md} weight={700} color={isOn ? colors.green800 : colors.text2}>
+                <MeasureIcon unit={id} size={18} color={isOn ? colors.white : colors.text} />
+                <AppText size={fontSize.md} color={isOn ? colors.white : colors.text}>
                   {label}
                 </AppText>
               </Pressable>
@@ -223,28 +219,18 @@ export function PortionEditor({ food, grams, unit, hideCalories, onChange, plusR
   );
 }
 
-const useStyles = makeStyles((colors) => ({
-  editor: { gap: 10, marginTop: 12 },
-  stepper: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    padding: 10,
-    borderRadius: 20,
-    backgroundColor: colors.surface3,
-  },
-  /** "−" e "+" de 48 px: branco com sombra; o "+" no gradiente verde (conceito 02). */
+const useStyles = makeStyles((colors, scheme) => ({
+  editor: { gap: 14, marginTop: 14 },
+  stepper: { flexDirection: "row", alignItems: "center", gap: 10 },
   step: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 52,
+    height: 52,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.surface,
-    boxShadow: shadows.card,
+    backgroundColor: colors.surface2,
   },
-  plus: { overflow: "hidden", backgroundColor: colors.accentFill, boxShadow: shadows.float },
-  plusFill: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 },
+
   pressed: { transform: [{ scale: 0.94 }] },
   value: { flex: 1, minWidth: 0, alignItems: "center" },
   mainGrams: { flexDirection: "row", alignItems: "baseline", gap: 6 },
@@ -262,31 +248,27 @@ const useStyles = makeStyles((colors) => ({
     paddingVertical: 4,
     paddingHorizontal: 8,
     borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.surface2,
     color: colors.text,
-    fontFamily: fontFamily(700),
-    fontSize: fontSize.sm,
+    fontFamily: fontFamily(400, false, scheme),
+    fontSize: textSize(fontSize.md, scheme),
     textAlign: "center",
-    fontVariant: ["tabular-nums"],
+    fontVariant: ["lining-nums", "tabular-nums"],
   },
-  gramsMain: { width: 112, minHeight: 48, fontSize: fontSize["2xl"] },
+  gramsMain: { width: 112, minHeight: 48, fontSize: textSize(fontSize["2xl"], scheme) },
   /** Gramas em segundo plano ("≈ 100 g"): o campo parece texto, na largura do número. */
   gramsSub: {
     minHeight: 28,
     paddingVertical: 0,
     paddingHorizontal: 2,
-    borderWidth: 0,
     borderRadius: 0,
     backgroundColor: "transparent",
     color: colors.muted,
-    fontFamily: fontFamily(600),
-    fontSize: fontSize.base,
+    fontSize: textSize(fontSize.md, scheme),
   },
   // .portion-grams[aria-invalid="true"] do web.
-  gramsInvalid: { borderColor: colors.amber500, backgroundColor: colors.amber50 },
-  tabular: { fontVariant: ["tabular-nums"] },
+  gramsInvalid: { backgroundColor: colors.sunWash },
+  tabular: { fontVariant: ["lining-nums", "tabular-nums"] },
   /** Medidas numa linha que desliza de lado (como o web), cada uma com o desenho dela. */
   unitsScroll: { flexGrow: 0 },
   units: { flexDirection: "row", gap: 8 },
@@ -297,10 +279,8 @@ const useStyles = makeStyles((colors) => ({
     minHeight: 44,
     paddingLeft: 12,
     paddingRight: 16,
-    borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderRadius: 12,
+    backgroundColor: colors.surface2,
   },
-  unitOn: { borderWidth: 2, borderColor: colors.green600, backgroundColor: colors.mint50, paddingLeft: 11, paddingRight: 15 },
+  unitOn: { backgroundColor: colors.fill },
 }));

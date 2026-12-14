@@ -8,6 +8,8 @@ import {
   deleteServerCopy,
   fetchServerState,
   isRestoreCode,
+  memorySyncBaseStore,
+  keyValueSyncBaseStore,
   pushState,
   SERVER_SYNC_COPY,
   syncStatusLabel,
@@ -52,15 +54,30 @@ test("pushState envia o estado com PUT e traduz as respostas do servidor", async
   assert.deepEqual(ok.calls.map((c) => [c.method, c.path]), [["PUT", "/api/sync"]]);
   assert.equal(JSON.parse(ok.calls[0].body!).revision, 5);
 
+  // A revisão guardada é a do servidor (não a do aparelho).
+  const saved = await pushState(fakeServer({ status: 200, data: { revision: 12 } }).request, state, { base: 11 });
+  assert.equal(saved.kind === "synced" && saved.revision, 12);
+
   const forced = fakeServer({ status: 200 });
-  await pushState(forced.request, state, true);
+  await pushState(forced.request, state, { force: true });
   assert.equal(forced.calls[0].path, "/api/sync?force=1");
+  const based = fakeServer({ status: 200 }, { status: 200 });
+  await pushState(based.request, state, { base: 7 });
+  await pushState(based.request, state, { base: 7, force: true });
+  assert.deepEqual(based.calls.map((c) => c.path), ["/api/sync?base=7", "/api/sync?base=7&force=1"]);
 
   const newer = await pushState(fakeServer({ status: 409, data: { serverRevision: 9 } }).request, state);
   assert.deepEqual(newer, { kind: "conflict", serverRevision: 9 });
-  // A mesma revisão já está no servidor (resposta perdida e reenvio): está em dia, não é conflito.
-  const same = await pushState(fakeServer({ status: 409, data: { serverRevision: 5 } }).request, state);
-  assert.equal(same.kind, "synced");
+  // Mesmo número de revisão não prova nada (cada aparelho conta as suas): sem o mesmo conteúdo, é conflito.
+  const sameNumber = await pushState(fakeServer({ status: 409, data: { serverRevision: 5 } }).request, state);
+  assert.equal(sameNumber.kind, "conflict");
+  // O conteúdo guardado é o deste envio (resposta perdida e reenvio): está em dia, com a revisão de lá.
+  const mine = await pushState(
+    fakeServer({ status: 409, data: { serverRevision: 6, serverUpdatedAt: state.updatedAt } }).request,
+    state,
+    { base: 5 },
+  );
+  assert.deepEqual({ kind: mine.kind, revision: mine.kind === "synced" ? mine.revision : null }, { kind: "synced", revision: 6 });
 
   const sem = await pushState(fakeServer({ status: 503, data: { error: "x", configured: false } }).request, state);
   assert.equal(sem.kind, "unavailable");
@@ -84,20 +101,158 @@ test("pushState só pede nova tentativa para falhas passageiras; cópia recusada
   assert.equal(syncStatusLabel({ kind: "error", message: "x", retry: false }).label, "Cópia recusada");
 });
 
-test("compareWithServer diz se o aparelho está à frente, igual ou atrás do servidor", async () => {
+test("compareWithServer sem base (primeiro envio deste aparelho): regra pelas revisões", async () => {
   const state = withRevision(4);
   const compare = (status: number, data: unknown) => compareWithServer(fakeServer({ status, data }).request, state);
-  assert.deepEqual(await compare(200, { configured: true, revision: null }), { relation: "behind", revision: null });
-  assert.deepEqual(await compare(200, { configured: true, revision: 2 }), { relation: "behind", revision: 2 });
-  assert.deepEqual(await compare(200, { configured: true, revision: 4 }), { relation: "same", revision: 4 });
-  assert.deepEqual(await compare(200, { configured: true, revision: 7 }), { relation: "ahead", revision: 7 });
-  const unavailable = { relation: "unavailable", revision: null };
+  assert.deepEqual(await compare(200, { configured: true, revision: null }), { relation: "behind", revision: null, base: null });
+  assert.deepEqual(await compare(200, { configured: true, revision: 2 }), {
+    relation: "behind",
+    revision: 2,
+    base: { server: 2, local: -1 },
+  });
+  assert.deepEqual(await compare(200, { configured: true, revision: 4 }), {
+    relation: "same",
+    revision: 4,
+    base: { server: 4, local: 4 },
+  });
+  assert.deepEqual(await compare(200, { configured: true, revision: 7 }), { relation: "ahead", revision: 7, base: null });
+  // O mesmo conteúdo (mesmo updatedAt) é o mesmo estado, qualquer que seja o número: ex. recém-baixado.
+  assert.deepEqual(await compare(200, { configured: true, revision: 7, updatedAt: state.updatedAt }), {
+    relation: "same",
+    revision: 7,
+    base: { server: 7, local: 4 },
+  });
+  const unavailable = { relation: "unavailable", revision: null, base: null };
   assert.deepEqual(await compare(200, { configured: false, revision: null }), unavailable);
   assert.deepEqual(await compare(401, { error: "Sessão inválida." }), unavailable);
   assert.deepEqual(await compareWithServer(fakeServer(new Error("rede")).request, state), unavailable);
   const { calls, request } = fakeServer({ status: 200, data: { configured: true, revision: 4 } });
   await compareWithServer(request, state);
   assert.equal(calls[0].path, `/api/sync/status?userId=${state.userId}`);
+});
+
+test("compareWithServer com base: só envia se a cópia do servidor ainda é a de partida", async () => {
+  const state = withRevision(10);
+  const compare = (revision: number, base: { server: number; local: number }) =>
+    compareWithServer(fakeServer({ status: 200, data: { configured: true, revision } }).request, state, base);
+  // Nada mudou dos dois lados.
+  assert.equal((await compare(3, { server: 3, local: 10 })).relation, "same");
+  // Só o aparelho mudou: envia a partir da revisão 3.
+  assert.deepEqual(await compare(3, { server: 3, local: 8 }), { relation: "behind", revision: 3, base: { server: 3, local: 8 } });
+  // Outro aparelho gravou (o número do servidor mudou), mesmo que menor que o deste aparelho: conflito.
+  assert.equal((await compare(4, { server: 3, local: 10 })).relation, "ahead");
+  assert.equal((await compare(4, { server: 3, local: 8 })).relation, "ahead");
+});
+
+test("base da cópia: guardada por código, fora do estado; leitura com defeito vale 'sem base'", async () => {
+  const kv = new Map<string, string>();
+  const store = keyValueSyncBaseStore({
+    get: (key) => kv.get(key) ?? null,
+    set: (key, value) => void kv.set(key, value),
+    remove: (key) => void kv.delete(key),
+  });
+  await store.write("a", { server: 3, local: 9 });
+  assert.deepEqual(await store.read("a"), { server: 3, local: 9 });
+  assert.equal(await store.read("b"), null);
+  await store.write("a", null);
+  assert.equal(await store.read("a"), null);
+  kv.set("webfit.syncBase.c", "{quebrado");
+  assert.equal(await store.read("c"), null);
+  const blocked = keyValueSyncBaseStore({
+    get: () => {
+      throw new Error("bloqueado");
+    },
+    set: () => {
+      throw new Error("bloqueado");
+    },
+    remove: () => undefined,
+  });
+  assert.equal(await blocked.read("a"), null);
+  await blocked.write("a", { server: 1, local: 1 });
+});
+
+/**
+ * Servidor com as regras de server/db/state-repo.ts: revisão própria, +1 por gravação aceita, só grava se a
+ * base for a guardada (ou sem cópia, ou com force).
+ */
+function casServer() {
+  let copy: { revision: number; state: AppState } | null = null;
+  const request: SyncRequest = async (path, init) => {
+    const url = new URL(path, "http://x");
+    if (init.method === "GET" && url.pathname === "/api/sync/status")
+      return {
+        status: 200,
+        data: { configured: true, revision: copy?.revision ?? null, updatedAt: copy?.state.updatedAt ?? null },
+      };
+    if (init.method === "PUT") {
+      const state = JSON.parse(init.body!) as AppState;
+      const base = url.searchParams.has("base") ? Number(url.searchParams.get("base")) : null;
+      if (copy && copy.revision !== base && url.searchParams.get("force") !== "1")
+        return { status: 409, data: { serverRevision: copy.revision, serverUpdatedAt: copy.state.updatedAt } };
+      copy = { revision: (copy?.revision ?? 0) + 1, state };
+      return { status: 200, data: { revision: copy.revision } };
+    }
+    return { status: 404, data: null };
+  };
+  return { request, copy: () => copy };
+}
+
+test("dois aparelhos na mesma conta: nenhum apaga o que o outro enviou sem a pessoa escolher", async () => {
+  const server = casServer();
+  const userId = crypto.randomUUID();
+  let clock = 0;
+  const edit = (state: AppState, note: string): AppState => ({
+    ...state,
+    revision: state.revision + 1,
+    updatedAt: new Date(Date.UTC(2026, 10, 23, 12, 0, clock++)).toISOString(),
+    draft: { note } as unknown as AppState["draft"],
+  });
+  /** Um aparelho: estado local, base guardada e o mesmo caminho do app (comparar, depois enviar da base). */
+  const device = (start: AppState) => {
+    const bases = memorySyncBaseStore();
+    let state = start;
+    return {
+      get state() {
+        return state;
+      },
+      edit(note: string) {
+        state = edit(state, note);
+      },
+      async open() {
+        const { relation, base } = await compareWithServer(server.request, state, await bases.read(userId));
+        await bases.write(userId, base);
+        return relation;
+      },
+      async push() {
+        const base = await bases.read(userId);
+        const result = await pushState(server.request, state, { base: base?.server ?? null });
+        if (result.kind === "synced" && result.revision !== undefined)
+          await bases.write(userId, { server: result.revision, local: state.revision });
+        return result.kind;
+      },
+    };
+  };
+  const shared: AppState = { ...initialState(), userId, revision: 10 };
+  const web = device(shared);
+  const phone = device(shared);
+  assert.equal(await web.open(), "behind");
+  assert.equal(await web.push(), "synced");
+  assert.equal(await phone.open(), "same");
+
+  // O celular registra mais coisas (revisão local maior) e envia; depois o web envia a sua.
+  phone.edit("café");
+  phone.edit("almoço");
+  phone.edit("água");
+  assert.equal(await phone.push(), "synced");
+  web.edit("jantar");
+  // Antes: o servidor comparava revisões locais e o envio mais "alto" apagava o outro em silêncio.
+  assert.equal(await web.push(), "conflict");
+  assert.equal(server.copy()?.state.updatedAt, phone.state.updatedAt);
+  // Ao abrir de novo, o web também vê o conflito (a cópia mudou desde a base dele).
+  assert.equal(await web.open(), "ahead");
+  // O celular segue enviando normalmente a partir da revisão que ele mesmo gravou.
+  phone.edit("lanche");
+  assert.equal(await phone.push(), "synced");
 });
 
 test("fetchServerState confere o código e a cópia como um backup em arquivo", async () => {

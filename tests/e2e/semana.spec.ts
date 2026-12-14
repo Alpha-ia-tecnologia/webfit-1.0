@@ -15,6 +15,7 @@ import {
 } from "../../src/types";
 import { contrastIssues } from "./contrast";
 import { EVOLUCAO_TITLE } from "../../src/lib/copy";
+import { goTab, openRest } from "./home-nav";
 
 /**
  * Onda 4 · Lote 2 · EVOL-05 (+SIS-13): "Sua semana" no Hoje (só às segundas, dispensável neste
@@ -140,8 +141,12 @@ async function seed(page: Page, state: AppState, at = `${MONDAY}T10:00:00`) {
   ).toBeVisible();
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open("webfit-personal-v1", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("state");
+      const request = indexedDB.open("webfit-personal-v1", 2);
+      request.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!request.result.objectStoreNames.contains("state")) request.result.createObjectStore("state");
+        if (!request.result.objectStoreNames.contains("files")) request.result.createObjectStore("files");
+      };
       request.onsuccess = () => {
         const db = request.result;
         const tx = db.transaction("state", "readwrite");
@@ -170,24 +175,19 @@ const fitsWidth = (locator: Locator, width: number) =>
     const r = el.getBoundingClientRect();
     return r.left >= 0 && r.right <= max + 0.5 && el.scrollWidth <= el.clientWidth + 1;
   }, width);
-/** Cor computada de um token para comparar com estilos calculados. */
-const tokenColor = (page: Page, token: string) =>
-  page.evaluate((name) => {
-    const probe = document.createElement("span");
-    probe.style.color = `var(${name})`;
-    document.body.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
-  }, token);
 const openEvolucao = (page: Page) =>
-  page.getByRole("navigation").getByRole("button", { name: "Evolução", exact: true }).click();
+  goTab(page, "Evolução");
 const stories = (page: Page) => page.getByRole("dialog", { name: "Sua semana" });
 const part = (page: Page, name: string | RegExp) => stories(page).getByRole("group", { name });
 
+/** "Semana" é um dos atalhos: no celular, dentro da gaveta do Hoje. */
+async function openWeekStories(page: Page) {
+  await openRest(page);
+  await page.getByRole("button", { name: "Ver sua semana" }).click();
+}
 /** Abre os stories e devolve o texto de cada uma das 5 partes (avançando com "Próximo"). */
 async function readParts(page: Page): Promise<string[]> {
-  await page.getByRole("button", { name: "Ver sua semana" }).click();
+  await openWeekStories(page);
   await expect(part(page, /^1 de 5: /)).toBeVisible();
   const texts: string[] = [];
   for (let i = 1; i <= 5; i += 1) {
@@ -199,64 +199,35 @@ async function readParts(page: Page): Promise<string[]> {
   return texts;
 }
 
-test("segunda: cartão no Hoje, grade e dispensar", async ({ page }) => {
+test("segunda: o ícone Semana vem primeiro nos atalhos do Hoje e abre os stories", async ({ page }) => {
   await page.setViewportSize(PHONE);
   await seed(page, recapState());
-  const card = page.getByTestId("week-recap");
-  await expect(card).toBeVisible();
-  await expect(card.getByRole("heading", { name: `Sua semana ${WEEK.label}` })).toBeVisible();
-  const grid = card.getByRole("list", { name: "Resumo da semana" });
-  await expect(grid.getByRole("listitem")).toHaveCount(4);
-  for (const text of ["6 de 7", "73,0 kg", "−0,7 kg na semana", "1,8 L/dia", "Bem"]) await expect(grid).toContainText(text);
-  await expect(card).not.toContainText(/kcal/i);
-  const inverse = await tokenColor(page, "--wf-inverse");
-  expect(await card.locator(".recap-delta").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(inverse);
+  await openRest(page);
+  const tools = page.getByRole("group", { name: "Atalhos" });
+  const week = tools.getByRole("button", { name: `Ver sua semana, ${WEEK.label}`, exact: true });
+  await expect(tools.getByRole("button").first()).toHaveAccessibleName(`Ver sua semana, ${WEEK.label}`);
+  // Só o nome: os números da semana ficam nos stories.
+  await expect(week).toHaveText("Semana");
   // Não é uma seção de "Editar Hoje".
-  await expect(page.locator(".hoje-slot [data-testid='week-recap']")).toHaveCount(0);
-
-  const dismiss = page.getByRole("button", { name: "Dispensar resumo da semana" });
-  const box = await dismiss.boundingBox();
-  expect(box!.width).toBeGreaterThanOrEqual(44);
-  expect(box!.height).toBeGreaterThanOrEqual(44);
-  await dismiss.click();
-  await expect(card).toHaveCount(0);
-  await expect.poll(() => page.evaluate(() => document.activeElement?.tagName ?? "")).not.toBe("BODY");
-  const toast = page.locator(".toast");
-  await expect(toast).toContainText("Resumo da semana dispensado.");
-  await toast.getByRole("button", { name: "Desfazer" }).click();
-  await expect(card).toBeVisible();
-  await page.getByRole("button", { name: "Dispensar resumo da semana" }).click();
-  await expect(card).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem("webfit-week-recap-dismissed"))).toBe(W(0));
-  await page.reload();
-  await expect(page.getByRole("heading", { name: "Olá, Pessoa." })).toBeVisible();
-  await expect(card).toHaveCount(0);
-
-  // 360 px: o Hoje segue sem rolagem lateral (a faixa da semana só cabe a partir daí, hoje-desktop.spec).
-  await page.evaluate(() => localStorage.removeItem("webfit-week-recap-dismissed"));
-  await page.setViewportSize({ width: 360, height: 800 });
-  await page.reload();
-  await expect(card).toBeVisible();
-  expect(await hasSideScroll(page)).toBe(false);
-  // 320 px: o cartão e os blocos ficam dentro da tela, sem rolagem própria.
-  await page.setViewportSize({ width: 320, height: 800 });
-  expect(await fitsWidth(card, 320)).toBe(true);
-  const tiles = await grid.getByRole("listitem").evaluateAll((els) =>
-    els.map((el) => {
-      const r = el.getBoundingClientRect();
-      return { left: r.left, right: r.right };
-    }),
-  );
-  for (const tile of tiles) {
-    expect(tile.left).toBeGreaterThanOrEqual(0);
-    expect(tile.right).toBeLessThanOrEqual(320);
+  await page.getByRole("button", { name: "Editar Hoje", exact: true }).click();
+  const editor = page.getByRole("dialog");
+  await expect(editor).toBeVisible();
+  await expect(editor.getByText("Semana", { exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await openRest(page);
+  await week.click();
+  await expect(stories(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(stories(page)).toHaveCount(0);
+  await openRest(page);
+  for (const width of [360, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await hasSideScroll(page)).toBe(false);
   }
-
-  // Escuro: superfície por token e sem falha de contraste no cartão.
+  // Escuro: sem falha de contraste nos atalhos.
   await page.emulateMedia({ colorScheme: "dark" });
-  const surface = await tokenColor(page, "--wf-surface");
-  expect(await card.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(surface);
-  expect(await contrastIssues(page, '[data-testid="week-recap"]')).toEqual([]);
+  // A troca de tema tem uma transição curta nos botões: mede depois de as cores assentarem.
+  await expect.poll(() => contrastIssues(page, ".home-tools")).toEqual([]);
 });
 
 test("stories que não carregam: aviso e o Hoje continua de pé", async ({ page }) => {
@@ -264,24 +235,23 @@ test("stories que não carregam: aviso e o Hoje continua de pé", async ({ page 
   await seed(page, recapState());
   // Arquivo de uma versão anterior (ou conexão caída): o pedaço dos stories não chega.
   await page.route("**/assets/WeekStories-*.js", (route) => route.abort());
-  await page.getByRole("button", { name: "Ver sua semana" }).click();
+  await openWeekStories(page);
   await expect(page.locator(".toast")).toContainText("Não foi possível abrir o resumo da semana.");
   await expect(stories(page)).toHaveCount(0);
   await expect(page.getByText("Esta tela não abriu", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Olá, Pessoa." })).toBeVisible();
-  await expect(page.getByTestId("week-recap")).toBeVisible();
+  await openRest(page);
+  await expect(page.getByRole("button", { name: /^Ver sua semana/ })).toBeVisible();
 });
 
-test("terça: sem cartão no Hoje; Evolução mantém \"Sua semana\"", async ({ page }) => {
+test("terça: sem o ícone no Hoje; a Evolução mantém a semana num toque", async ({ page }) => {
   await seed(page, recapState(), `${shiftDate(MONDAY, 1)}T10:00:00`);
-  await expect(page.getByTestId("hoje-grid")).toBeVisible();
-  await expect(page.getByTestId("week-recap")).toHaveCount(0);
+  await openRest(page);
+  await expect(page.getByRole("group", { name: "Atalhos" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Ver sua semana/ })).toHaveCount(0);
   await openEvolucao(page);
-  const card = page.getByTestId("week-recap");
-  await expect(card).toBeVisible();
-  await expect(card).toContainText(WEEK.label);
-  await expect(page.getByRole("button", { name: "Dispensar resumo da semana" })).toHaveCount(0);
-  // 320 px na Evolução: nem o cartão nem os stories criam rolagem lateral no documento.
+  await expect(page.getByRole("button", { name: `Ver sua semana, ${WEEK.label}`, exact: true })).toBeVisible();
+  // 320 px na Evolução: nem a tela nem os stories criam rolagem lateral no documento.
   await page.setViewportSize({ width: 320, height: 760 });
   await expect.poll(() => hasSideScroll(page)).toBe(false);
   await page.getByRole("button", { name: "Ver sua semana" }).click();
@@ -293,8 +263,7 @@ test("stories: 5 partes, teclado, deslizar, pausar", async ({ browser }) => {
   const reduced = await freshPage(browser, { reducedMotion: "reduce" });
   const page = reduced.page;
   await seed(page, recapState());
-  const open = page.getByRole("button", { name: "Ver sua semana" });
-  await open.click();
+  await openWeekStories(page);
   const dialog = stories(page);
   await expect(dialog).toBeVisible();
   await expect(part(page, /^1 de 5: Sua semana$/)).toBeVisible();
@@ -331,11 +300,11 @@ test("stories: 5 partes, teclado, deslizar, pausar", async ({ browser }) => {
   }
   await dialog.getByRole("button", { name: "Concluir" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(open).toBeFocused();
+  await expect(page.locator(".rest-handle")).toBeFocused();
 
   // 320 px: stories em tela cheia, sem rolagem lateral, controles de 44 px.
   await page.setViewportSize({ width: 320, height: 700 });
-  await open.click();
+  await openWeekStories(page);
   await expect(part(page, /^1 de 5: /)).toBeVisible();
   expect(await fitsWidth(dialog, 320)).toBe(true);
   expect(await fitsWidth(dialog.locator(".story-stage"), 320)).toBe(true);
@@ -355,7 +324,7 @@ test("stories: 5 partes, teclado, deslizar, pausar", async ({ browser }) => {
   // Movimento normal: pausa e retoma o avanço automático (6 s por parte).
   const moving = await freshPage(browser);
   await seed(moving.page, recapState());
-  await moving.page.getByRole("button", { name: "Ver sua semana" }).click();
+  await openWeekStories(moving.page);
   const movingDialog = stories(moving.page);
   await movingDialog.getByRole("button", { name: "Pausar avanço automático" }).click();
   const resume = movingDialog.getByRole("button", { name: "Retomar avanço automático" });
@@ -372,17 +341,13 @@ test("stories: 5 partes, teclado, deslizar, pausar", async ({ browser }) => {
 test("perfil calmo: sem peso nem meta", async ({ browser }) => {
   const { context, page } = await freshPage(browser, { reducedMotion: "reduce" });
   await seed(page, recapState({ eatingDisorder: "sim" }));
-  const grid = page.getByTestId("week-recap").getByRole("list", { name: "Resumo da semana" });
-  await expect(grid.getByRole("listitem")).toHaveCount(4);
-  for (const text of ["6 de 7", "1,8 L/dia", "Bem", "6 de 11"]) await expect(grid).toContainText(text);
-  await expect(grid).not.toContainText("Peso");
   const texts = await readParts(page);
   await expect(part(page, "5 de 5: Sua semana em registros")).toBeVisible();
   expect(texts[3]).toContain("Combinados");
   for (const text of texts) expect(text).not.toMatch(/\bkg\b|kcal|meta|pesagem/i);
   await stories(page).getByRole("button", { name: "Concluir" }).click();
   await stories(page).waitFor({ state: "detached" });
-  await page.getByRole("button", { name: "Ver sua semana" }).click();
+  await openWeekStories(page);
   for (let i = 0; i < 3; i += 1) await stories(page).getByRole("button", { name: "Próximo" }).click();
   await expect(part(page, "4 de 5: Combinados").getByRole("heading", { name: "Combinados", exact: true })).toBeVisible();
   await context.close();
@@ -395,7 +360,7 @@ test("imagem no aparelho, opt-in", async ({ browser }) => {
     Object.defineProperty(Navigator.prototype, "canShare", { value: undefined, configurable: true });
   });
   await seed(page, recapState({ hideCalories: true }));
-  await page.getByRole("button", { name: "Ver sua semana" }).click();
+  await openWeekStories(page);
   for (let i = 0; i < 4; i += 1) await stories(page).getByRole("button", { name: "Próximo" }).click();
   await expect(part(page, /^5 de 5: /)).toBeVisible();
   const urls: string[] = [];
@@ -432,11 +397,12 @@ test("poucos registros: nada", async ({ page }) => {
     diary: [meal(W(1)), water(W(1), 300)],
   } as AppState;
   await seed(page, lonely);
-  await expect(page.getByTestId("hoje-grid")).toBeVisible();
-  await expect(page.getByTestId("week-recap")).toHaveCount(0);
+  await openRest(page);
+  await expect(page.getByRole("group", { name: "Atalhos" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Ver sua semana/ })).toHaveCount(0);
   await openEvolucao(page);
   await expect(page.getByRole("heading", { name: EVOLUCAO_TITLE, level: 1 })).toBeVisible();
-  // Conceito 09: bem-estar em "Mais da sua evolução"; sem semana registrada, a linha "Sua semana" some.
-  await expect(page.locator(".evol-more-list").getByRole("button", { name: /^Bem-estar e sono/ })).toBeVisible();
-  await expect(page.getByTestId("week-recap")).toHaveCount(0);
+  // Sem semana registrada, o ícone "Semana" some; os outros continuam.
+  await expect(page.getByRole("button", { name: "Humor e sono", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Ver sua semana/ })).toHaveCount(0);
 });

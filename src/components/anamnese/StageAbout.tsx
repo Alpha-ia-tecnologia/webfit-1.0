@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
-import { Info } from "lucide-react";
+import { Info } from "../icons";
 import { ANAMNESE_ABOUT_TIPS } from "../../lib/copy";
 
-/** "Por quê?" da etapa: o botão entra na linha de ajuda da 1ª pergunta; o painel logo abaixo dela. */
+/** "Por quê?" da etapa: o botão (só o ícone) fica ao lado da 1ª pergunta; o painel, logo abaixo dela. */
 export type AboutSlot = { button: ReactNode; panel: ReactNode };
 
 /** As mesmas dicas no web e no app. */
@@ -39,9 +39,8 @@ export function stageAbout({
         aria-controls={id}
         onClick={onToggle}
       >
-        <Info size={16} aria-hidden="true" />
-        Por quê?
-        <span className="sr-only"> Mais sobre esta etapa</span>
+        <Info size={22} aria-hidden="true" />
+        <span className="sr-only">Por quê? Mais sobre esta etapa</span>
       </button>
     ),
     panel: isOpen ? (

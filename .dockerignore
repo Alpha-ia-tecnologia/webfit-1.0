@@ -16,3 +16,4 @@ deploy/caddy.env
 *.log
 docs
 data-sources
+.local

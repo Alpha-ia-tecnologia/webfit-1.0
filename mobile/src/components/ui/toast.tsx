@@ -1,13 +1,14 @@
-import { CheckCircle2, CircleAlert, Info, TriangleAlert, X, type LucideIcon } from "lucide-react-native";
-import { useEffect, useRef } from "react";
+import { CheckCircle2, CircleAlert, Info, TriangleAlert, X, type AppIcon } from "@/components/ui/icons";
+import { useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeOut } from "react-native-reanimated";
 import Svg, { Circle, Path } from "react-native-svg";
 import { arcDash } from "@shared/lib/charts";
 import type { ToastMessage, ToastProgress } from "@shared/types";
+import { srOnly } from "@/components/refeicao/web-a11y";
 import { circlePath } from "@/components/hoje/ring-path";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, shadows, type ThemeColors } from "@/theme/tokens";
+import { fontSize, type ThemeColors } from "@/theme/tokens";
 import { AppText } from "./text";
 
 const DEFAULT_MS = 6000;
@@ -19,24 +20,21 @@ const RING_RADIUS = 9;
 const TOUCH = 44;
 const TOUCH_INSET = 10;
 
-const ICON: Record<ToastMessage["type"], LucideIcon> = {
+const ICON: Record<ToastMessage["type"], AppIcon> = {
   success: CheckCircle2,
   info: Info,
   warning: TriangleAlert,
   error: CircleAlert,
 };
 
-/** Quatro tipos (SIS-08): atenção é âmbar sobre o azul-marinho; o fundo vermelho é só para falha real. */
-function iconColor(type: ToastMessage["type"], colors: ThemeColors): string {
-  if (type === "success") return colors.emerald;
-  if (type === "info") return colors.onFillSky;
-  if (type === "warning") return colors.onFillAmber;
-  return colors.onFillRose;
-}
-const ringColor = (tone: ToastProgress["tone"], colors: ThemeColors) => (tone === "water" ? colors.blue : colors.emerald);
+/** O aviso tem fundo de tinta: ícone e anel em branco, nunca em tinta (sumiriam). O fundo vermelho é só para falha real. */
+const iconColor = (type: ToastMessage["type"], colors: ThemeColors) => (type === "success" ? colors.white : colors.onFillSoft);
+const ringColor = (tone: ToastProgress["tone"], colors: ThemeColors) => (tone === "water" ? colors.waterDeep : colors.white);
 
 type Props = {
   message: ToastMessage;
+  /** A tela já mostra a frase e o "Desfazer": aqui fica só o texto para o leitor de tela (e o tempo do aviso). */
+  isInline: boolean;
   onClose: () => void;
   bottom: number;
 };
@@ -64,8 +62,11 @@ function ProgressRing({ progress }: { progress: ToastProgress }) {
   );
 }
 
+/** O Hoje decide se o balão já conta o registro logo depois de o aviso nascer: a faixa espera, para não piscar à toa. */
+const SETTLE_MS = 60;
+
 /** Mensagem temporária (.toast) acima da barra inferior, com ação opcional (ex.: "Desfazer"). */
-export function Toast({ message, onClose, bottom }: Props) {
+export function Toast({ message, isInline, onClose, bottom }: Props) {
   const styles = useStyles();
   const colors = useThemeColors();
   const hasAction = Boolean(message.action);
@@ -78,8 +79,20 @@ export function Toast({ message, onClose, bottom }: Props) {
     const timer = setTimeout(() => onCloseRef.current(), hasAction ? ACTION_MS : DEFAULT_MS);
     return () => clearTimeout(timer);
   }, [message.id, hasAction]);
+  const [shown, setShown] = useState<string | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(message.id), SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [message.id]);
   const Icon = ICON[message.type];
   const isUrgent = message.type === "warning" || message.type === "error";
+  if (isInline)
+    return (
+      <View style={srOnly} accessibilityLiveRegion="polite">
+        <AppText>{message.message}</AppText>
+      </View>
+    );
+  if (shown !== message.id) return null;
   return (
     <Animated.View
       key={message.id}
@@ -114,7 +127,7 @@ export function Toast({ message, onClose, bottom }: Props) {
         >
           {({ pressed }) => (
             <View style={[styles.action, pressed && styles.actionPressed]}>
-              <AppText size={fontSize.sm} weight={700} color={colors.white}>
+              <AppText size={fontSize.sm} color={colors.white}>
                 {message.action?.label}
               </AppText>
             </View>
@@ -122,7 +135,7 @@ export function Toast({ message, onClose, bottom }: Props) {
         </Pressable>
       )}
       <Pressable accessibilityRole="button" accessibilityLabel="Fechar mensagem" onPress={onClose} style={styles.close}>
-        <X size={18} color={colors.onFillMuted} />
+        <X size={18} color={colors.onFillSoft} />
       </Pressable>
     </Animated.View>
   );
@@ -137,11 +150,10 @@ const useStyles = makeStyles((colors) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    borderRadius: radius.md,
+    borderRadius: 14,
     paddingVertical: 14,
     paddingHorizontal: 18,
-    backgroundColor: colors.inverse,
-    boxShadow: shadows.toast,
+    backgroundColor: colors.fill,
   },
   error: { backgroundColor: colors.rose800 },
   text: { flex: 1 },
@@ -151,12 +163,7 @@ const useStyles = makeStyles((colors) => ({
     marginLeft: 4,
     justifyContent: "center",
   },
-  action: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: radius.pill,
-    backgroundColor: colors.onFillOverlaySoft,
-  },
+  action: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 10, backgroundColor: colors.onFillOverlaySoft },
   actionPressed: { backgroundColor: colors.onFillOverlayStrong },
   close: {
     width: TOUCH,

@@ -3,6 +3,8 @@
  * aqui ficam só os ajustes de plataforma (gradientes do expo-linear-gradient, sombras, fontes).
  * Nenhuma tela deve usar cores fixas fora daqui.
  *
+ * A mesa (Hoje, Diário, água e a barra de abas) tem cores, fonte e tamanhos próprios: theme/table.ts e LOOKS, mais abaixo.
+ *
  * Tema escuro (HOJE-X2): `colors`, `tones`, `pillTones`, `domainTone` e `macroColor` são os valores
  * do tema claro, usados pelas telas ainda não migradas. As migradas leem o tema pelo provedor de
  * theme/theme.tsx (useThemeColors, makeStyles), que usa themeColors(scheme) e os demais theme*.
@@ -22,6 +24,7 @@ import {
   type Domain,
   type ThemeName,
 } from "@shared/design/tokens";
+import { tableColors, tableDomainTone, tableMacroColor, tableRoles, tableTextSize, type TableScheme } from "./table";
 
 /** `motion.spring.snappy`/`gentle` ({stiffness, damping, mass}) para o withSpring do reanimated. */
 export { domainTone, fontSize, macroColor, motion, type Domain } from "@shared/design/tokens";
@@ -121,7 +124,6 @@ const onFill = {
    * Tinta escura sobre o verde-esmeralda (green500) dos chips ligados (QuickChip, PressChip): 7,0:1, onde o
    * branco dava 2,5:1. O preenchimento é o mesmo nos dois temas, então a tinta também.
    */
-  onEmeraldInk: palette.slate900,
 } as const;
 
 /**
@@ -210,9 +212,12 @@ export const colors = {
   ...kitAlpha,
   ...onFill,
   ...fixedRoles,
+  ...tableRoles,
 } as const;
 
-export type ColorScheme = ThemeName;
+/** O tema do aparelho ou, no Hoje, no Diário e no registro de água, a mesa (<LookProvider> em theme.tsx). */
+export type ColorScheme = ThemeName | TableScheme;
+export const isTableLook = (scheme: ColorScheme): scheme is TableScheme => scheme !== "light" && scheme !== "dark";
 export type ColorKey = keyof typeof colors;
 /** As mesmas chaves de `colors`, com os valores de um tema. */
 export type ThemeColors = { readonly [K in ColorKey]: string };
@@ -289,7 +294,6 @@ export const darkColors: ThemeColors = Object.fromEntries(
   (Object.keys(colors) as ColorKey[]).map((key) => [key, darkValue(key)]),
 ) as Record<ColorKey, string>;
 
-/** Cores de um tema (as mesmas instâncias sempre: seguras como dependência de memo). */
 /**
  * Mistura duas cores #rrggbb como o `color-mix(in srgb, a peso%, b)` do web (ex.: o texto da pílula "mente",
  * 75% do rosa com 25% do texto). Só para cores dos tokens; outra forma volta `a` sem mudança.
@@ -302,17 +306,19 @@ export function mixColors(a: string, b: string, weightA: number): string {
   return `#${mixed.map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
 }
 
+/** Cores de um tema (as mesmas instâncias sempre: seguras como dependência de memo). */
 export function themeColors(scheme: ColorScheme): ThemeColors {
-  return scheme === "dark" ? darkColors : colors;
+  return LOOKS[scheme].colors;
 }
 
 export type DomainTones = Record<Domain, { fg: string; bg: string; border: string }>;
 export function themeDomainTone(scheme: ColorScheme): DomainTones {
-  return scheme === "dark" ? darkDomainTone : domainTone;
+  return LOOKS[scheme].domainTone;
 }
 
 export type MacroColors = { readonly [K in keyof typeof macroColor]: string };
 export function themeMacroColor(scheme: ColorScheme): MacroColors {
+  if (isTableLook(scheme)) return tableMacroColor;
   return scheme === "dark" ? darkMacroColor : macroColor;
 }
 
@@ -331,7 +337,8 @@ function cssStops(css: string): Stops {
 /** Gradientes da marca. Direção horizontal por padrão; os verticais estão indicados. */
 export const gradients = {
   brand: [palette.emerald, palette.blue],
-  button: [palette.green600, palette.emerald],
+  // Mesmo par do web (contraste do texto branco nas duas pontas), da fonte única.
+  button: cssStops(cssGradients.button),
   danger: [palette.rose700, palette.rose600],
   fab: [palette.blue, palette.emerald],
   profile: [palette.green600, palette.blue],
@@ -379,55 +386,12 @@ export const radius = {
   pill: 999,
 } as const;
 
-/** Sombras: iguais nos dois temas (no escuro elas quase somem, como no web). */
+/** O app não usa sombra nos blocos: só no que flutua sobre a página e no que se arrasta. */
 export const shadows = {
-  card: "0px 4px 24px -4px rgba(0, 0, 0, 0.05)",
-  float: "0px 8px 30px rgba(0, 0, 0, 0.06)",
-  soft: "0px 1px 2px rgba(15, 23, 42, 0.04)",
-  button: "0px 6px 16px -6px rgba(5, 150, 105, 0.55)",
-  danger: "0px 6px 16px -6px rgba(225, 29, 72, 0.5)",
-  fab: "0px 10px 25px -5px rgba(0, 163, 255, 0.45)",
-  toast: "0px 10px 40px rgba(10, 25, 47, 0.3)",
-  nav: "0px -4px 20px rgba(0, 0, 0, 0.04)",
-  header: "0px 2px 12px -4px rgba(0, 0, 0, 0.03)",
-  sheet: "0px -10px 40px rgba(10, 25, 47, 0.18)",
-  chipActive: "0px 8px 16px -6px rgba(14, 165, 233, 0.5)",
-  /** Dia escolhido na faixa de pontos do Diário (pílula azul-marinho). */
-  dateActive: "0px 8px 16px -6px rgba(10, 25, 47, 0.5)",
-  chipOn: "0px 6px 14px -8px rgba(16, 185, 129, 0.7)",
-  focus: "0px 0px 0px 3px rgba(16, 185, 129, 0.18)",
-  /** Busca grande de alimentos (SearchField size="lg") e o anel de foco da busca. */
-  searchField: "0px 12px 26px -20px rgba(15, 23, 42, 0.6)",
-  searchFocus: "0px 0px 0px 4px rgba(16, 185, 129, 0.16)",
-  /** Pílula flutuante da barra inferior (antes da fidelidade visual; sem uso na barra cheia). */
-  tabBar: "0px 12px 32px -10px rgba(15, 23, 42, 0.22)",
-  /** Barra inferior cheia: sombra curta para cima, como a .navigation do web no celular. */
-  tabBarTop: "0px -6px 20px -14px rgba(15, 23, 42, 0.18)",
-  /** Barras flutuantes no rodapé (bandeja da refeição, barra da seringa). */
-  floatingBar: "0px 18px 40px -16px rgba(15, 23, 42, 0.35)",
-  /** Cartões e painéis do diário: quase sem sombra. */
-  panel: "0px 1px 2px rgba(15,23,42,0.03)",
-  /** Anamnese: pílula ligada (verde 700), opção ligada (verde 500), pergunta e pergunta respondida. */
-  pillOn: "0px 6px 16px -10px rgba(4, 120, 87, 0.8)",
-  choiceOn: "0px 4px 14px -8px rgba(16, 185, 129, 0.5)",
-  questionCard: "0px 4px 16px rgba(0, 0, 0, 0.04)",
-  questionDone: "0px 6px 20px rgba(0, 208, 132, 0.14)",
+  /** Barras flutuantes no rodapé (bandeja da refeição, barra da seringa) e menus: um fio em volta e sombra leve. */
+  bar: "0px 0px 0px 1px rgba(228, 234, 230, 1), 0px 8px 28px rgba(23, 57, 45, 0.1)",
   /** Alça de arrastar (horários do dia, divisão dos macros). */
-  knob: "0px 2px 6px rgba(15, 23, 42, 0.18)",
-  /** Ponto verde do marcador da régua. */
-  markerDot: "0px 1px 3px rgba(16, 185, 129, 0.5)",
-  /** Caixa marcada dos combinados. */
-  checkDone: "0px 2px 6px -1px rgba(0,208,132,0.5)",
-  /** Atalho "Foto da refeição" (azul-marinho). */
-  photoTile: "0px 14px 30px -18px rgba(10, 25, 47, 0.9)",
-  /** Botão "+" verde dos pratos. */
-  dishAdd: "0px 8px 16px -10px rgba(4, 120, 87, 0.9)",
-  /** Botões redondos de − e + da porção. */
-  stepper: "0px 4px 10px -6px rgba(15, 23, 42, 0.35)",
-  /** Modo de aplicação escolhido (violeta da medicação). */
-  medicationOn: "0px 4px 14px -8px rgba(124,58,237,0.45)",
-  /** Linha de leitura do scanner da despensa. */
-  scanGlow: "0px 0px 14px 3px rgba(16, 185, 129, 0.55)",
+  knob: "0px 2px 6px rgba(23, 57, 45, 0.18)",
 } as const;
 
 export type Weight = 400 | 500 | 600 | 700 | 800 | 900;
@@ -449,10 +413,17 @@ const JAKARTA: Record<Weight, string> = {
   900: "PlusJakartaSans_800ExtraBold",
 };
 
-/** Fonte por peso: Inter no texto corrido e Plus Jakarta Sans nos títulos (como no app web). */
-export function fontFamily(weight: Weight = 400, heading = false): string {
+/** A mesa tem uma fonte só e um peso só: o tamanho e a cor fazem a hierarquia. */
+const TABLE_FONT = "AlegreyaSans_400Regular";
+
+/** Fonte por peso: Inter no texto corrido e Plus Jakarta Sans nos títulos; na mesa, a Alegreya Sans em tudo (como no app web). */
+export function fontFamily(weight: Weight = 400, heading = false, scheme: ColorScheme = "papel"): string {
+  if (isTableLook(scheme)) return TABLE_FONT;
   return heading ? JAKARTA[weight] : INTER[weight];
 }
+
+/** Tamanho de um degrau de `fontSize` na tela atual (a mesa usa os dela): para campos e estilos fora do AppText. */
+export const textSize = (size: number, scheme: ColorScheme): number => (isTableLook(scheme) ? tableTextSize(size) : size);
 
 export type Tone = "emerald" | "sky" | "amber" | "teal" | "rose" | "indigo";
 export type PillTone = "emerald" | "sky" | "rose" | "neutral" | "amber" | "teal";
@@ -476,9 +447,10 @@ const TONE_BORDERS = {
     pillAmber: darkDomainTone.attention.border,
     pillTeal: darkDomainTone.habit.border,
   },
-} as const satisfies Record<ColorScheme, Record<string, string>>;
+} as const satisfies Record<ThemeName, Record<string, string>>;
+type ToneBorders = Record<keyof (typeof TONE_BORDERS)[ThemeName], string>;
 
-function buildTones(c: ThemeColors, tone: DomainTones, border: (typeof TONE_BORDERS)[ColorScheme]): Record<Tone, ToneColors> {
+function buildTones(c: ThemeColors, tone: DomainTones, border: ToneBorders): Record<Tone, ToneColors> {
   return {
     amber: { bg: c.amber50, fg: c.amber500, border: border.amber },
     emerald: { bg: c.mint50, fg: c.green600, border: c.mintBorder },
@@ -489,7 +461,7 @@ function buildTones(c: ThemeColors, tone: DomainTones, border: (typeof TONE_BORD
   };
 }
 
-function buildPillTones(c: ThemeColors, border: (typeof TONE_BORDERS)[ColorScheme]): Record<PillTone, ToneColors> {
+function buildPillTones(c: ThemeColors, border: ToneBorders): Record<PillTone, ToneColors> {
   return {
     emerald: { bg: c.mint50, fg: c.green700, border: c.mintBorder },
     sky: { bg: c.sky50, fg: c.sky700, border: border.pillSky },
@@ -502,17 +474,45 @@ function buildPillTones(c: ThemeColors, border: (typeof TONE_BORDERS)[ColorSchem
 
 /** Ícones em quadro colorido (.meal-icon, .speed-dial-btn). */
 export const tones: Record<Tone, ToneColors> = buildTones(colors, domainTone, TONE_BORDERS.light);
-const darkTones = buildTones(darkColors, darkDomainTone, TONE_BORDERS.dark);
 export function themeTones(scheme: ColorScheme): Record<Tone, ToneColors> {
-  return scheme === "dark" ? darkTones : tones;
+  return LOOKS[scheme].tones;
 }
 
 /** Pílulas de status (.status-pill, .prot-pill). */
 export const pillTones: Record<PillTone, ToneColors> = buildPillTones(colors, TONE_BORDERS.light);
-const darkPillTones = buildPillTones(darkColors, TONE_BORDERS.dark);
 export function themePillTones(scheme: ColorScheme): Record<PillTone, ToneColors> {
-  return scheme === "dark" ? darkPillTones : pillTones;
+  return LOOKS[scheme].pillTones;
 }
 
-/** Espaço reservado no fim das telas com barra inferior (barra + botão +). */
-export const TAB_BAR_SPACE = 112;
+type Look = { colors: ThemeColors; domainTone: DomainTones; tones: typeof tones; pillTones: typeof pillTones };
+
+function buildLook(c: ThemeColors, tone: DomainTones, border: ToneBorders): Look {
+  return { colors: c, domainTone: tone, tones: buildTones(c, tone, border), pillTones: buildPillTones(c, border) };
+}
+
+function buildTable(table: TableScheme): Look {
+  const isDark = table === "escura";
+  const c = tableColors(table, isDark ? darkColors : colors);
+  const line = c.border;
+  const border = { amber: line, sky: line, teal: line, pillSky: line, pillAmber: line, pillTeal: line };
+  return buildLook(c, tableDomainTone(table, isDark ? darkDomainTone : domainTone), border);
+}
+
+/** Tudo o que muda com o tema, montado uma vez por aparência. */
+const LOOKS: Record<ColorScheme, Look> = {
+  light: { colors, domainTone, tones, pillTones },
+  dark: buildLook(darkColors, darkDomainTone, TONE_BORDERS.dark),
+  manha: buildTable("manha"),
+  tarde: buildTable("tarde"),
+  noite: buildTable("noite"),
+  papel: buildTable("papel"),
+  escura: buildTable("escura"),
+};
+
+/**
+ * Respiro depois do último conteúdo de uma tela. Nas abas é só isto: a barra de baixo ocupa o próprio lugar e já guarda
+ * a área segura. Nas telas abertas por cima delas, soma-se a área segura.
+ */
+export const SCREEN_END = 24;
+/** O aviso flutua sobre a tela inteira: passa por cima da barra de abas (somar a área segura). */
+export const TOAST_ABOVE_TABS = 88;

@@ -1,18 +1,16 @@
-import { TriangleAlert } from "lucide-react-native";
+import { TriangleAlert } from "@/components/ui/icons";
 import { useId, useState } from "react";
 import { View, type LayoutChangeEvent } from "react-native";
 import Svg, { Path, Pattern, Rect } from "react-native-svg";
 import type { DoseRuler as Ruler } from "@shared/lib/injection";
 import { AppText } from "@/components/ui";
-import { makeStyles, useTheme, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize, radius } from "@/theme/tokens";
 
 /** Abaixo desta largura da trilha os rótulos alternam acima e abaixo (como o @container do web). */
 const NARROW_TRACK = 300;
-const TRACK_VIEW_W = 400;
-const TRACK_H = 14;
-const BAND_GAP = 4;
-const MARKER = 10;
+const TRACK_H = 6;
+const PIN = { width: 12, height: 9 } as const;
 
 /** Rótulo centrado no meio da faixa (âncora de largura zero, sem numberOfLines: "Manutenção" nunca é cortado). */
 function BandLabel({ left, label, isActive }: { left: number; label: string; isActive: boolean }) {
@@ -20,10 +18,25 @@ function BandLabel({ left, label, isActive }: { left: number; label: string; isA
   const colors = useThemeColors();
   return (
     <View style={[styles.anchor, { left }]}>
-      <AppText size={fontSize.xs} weight={isActive ? 800 : 600} color={isActive ? colors.text : colors.muted} lineHeight={16}>
+      <AppText size={fontSize.sm} color={isActive ? colors.text : colors.muted}>
         {label}
       </AppText>
     </View>
+  );
+}
+
+/** A faixa "Acima": listras vermelhas claras, ou vermelho cheio quando a dose está nela. */
+function Hatch() {
+  const colors = useThemeColors();
+  const id = `${useId().replace(/[^a-zA-Z0-9]/g, "")}-hatch`;
+  return (
+    <Svg width="100%" height={TRACK_H}>
+      <Pattern id={id} patternUnits="userSpaceOnUse" width={8} height={8}>
+        <Rect x={0} y={0} width={8} height={8} fill={colors.surface2} />
+        <Path d="M-2 2 L2 -2 M0 8 L8 0 M6 10 L10 6" stroke={colors.tomatoTrack} strokeWidth={2.8} />
+      </Pattern>
+      <Rect x={0} y={0} width="100%" height={TRACK_H} fill={`url(#${id})`} />
+    </Svg>
   );
 }
 
@@ -33,12 +46,9 @@ function BandLabel({ left, label, isActive }: { left: number; label: string; isA
  */
 export function DoseRuler({ ruler, aboveText }: { ruler: Ruler; aboveText: string }) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const tone = themeDomainTone(scheme).medication;
-  const hatch = `${useId().replace(/[^a-zA-Z0-9]/g, "")}-hatch`;
+  const colors = useThemeColors();
   const [width, setWidth] = useState(0);
   const isNarrow = width > 0 && width < NARROW_TRACK;
-  const bandW = TRACK_VIEW_W / ruler.bands.length;
   const centers = ruler.bands.map((_, i) => ((i + 0.5) / ruler.bands.length) * width);
   const labelRow = (keep: (index: number) => boolean) => (
     <View style={styles.labels} {...HIDDEN}>
@@ -58,33 +68,21 @@ export function DoseRuler({ ruler, aboveText }: { ruler: Ruler; aboveText: strin
         style={styles.track}
         onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
       >
-        <Svg viewBox={`0 0 ${TRACK_VIEW_W} ${TRACK_H}`} width="100%" height={TRACK_H} preserveAspectRatio="none">
-          <Pattern id={hatch} patternUnits="userSpaceOnUse" width={8} height={8}>
-            <Rect x={0} y={0} width={8} height={8} fill={colors.rose50} />
-            <Path d="M-2 2 L2 -2 M0 8 L8 0 M6 10 L10 6" stroke={colors.rose200} strokeWidth={2.8} />
-          </Pattern>
-          {ruler.bands.map((b, i) => {
+        <View style={styles.bands}>
+          {ruler.bands.map((b) => {
             const isActive = b.key === ruler.active;
             return (
-              <Rect
-                key={b.key}
-                x={i * bandW + (i ? BAND_GAP / 2 : 0)}
-                y={0}
-                width={bandW - (i ? BAND_GAP / 2 : 0) - (i < ruler.bands.length - 1 ? BAND_GAP / 2 : 0)}
-                height={TRACK_H}
-                rx={4}
-                fill={b.isHatched ? `url(#${hatch})` : isActive ? tone.border : colors.surface2}
-                stroke={isActive ? tone.fg : "none"}
-                strokeWidth={isActive ? 1.5 : 0}
-              />
+              <View key={b.key} collapsable={false} style={[styles.band, isActive && (b.isHatched ? styles.bandAbove : styles.bandOn)]}>
+                {b.isHatched && !isActive ? <Hatch /> : null}
+              </View>
             );
           })}
-        </Svg>
+        </View>
         <View style={styles.markerRow}>
           {width > 0 && (
             <View style={[styles.anchor, { left: (ruler.markerPercent / 100) * width }]}>
-              <Svg width={MARKER + 4} height={MARKER} viewBox="0 0 14 10">
-                <Path d="M7 0 L14 10 L0 10 Z" fill={tone.fg} />
+              <Svg width={PIN.width} height={PIN.height} viewBox="0 0 12 9">
+                <Path d="M6 0 L12 9 L0 9 Z" fill={colors.text} />
               </Svg>
             </View>
           )}
@@ -93,12 +91,9 @@ export function DoseRuler({ ruler, aboveText }: { ruler: Ruler; aboveText: strin
       {labelRow((i) => !isNarrow || i % 2 === 1)}
       {ruler.active === "acima" && (
         <View role="status" style={styles.alert}>
-          <TriangleAlert size={18} color={colors.rose700} />
-          <AppText size={fontSize.sm} color={colors.text2} lineHeight={19} style={styles.grow}>
-            <AppText size={fontSize.sm} weight={700} color={colors.rose800}>
-              Acima das doses habituais.
-            </AppText>{" "}
-            {aboveText}
+          <TriangleAlert size={18} color={colors.text} />
+          <AppText size={fontSize.md} style={styles.grow}>
+            <AppText size={fontSize.md}>Acima das doses habituais.</AppText> {aboveText}
           </AppText>
         </View>
       )}
@@ -113,20 +108,23 @@ const HIDDEN = {
 } as const;
 
 const useStyles = makeStyles((colors) => ({
-  wrap: { gap: 4 },
+  wrap: { gap: 4, marginTop: 4 },
   track: { width: "100%" },
-  markerRow: { height: MARKER + 2, marginTop: 2 },
+  bands: { flexDirection: "row", gap: 3 },
+  band: { flex: 1, height: TRACK_H, borderRadius: radius.pill, overflow: "hidden", backgroundColor: colors.surface2 },
+  bandOn: { backgroundColor: colors.text },
+  bandAbove: { backgroundColor: colors.tomato },
+  markerRow: { height: PIN.height + 1, marginTop: 2 },
   anchor: { position: "absolute", top: 0, width: 0, alignItems: "center" },
-  labels: { height: 18, width: "100%" },
+  labels: { height: 22, width: "100%" },
   alert: {
     flexDirection: "row",
     gap: 10,
     marginTop: 6,
-    padding: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
     borderRadius: radius.md,
-    borderWidth: 1,
-    backgroundColor: colors.rose50,
-    borderColor: colors.rose200,
+    backgroundColor: colors.sunWash,
   },
   grow: { flex: 1, minWidth: 0 },
 }));

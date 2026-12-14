@@ -1,18 +1,19 @@
-import { Smile } from "lucide-react-native";
+import { Smile } from "@/components/ui/icons";
 import { useState } from "react";
 import { View, type DimensionValue } from "react-native";
 import { wellbeingTrend, type CrossReading, type WellbeingDay } from "@shared/lib/wellbeing-trend";
-import { MoodFace } from "@/components/hoje/mood-card";
+import { MoodFace } from "@/components/hoje/mood-face";
 import { QuickEntryForm } from "@/components/quick/quick-entry-form";
 import { webAttrs } from "@/components/refeicao/web-a11y";
 import { AppText, Button, Card, Sheet } from "@/components/ui";
+import { useIsFlatCard } from "@/components/ui/card";
 import { useApp } from "@/state/app-context";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { EvolIcon } from "./evol-icon";
 import { InsightChips } from "./insight-chips";
 
-/** Um sétimo da largura: 7 colunas sem rolagem lateral mesmo a 320 px (como a consistência). */
+/** Um sétimo da largura: 7 colunas sem rolagem lateral mesmo a 320 px. */
 const COLUMN = `${100 / 7}%` as const;
 const FACE = 28;
 const HEAT_FACE = 24;
@@ -22,23 +23,22 @@ const HIDDEN = { "aria-hidden": true, importantForAccessibility: "no-hide-descen
 const pct = (value: number): DimensionValue => `${value}%`;
 const currentDay = (d: WellbeingDay) => webAttrs({ "aria-current": d.isToday ? "date" : undefined });
 
-/** Semana em colunas: dia, rosto do humor (ou anel tracejado), cápsula do sono e as horas. */
+/** Semana em colunas: dia, rosto do humor (ou anel vazio), cápsula do sono e as horas. */
 export function WellbeingWeek({ days, label }: { days: readonly WellbeingDay[]; label: string }) {
   const styles = useStyles();
-  const colors = useThemeColors();
   return (
     <View role="list" aria-label={label} style={styles.row}>
       {days.map((d) => (
         <View key={d.date} accessible role="listitem" aria-label={d.aria} {...currentDay(d)} testID="wellbeing-day" style={styles.cell}>
           <View style={[styles.column, d.isToday && styles.today]} {...HIDDEN}>
-            <AppText size={fontSize["2xs"]} weight={d.isToday ? 800 : 600} color={d.isToday ? colors.text : colors.text2}>
+            <AppText size={fontSize.sm}>
               {d.weekday}
             </AppText>
             {d.mood ? <MoodFace rating={d.mood} size={FACE} /> : <View style={styles.faceEmpty} />}
             <View style={styles.capsule}>
               <View style={[styles.capsuleFill, { height: pct(d.sleepPct) }]} />
             </View>
-            <AppText size={fontSize["2xs"]} color={colors.text2} style={styles.tabular}>
+            <AppText size={fontSize.sm} style={styles.tabular}>
               {d.sleepText}
             </AppText>
           </View>
@@ -48,7 +48,7 @@ export function WellbeingWeek({ days, label }: { days: readonly WellbeingDay[]; 
   );
 }
 
-/** 28 dias: mapa 4 × 7 de rostos (forma e tom, não só cor), hoje contornado. */
+/** 28 dias: mapa 4 × 7 de rostos (forma e tom, não só cor), hoje em destaque. */
 export function WellbeingHeat({ rows, weekdays, label }: { rows: readonly WellbeingDay[][]; weekdays: readonly string[]; label: string }) {
   const styles = useStyles();
   const colors = useThemeColors();
@@ -57,7 +57,7 @@ export function WellbeingHeat({ rows, weekdays, label }: { rows: readonly Wellbe
       <View style={styles.row} {...HIDDEN}>
         {weekdays.map((weekday, i) => (
           <View key={`${weekday}-${i}`} style={styles.cell}>
-            <AppText size={fontSize.xs} weight={700} color={colors.muted}>
+            <AppText size={fontSize.sm} color={colors.muted}>
               {weekday}
             </AppText>
           </View>
@@ -83,24 +83,24 @@ export function CrossReadingView({ cross }: { cross: CrossReading }) {
   return (
     <View testID="wellbeing-cross" style={styles.cross}>
       {cross.kind === "insufficient" ? (
-        <AppText size={fontSize.sm} color={colors.muted} lineHeight={20}>
+        <AppText size={fontSize.base} color={colors.muted}>
           {cross.text}{" "}
-          <AppText size={fontSize.sm} weight={700} color={colors.text2}>
+          <AppText size={fontSize.md}>
             {cross.progress}
           </AppText>
         </AppText>
       ) : (
         <>
-          <AppText heading size={fontSize.md} weight={700} lineHeight={21}>
+          <AppText heading size={fontSize.lg}>
             {cross.text}
           </AppText>
           {cross.detail && (
-            <AppText size={fontSize.xs} color={colors.muted} lineHeight={18} style={styles.tabular}>
+            <AppText size={fontSize.sm} color={colors.muted} style={styles.tabular}>
               {cross.detail}
             </AppText>
           )}
           {cross.note && (
-            <AppText size={fontSize.xs} color={colors.muted} lineHeight={18}>
+            <AppText size={fontSize.sm} color={colors.muted}>
               {cross.note}
             </AppText>
           )}
@@ -118,21 +118,24 @@ export function CrossReadingView({ cross }: { cross: CrossReading }) {
 export function WellbeingCard({ dates, today }: { dates: readonly string[]; today: string }) {
   const styles = useStyles();
   const colors = useThemeColors();
+  const isFlat = useIsFlatCard();
   const { state } = useApp();
   const [isMoodOpen, setMoodOpen] = useState(false);
   const trend = wellbeingTrend(state.diary, dates, today);
   const isWeek = dates.length <= 7;
   return (
     <Card testID="wellbeing-card" style={styles.card}>
-      <View style={styles.head}>
-        <EvolIcon icon={Smile} tone="mind" />
-        <AppText heading size={fontSize.lg} weight={700} accessibilityRole="header" style={styles.grow}>
-          Bem-estar e sono
-        </AppText>
-      </View>
+      {isFlat ? null : (
+        <View style={styles.head}>
+          <EvolIcon icon={Smile} tone="mind" />
+          <AppText heading size={fontSize["2xl"]} accessibilityRole="header" style={styles.grow}>
+            Bem-estar e sono
+          </AppText>
+        </View>
+      )}
       {trend.isEmpty ? (
         <View style={styles.empty}>
-          <AppText size={fontSize.sm} color={colors.muted} lineHeight={20}>
+          <AppText size={fontSize.base} color={colors.muted}>
             Registre como você está para ver o humor e o sono aqui.
           </AppText>
           <Button label="Registrar bem-estar" variant="secondary" size="sm" onPress={() => setMoodOpen(true)} />
@@ -145,7 +148,7 @@ export function WellbeingCard({ dates, today }: { dates: readonly string[]; toda
           ) : (
             <WellbeingHeat rows={trend.rows} weekdays={trend.weekdays} label={trend.aria} />
           )}
-          <AppText size={fontSize.xs} color={colors.muted} {...HIDDEN}>
+          <AppText size={fontSize.sm} color={colors.muted} {...HIDDEN}>
             {isWeek ? "Rosto: humor do dia · Cápsula: horas de sono (até 12 h)" : "Rosto: humor do dia"}
           </AppText>
           <CrossReadingView cross={trend.cross} />
@@ -170,33 +173,31 @@ const useStyles = makeStyles((colors) => ({
     gap: 6,
     paddingVertical: 6,
     paddingHorizontal: 1,
-    borderRadius: radius.sm,
-    borderWidth: 2,
-    borderColor: "transparent",
+    borderRadius: 12,
+    width: "100%",
+    paddingBottom: 8,
   },
-  today: { borderColor: colors.marker },
-  faceEmpty: { width: FACE, height: FACE, borderRadius: FACE / 2, borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.border },
+  today: { backgroundColor: colors.surface2 },
+  faceEmpty: { width: FACE, height: FACE, borderRadius: FACE / 2, borderWidth: 1, borderColor: colors.border },
   capsule: {
     width: CAPSULE_WIDTH,
     height: CAPSULE_HEIGHT,
-    borderRadius: CAPSULE_WIDTH / 2,
+    borderRadius: 4,
     overflow: "hidden",
     justifyContent: "flex-end",
-    backgroundColor: colors.indigo50,
+    backgroundColor: colors.surface2,
   },
-  capsuleFill: { width: "100%", backgroundColor: colors.indigo500 },
+  capsuleFill: { width: "100%", backgroundColor: colors.text, borderRadius: 4 },
   heat: { gap: 4 },
   heatGrid: { flexDirection: "row", flexWrap: "wrap", rowGap: 6 },
   heatCell: {
     width: HEAT_FACE + 8,
     height: HEAT_FACE + 8,
     borderRadius: (HEAT_FACE + 8) / 2,
-    borderWidth: 2,
-    borderColor: "transparent",
     alignItems: "center",
     justifyContent: "center",
   },
   heatEmpty: { width: HEAT_FACE, height: HEAT_FACE, borderRadius: HEAT_FACE / 2 },
-  cross: { gap: 4 },
+  cross: { gap: 4, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.borderSoft },
   tabular: { fontVariant: ["tabular-nums"] },
 }));

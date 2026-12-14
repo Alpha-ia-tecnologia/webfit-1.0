@@ -1,25 +1,29 @@
 import { usePathname } from "expo-router";
-import { Camera, Droplets, Heart, Images, Scale, Syringe, Utensils, type LucideIcon } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { Camera, Droplets, Heart, Images, Scale, Syringe, Utensils, type AppIcon } from "@/components/ui/icons";
+import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { mealSummary } from "@shared/lib/diary-day";
 import { localDate } from "@shared/lib/domain";
+import { mealArt, slotArt } from "@shared/lib/food-art";
 import { dishesFrom, recentMeals, type Dish } from "@shared/lib/meals";
 import { COPY } from "@shared/lib/copy";
 import { AppText, Button, Sheet } from "@/components/ui";
+import { FoodArt } from "@/components/ui/food-art";
 import { selectionHaptic } from "@/lib/haptics";
 import { MEAL_PHOTO_MAX_BYTES, pickPhoto } from "@/lib/storage";
 import { useApp } from "@/state/app-context";
+import type { QuickView } from "@/state/app-context-types";
 import { useDiaryActions } from "@/state/use-diary-actions";
-import { makeStyles, useTheme, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone, type Domain } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize } from "@/theme/tokens";
 import { QuickEntryForm } from "./quick-entry-form";
 import { WeightForm } from "./weight-form";
 
-type Mode = "grid" | "agua" | "bem_estar" | "peso" | "foto";
-type Tile = { key: string; label: string; hint: string; icon: LucideIcon; domain: Domain; run: () => void };
+type Mode = "grid" | "foto" | QuickView;
+/** `ink`: comida em tomate e água em azul; o resto fica na cor do texto. */
+type Tile = { key: string; label: string; icon: AppIcon; ink?: "food" | "water"; run: () => void };
 
-/** Pratos na fileira "Repetir" (1 toque + Desfazer). */
+/** Pratos na lista "Repetir" (1 toque + Desfazer). */
 const REPEAT_LIMIT = 3;
 const COLUMNS = 3;
 const TITLES: Record<Mode, string> = {
@@ -32,9 +36,8 @@ const TITLES: Record<Mode, string> = {
 
 function TileButton({ tile }: { tile: Tile }) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
+  const colors = useThemeColors();
   const Icon = tile.icon;
-  const tone = themeDomainTone(scheme)[tile.domain];
   return (
     <Pressable
       accessibilityRole="button"
@@ -43,33 +46,18 @@ function TileButton({ tile }: { tile: Tile }) {
         selectionHaptic();
         tile.run();
       }}
-      style={({ pressed }) => [
-        styles.tile,
-        { backgroundColor: tone.bg, borderColor: tone.border },
-        pressed && styles.pressed,
-      ]}
+      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
     >
-      <View style={styles.tileIcon}>
-        <Icon size={20} color={tone.fg} />
-      </View>
-      <AppText size={fontSize.sm} weight={700} align="center" numberOfLines={1}>
+      <Icon size={28} color={tile.ink === "food" ? colors.tomato : tile.ink === "water" ? colors.waterDeep : colors.text} />
+      <AppText size={fontSize.md} align="center" numberOfLines={2} lineHeight={fontSize.md * 1.25}>
         {tile.label}
-      </AppText>
-      <AppText
-        size={fontSize["2xs"]}
-        color={colors.muted}
-        align="center"
-        numberOfLines={2}
-        importantForAccessibility="no"
-        aria-hidden
-      >
-        {tile.hint}
       </AppText>
     </Pressable>
   );
 }
 
-function RepeatCard({ dish, onPress }: { dish: Dish; onPress: () => void }) {
+/** Um prato para repetir: o desenho do alimento, o nome, o que tem nele e de quando é. */
+function RepeatRow({ dish, onPress }: { dish: Dish; onPress: () => void }) {
   const styles = useStyles();
   const colors = useThemeColors();
   return (
@@ -77,15 +65,18 @@ function RepeatCard({ dish, onPress }: { dish: Dish; onPress: () => void }) {
       accessibilityRole="button"
       accessibilityLabel={`Repetir agora: ${dish.title}, ${dish.when ? `de ${dish.when}` : "favorito"}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.repeat, pressed && styles.repeatPressed]}
+      style={({ pressed }) => [styles.repeat, pressed && styles.pressed]}
     >
-      <AppText size={fontSize.sm} weight={700} numberOfLines={1}>
-        {dish.title}
-      </AppText>
-      <AppText size={fontSize["2xs"]} color={colors.muted} numberOfLines={2} lineHeight={15}>
-        {mealSummary({ items: dish.items, description: "" }).text}
-      </AppText>
-      <AppText size={fontSize["2xs"]} weight={700} color={colors.green800}>
+      <FoodArt art={mealArt([dish], 1)[0] ?? slotArt(dish.title)} />
+      <View style={styles.repeatText}>
+        <AppText size={fontSize.lg} numberOfLines={1}>
+          {dish.title}
+        </AppText>
+        <AppText size={fontSize.base} color={colors.muted} numberOfLines={1}>
+          {mealSummary({ items: dish.items, description: "" }).text}
+        </AppText>
+      </View>
+      <AppText size={fontSize.base} color={colors.muted}>
         {dish.when ?? "favorito"}
       </AppText>
     </Pressable>
@@ -94,27 +85,29 @@ function RepeatCard({ dish, onPress }: { dish: Dish; onPress: () => void }) {
 
 /**
  * Registro rápido (HOJE-02): folha com a grade 3×2 (Refeição, Foto do prato, Água, Bem-estar, Peso e,
- * para quem usa caneta, Aplicação) e a fileira "Repetir" com 3 pratos recentes. Aberto no Diário,
- * registra no dia aberto; em qualquer outra tela, hoje. A foto só é anexada à refeição nova (não
- * estima calorias).
+ * para quem usa caneta, Aplicação) e a lista "Repetir" com 3 pratos recentes. Aberto no Diário,
+ * registra no dia aberto; em qualquer outra tela, hoje; pelo "+" da Evolução, já no formulário do assunto e no dia
+ * escolhido no gráfico. A foto só é anexada à refeição nova (não estima calorias).
  */
 export function QuickLogSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const styles = useStyles();
   const colors = useThemeColors();
-  const { state, date, setDate, editMeal, openInjection, notify } = useApp();
+  const { state, date, setDate, editMeal, openInjection, notify, quickRequest } = useApp();
   const actions = useDiaryActions();
   const pathname = usePathname();
   const [mode, setMode] = useState<Mode>("grid");
   const today = localDate();
-  const logDate = pathname === "/diario" ? date : today;
+  const logDate = quickRequest?.day ?? (pathname === "/diario" ? date : today);
   // Refeição, água e bem-estar leem o dia do contexto: alinha antes de abrir o formulário.
   const alignDate = () => {
     if (date !== logDate) setDate(logDate);
   };
-  // Fechada por qualquer caminho (abrir a refeição, navegar), a folha volta à grade.
-  useEffect(() => {
-    if (!visible) setMode("grid");
-  }, [visible]);
+  // Abre na grade ou no formulário pedido; fechada por qualquer caminho (abrir a refeição, navegar), volta à grade.
+  const [wasVisible, setWasVisible] = useState(false);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    setMode((visible && quickRequest?.view) || "grid");
+  }
   const close = () => {
     setMode("grid");
     onClose();
@@ -126,21 +119,19 @@ export function QuickLogSheet({ visible, onClose }: { visible: boolean; onClose:
     {
       key: "refeicao",
       label: "Refeição",
-      hint: "buscar alimentos",
       icon: Utensils,
-      domain: "food",
+      ink: "food",
       run: () => {
         alignDate();
         editMeal(null);
       },
     },
-    { key: "foto", label: "Foto do prato", hint: "anexa ao registro", icon: Camera, domain: "food", run: () => setMode("foto") },
+    { key: "foto", label: "Foto do prato", icon: Camera, ink: "food", run: () => setMode("foto") },
     {
       key: "agua",
       label: "Água",
-      hint: "copo ou volume",
       icon: Droplets,
-      domain: "water",
+      ink: "water",
       run: () => {
         alignDate();
         setMode("agua");
@@ -149,23 +140,19 @@ export function QuickLogSheet({ visible, onClose }: { visible: boolean; onClose:
     {
       key: "bem_estar",
       label: "Bem-estar",
-      hint: "humor e sono",
       icon: Heart,
-      domain: "mind",
       run: () => {
         alignDate();
         setMode("bem_estar");
       },
     },
-    { key: "peso", label: "Peso", hint: "±0,1 kg", icon: Scale, domain: "body", run: () => setMode("peso") },
+    { key: "peso", label: "Peso", icon: Scale, run: () => setMode("peso") },
     ...(usesPen
       ? [
           {
             key: "aplicacao",
             label: "Aplicação",
-            hint: "seringa e dose",
-            icon: Syringe,
-            domain: "medication" as const,
+                  icon: Syringe,
             run: () => openInjection(null),
           },
         ]
@@ -190,14 +177,14 @@ export function QuickLogSheet({ visible, onClose }: { visible: boolean; onClose:
   };
 
   return (
-    <Sheet visible={visible} title={TITLES[mode]} onClose={close}>
+    <Sheet visible={visible} title={TITLES[mode]} look={mode === "agua" ? "manha" : undefined} isBare={mode === "agua"} onClose={close}>
       {mode === "agua" || mode === "bem_estar" ? (
         <QuickEntryForm type={mode} onDone={close} />
       ) : mode === "peso" ? (
         <WeightForm day={logDate} onDone={close} />
       ) : mode === "foto" ? (
         <View style={styles.sources}>
-          <AppText size={fontSize.sm} color={colors.muted}>
+          <AppText size={fontSize.base} color={colors.muted}>
             A foto fica junto da refeição nova; os alimentos você escolhe na busca.
           </AppText>
           <View style={styles.sourceRow}>
@@ -221,17 +208,12 @@ export function QuickLogSheet({ visible, onClose }: { visible: boolean; onClose:
           </View>
           {dishes.length > 0 && (
             <View style={styles.repeatSection}>
-              <AppText size={fontSize.xs} weight={800} upper tracking={0.06} color={colors.muted} accessibilityRole="header">
+              <AppText size={fontSize.md} color={colors.muted} accessibilityRole="header" style={styles.repeatTitle}>
                 Repetir
               </AppText>
-              <View style={styles.row}>
-                {dishes.map((dish) => (
-                  <RepeatCard key={dish.id} dish={dish} onPress={() => void repeat(dish)} />
-                ))}
-                {Array.from({ length: REPEAT_LIMIT - dishes.length }, (_, i) => (
-                  <View key={`vazio-${i}`} style={styles.spacer} />
-                ))}
-              </View>
+              {dishes.map((dish) => (
+                <RepeatRow key={dish.id} dish={dish} onPress={() => void repeat(dish)} />
+              ))}
             </View>
           )}
         </>
@@ -241,44 +223,36 @@ export function QuickLogSheet({ visible, onClose }: { visible: boolean; onClose:
 }
 
 const useStyles = makeStyles((colors) => ({
-  grid: { gap: 10 },
-  row: { flexDirection: "row", gap: 10 },
+  grid: { gap: 4 },
+  row: { flexDirection: "row", gap: 4 },
   spacer: { flex: 1 },
   tile: {
     flex: 1,
     minWidth: 0,
-    minHeight: 98,
+    minHeight: 92,
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
+    gap: 8,
     paddingVertical: 12,
     paddingHorizontal: 6,
-    borderRadius: 18,
-    borderWidth: 1,
+    borderRadius: 16,
   },
-  tileIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surface,
-  },
-  pressed: { transform: [{ scale: 0.96 }] },
-  repeatSection: { gap: 8 },
+
+  pressed: { backgroundColor: colors.wash },
+  repeatSection: { gap: 0 },
   repeat: {
-    flex: 1,
-    minWidth: 0,
-    minHeight: 80,
-    gap: 2,
-    padding: 10,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    backgroundColor: colors.surface,
+    minHeight: 64,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 6,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
   },
-  repeatPressed: { borderColor: colors.mint200, backgroundColor: colors.mint50 },
+
   sources: { gap: 12 },
   sourceRow: { flexDirection: "row", gap: 12 },
   source: { flex: 1 },
+  repeatText: { flex: 1, minWidth: 0 },
+  repeatTitle: { marginBottom: 6 },
 }));

@@ -15,8 +15,9 @@ import {
   SlidersHorizontal,
   SunMoon,
   Target,
-} from "lucide-react";
+} from "../icons";
 import { BODY_PRIVACY_COPY } from "../../lib/body-privacy";
+import { AI_SHARE } from "../../lib/consent";
 import { useApp } from "../../lib/context";
 import { fmtNumber } from "../../lib/format";
 import { sectionIndexOf } from "../../lib/profile-summary";
@@ -183,7 +184,7 @@ export function SettingsTab({
             {...switchProps("consentAi")}
             icon={Sparkles}
             tone="mind"
-            label="Permitir envio do contexto ao DeepSeek e/ou à OpenAI ao usar IA"
+            label={AI_SHARE.label}
           />
           <SwitchRow
             {...switchProps("aiDailyComment")}
@@ -253,10 +254,9 @@ export function SettingsTab({
           </p>
           <p>
             Ao usar a IA com sua autorização, o contexto da anamnese, registros
-            recentes e arquivos escolhidos são enviados ao DeepSeek e/ou à
-            OpenAI, conforme a configuração. Uma falha pode encaminhar a
-            solicitação ao provedor de reserva. O servidor local encaminha a
-            solicitação e não grava seu conteúdo. O serviço externo aplica suas
+            recentes e arquivos escolhidos são enviados. {AI_SHARE.receiver}{" "}
+            {AI_SHARE.voice} O servidor do WebFit encaminha a solicitação e não
+            grava seu conteúdo. O serviço externo aplica suas
             próprias condições de tratamento de dados.
           </p>
           <p>

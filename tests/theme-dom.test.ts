@@ -21,8 +21,8 @@ function fakeDocument() {
   };
   const scheme = meta("color-scheme", null, "light dark");
   const colors = [
-    meta("theme-color", "(prefers-color-scheme: light)", "#00D084"),
-    meta("theme-color", "(prefers-color-scheme: dark)", "#0B1220"),
+    meta("theme-color", "(prefers-color-scheme: light)", "#ffffff"),
+    meta("theme-color", "(prefers-color-scheme: dark)", "#10201a"),
   ];
   const doc = {
     documentElement: {
@@ -56,15 +56,15 @@ test("applyTheme: escolha explícita fixa data-theme e as metas; Sistema devolve
   applyTheme("escuro", page.doc);
   assert.equal(page.theme(), "dark");
   assert.equal(page.scheme(), "dark");
-  assert.deepEqual(page.colors(), ["#0b1220", "#0b1220"]);
+  assert.deepEqual(page.colors(), ["#10201a", "#10201a"]);
   applyTheme("claro", page.doc);
   assert.equal(page.theme(), "light");
   assert.equal(page.scheme(), "light");
-  assert.deepEqual(page.colors(), ["#00d084", "#00d084"]);
+  assert.deepEqual(page.colors(), ["#ffffff", "#ffffff"]);
   applyTheme("sistema", page.doc);
   assert.equal(page.theme(), null);
   assert.equal(page.scheme(), "light dark");
-  assert.deepEqual(page.colors(), ["#00d084", "#0b1220"]);
+  assert.deepEqual(page.colors(), ["#ffffff", "#10201a"]);
 });
 
 test("readThemePref: valor salvo, inválido ou armazenamento bloqueado", () => {

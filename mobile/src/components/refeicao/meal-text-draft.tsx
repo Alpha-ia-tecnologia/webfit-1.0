@@ -1,4 +1,4 @@
-import { Info, Plus } from "lucide-react-native";
+import { Info, Plus } from "@/components/ui/icons";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { fmtNumber } from "@shared/lib/format";
@@ -15,7 +15,7 @@ import { AllergenBadge } from "@/components/dieta/planned-items";
 import { AppText, Button, Notice } from "@/components/ui";
 import { selectionHaptic } from "@/lib/haptics";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { Candidate, CheckBox } from "./photo-draft";
 
 /** Escolha do rascunho: o alimento da TACO e a porção dita (null = medida padrão e "Falta porção"). */
@@ -34,11 +34,10 @@ function portionText(food: FoodItem, portion: StatedPortion): string {
 /** Linha da porção: dita e mapeada (neutra) ou o ponto âmbar de "Falta porção" (nunca vermelho). */
 function PortionLine({ linked, food }: { linked: LinkedMealTextItem; food: FoodItem }) {
   const styles = useStyles();
-  const colors = useThemeColors();
   const portion = mealTextPortion(linked, food);
   if (portion)
     return (
-      <AppText size={fontSize.xs} color={colors.text2} lineHeight={18} style={styles.indent}>
+      <AppText size={fontSize.md} style={styles.indent}>
         {MEAL_TEXT_COPY.stated(portionText(food, portion))}
       </AppText>
     );
@@ -46,7 +45,7 @@ function PortionLine({ linked, food }: { linked: LinkedMealTextItem; food: FoodI
   return (
     <View style={[styles.flag, styles.indent]}>
       <View style={styles.flagDot} />
-      <AppText size={fontSize.xs} weight={600} color={colors.amber900} lineHeight={18} style={styles.shrink}>
+      <AppText size={fontSize.md} style={styles.shrink}>
         {text}
       </AppText>
     </View>
@@ -91,7 +90,7 @@ function DraftItem({ linked, checked, choice, onToggle, onChoose, onSearch }: It
         </>
       ) : (
         <View style={[styles.missing, styles.indent]}>
-          <AppText size={fontSize.sm} color={colors.muted}>
+          <AppText size={fontSize.base} color={colors.muted}>
             {MEAL_TEXT_COPY.noMatch}
           </AppText>
           <Button label={MEAL_TEXT_COPY.search(item.name)} variant="text" onPress={() => onSearch(item.name)} />
@@ -143,16 +142,16 @@ export function MealTextDraft({ draft, source, allergyDetails, onAdd, onBack, on
 
   return (
     <View testID="meal-text-draft" style={styles.root}>
-      <AppText heading size={fontSize.md} weight={800} accessibilityRole="header">
+      <AppText heading size={fontSize.xl} accessibilityRole="header">
         {MEAL_TEXT_COPY.draft}
       </AppText>
       {draft.items.length ? (
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={18}>
+        <AppText size={fontSize.base} color={colors.muted}>
           {MEAL_TEXT_COPY.draftHint}
         </AppText>
       ) : (
         <Notice>
-          <AppText size={fontSize.sm} color={colors.text2} lineHeight={20}>
+          <AppText size={fontSize.md}>
             {MEAL_TEXT_COPY.noItems}
           </AppText>
         </Notice>
@@ -176,13 +175,13 @@ export function MealTextDraft({ draft, source, allergyDetails, onAdd, onBack, on
         <Notice tone="attention">
           <View style={styles.doubts}>
             <View style={styles.doubtsHead}>
-              <Info size={15} color={colors.amber700} />
-              <AppText size={fontSize.sm} weight={700} color={colors.amber700}>
+              <Info size={18} color={colors.text} />
+              <AppText size={fontSize.md}>
                 {MEAL_TEXT_COPY.doubts}
               </AppText>
             </View>
             {draft.uncertainties.map((doubt) => (
-              <AppText key={doubt} size={fontSize.sm} lineHeight={20} color={colors.amber900}>
+              <AppText key={doubt} size={fontSize.md}>
                 {`• ${doubt}`}
               </AppText>
             ))}
@@ -207,20 +206,13 @@ export function MealTextDraft({ draft, source, allergyDetails, onAdd, onBack, on
 
 const useStyles = makeStyles((colors) => ({
   root: { gap: 12 },
-  list: { gap: 12 },
-  item: {
-    gap: 6,
-    padding: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    backgroundColor: colors.surface3,
-  },
+  list: { gap: 0 },
+  item: { gap: 6, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
   indent: { paddingLeft: 32 },
   tags: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   candidates: { flexDirection: "row", flexWrap: "wrap", columnGap: 8 },
   flag: { flexDirection: "row", alignItems: "center", gap: 6 },
-  flagDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.amber500 },
+  flagDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.sun },
   shrink: { flexShrink: 1 },
   missing: { gap: 2 },
   doubts: { gap: 4 },

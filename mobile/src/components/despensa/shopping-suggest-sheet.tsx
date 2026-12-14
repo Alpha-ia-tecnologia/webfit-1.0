@@ -1,4 +1,4 @@
-import { Check } from "lucide-react-native";
+import { Check } from "@/components/ui/icons";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from "react-native-reanimated";
@@ -18,15 +18,13 @@ import {
 import { SHOPPING_SECTIONS, type ToastAction } from "@shared/types";
 import { useStructuredPlan } from "@/components/dieta/use-planned-meal";
 import { webAttrs } from "@/components/refeicao/web-a11y";
-import { AppText, Button, Sheet, SheetNotice, TagPill, useSheetNotice } from "@/components/ui";
+import { AppText, Button, Sheet, SheetNotice, useSheetNotice } from "@/components/ui";
 import { selectionHaptic } from "@/lib/haptics";
 import { useApp } from "@/state/app-context";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { useSafeCommit } from "./safe-commit";
 
-/** Alvo real das linhas com caixa de marcação (o web ignora hitSlop). */
-const MIN_TOUCH = 44;
 /** Traço do "✓" ao marcar (0 com movimento reduzido). */
 const CHECK_MS = 240;
 
@@ -57,7 +55,7 @@ export function CheckBox({ checked }: { checked: boolean }) {
  * cobre o conteúdo; quantidade, origem e "Já tem na despensa" (o porquê de vir desmarcada) chegam ao
  * leitor de tela como descrição: aria-describedby no web, dica (accessibilityHint) no aparelho.
  */
-function SuggestionRow({ item, checked, onToggle }: { item: ShoppingSuggestion; checked: boolean; onToggle: () => void }) {
+function SuggestionRow({ item, isLast, checked, onToggle }: { item: ShoppingSuggestion; isLast: boolean; checked: boolean; onToggle: () => void }) {
   const styles = useStyles();
   const colors = useThemeColors();
   const baseId = useId();
@@ -76,22 +74,22 @@ function SuggestionRow({ item, checked, onToggle }: { item: ShoppingSuggestion; 
       {...(describedBy ? { "aria-describedby": describedBy } : {})}
       testID="shopping-suggestion"
       onPress={onToggle}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, isLast && styles.last, pressed && styles.pressed]}
     >
       <CheckBox checked={checked} />
       <View style={styles.rowText}>
-        <AppText size={fontSize.sm} weight={600}>
+        <AppText size={fontSize.lg}>
           {item.name}
         </AppText>
         {meta ? (
-          <AppText nativeID={metaId} size={fontSize.xs} color={colors.muted}>
+          <AppText nativeID={metaId} size={fontSize.base} color={colors.muted}>
             {meta}
           </AppText>
         ) : null}
         {item.inPantry ? (
-          <View nativeID={pantryId} style={styles.tag}>
-            <TagPill label={SHOPPING_COPY.inPantry} tone="neutral" />
-          </View>
+          <AppText nativeID={pantryId} size={fontSize.base} color={colors.muted}>
+            {SHOPPING_COPY.inPantry}
+          </AppText>
         ) : null}
       </View>
     </Pressable>
@@ -208,18 +206,18 @@ function SuggestSheetBody({ visible, onClose, preset, onSuccess }: Props) {
         {groups.length ? (
           groups.map(({ section, items }) => (
             <View key={section} style={styles.group}>
-              <AppText heading size={fontSize.md} weight={700} accessibilityRole="header">
+              <AppText heading size={fontSize.lg} accessibilityRole="header">
                 {SECTION_LABEL[section]}
               </AppText>
               <View style={styles.rows}>
-                {items.map((item) => (
-                  <SuggestionRow key={item.key} item={item} checked={picked.has(item.key)} onToggle={() => toggle(item.key)} />
+                {items.map((item, index) => (
+                  <SuggestionRow key={item.key} item={item} isLast={index === items.length - 1} checked={picked.has(item.key)} onToggle={() => toggle(item.key)} />
                 ))}
               </View>
             </View>
           ))
         ) : (
-          <AppText size={fontSize.sm} color={colors.muted}>
+          <AppText size={fontSize.base} color={colors.muted}>
             {SHOPPING_COPY.none}
           </AppText>
         )}
@@ -230,31 +228,32 @@ function SuggestSheetBody({ visible, onClose, preset, onSuccess }: Props) {
 
 const useStyles = makeStyles((colors) => ({
   content: { gap: 16 },
-  group: { gap: 6 },
-  rows: { gap: 2 },
+  group: { gap: 2 },
+  rows: { minWidth: 0 },
   row: {
-    minHeight: MIN_TOUCH,
+    minHeight: 52,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     paddingVertical: 6,
-    borderRadius: radius.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderSoft,
   },
-  pressed: { backgroundColor: colors.pressedInk },
+  pressed: { backgroundColor: colors.wash },
   rowText: { flex: 1, minWidth: 0, gap: 2 },
-  tag: { alignSelf: "flex-start", marginTop: 2 },
+
   box: {
     width: 22,
     height: 22,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: colors.slate300,
-    backgroundColor: colors.surface,
+    borderRadius: 7,
+    borderWidth: 1.5,
+    borderColor: colors.inkOff,
     alignItems: "center",
     justifyContent: "center",
   },
-  boxOn: { backgroundColor: colors.green600, borderColor: colors.green600 },
+  boxOn: { backgroundColor: colors.fill, borderColor: colors.fill },
   footerStack: { gap: 10 },
   footer: { flexDirection: "row", gap: 8, alignItems: "center" },
   grow: { flex: 1 },
+  last: { borderBottomWidth: 0 },
 }));

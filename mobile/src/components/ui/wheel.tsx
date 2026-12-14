@@ -106,7 +106,6 @@ export function Wheel<T extends string | number>({ items, value, onChange, acces
               <AppText
                 heading
                 size={isCurrent ? fontSize.lg : fontSize.base}
-                weight={isCurrent ? 800 : 600}
                 color={isCurrent ? colors.text : colors.muted}
                 numberOfLines={1}
               >
@@ -135,10 +134,8 @@ const useStyles = makeStyles((colors) => ({
     right: 4,
     top: WHEEL_ITEM_HEIGHT,
     height: WHEEL_ITEM_HEIGHT,
-    borderRadius: 12,
-    backgroundColor: colors.wheelWash,
-    borderWidth: 1,
-    borderColor: colors.wheelEdge,
+    borderRadius: 10,
+    backgroundColor: colors.surface2,
   },
   content: { paddingVertical: WHEEL_ITEM_HEIGHT },
   item: { height: WHEEL_ITEM_HEIGHT, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },

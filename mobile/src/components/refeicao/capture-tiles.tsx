@@ -1,21 +1,15 @@
-import { LinearGradient } from "expo-linear-gradient";
-import { Camera, Images, Mic, ScanText, Sparkles } from "lucide-react-native";
+import { Camera, Images, Mic, ScanText, Sparkles, type AppIcon } from "@/components/ui/icons";
 import { useState } from "react";
-import { Image, Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, View } from "react-native";
 import type { PlatePhoto } from "@shared/lib/plate-photo";
 import type { FoodItem } from "@shared/types";
 import { AppText, Button, Card, Notice, Sheet } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, gradients, horizontal, radius, shadows } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { PhotoDraft } from "./photo-draft";
 import { webAttrs } from "./web-a11y";
 
-/** Proporção da foto na linha dos atalhos (grade 2,4fr · 1fr · 1fr do web, conceito 02). */
-const PHOTO_TILE_FLEX = 2.4;
-/** linear-gradient(145deg, …) do web: do canto superior esquerdo ao inferior direito. */
-const TILE_START = { x: 0.2, y: 0 };
-const TILE_END = { x: 0.8, y: 1 };
-/** Título do atalho da foto, o mesmo com ou sem foto anexada (como o rótulo do campo no web). */
+/** Nome acessível do atalho da foto (na tela, só "Foto") e título da folha de escolha. */
 const PHOTO_TITLE = "Foto do prato";
 /** Atalho de ditado: "Voz" na tela; o nome acessível começa com "Descrever" (a folha é a mesma). */
 const VOICE_LABEL = "Descrever por voz";
@@ -29,17 +23,35 @@ type TilesProps = {
   onDescribe: () => void;
 };
 
+/** Um atalho: o desenho e uma palavra; o nome acessível diz o que o toque faz. */
+function Tile({ icon: Icon, title, label, onPress }: { icon: AppIcon; title: string; label: string; onPress: () => void }) {
+  const styles = useStyles();
+  const colors = useThemeColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      {...webAttrs({ "aria-haspopup": "dialog" })}
+      onPress={onPress}
+      style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
+    >
+      <Icon size={26} color={colors.text} />
+      <AppText size={fontSize.md} align="center">
+        {title}
+      </AppText>
+    </Pressable>
+  );
+}
+
 /**
- * Atalhos acima da busca, numa linha (CaptureTiles do web, conceito 02): foto do prato em destaque (anexada ao
- * registro; a IA separa os itens quando está disponível), voz (a folha do texto, com o ditado no aparelho) e
+ * Atalhos acima da busca, numa linha de três desenhos (CaptureTiles do web): foto do prato (anexada ao registro;
+ * o agente separa os itens quando está disponível), voz (a folha do texto, com o ditado no aparelho) e
  * rótulo (cadastrar um alimento com os valores da embalagem). Sem código de barras: não há base de códigos na TACO.
  */
 export function CaptureTiles({ hasPhoto, aiAvailable, onPhoto, onLabel, onDescribe }: TilesProps) {
   const styles = useStyles();
-  const colors = useThemeColors();
   const [isChoosing, setChoosing] = useState(false);
-  // O título visível abre o nome acessível do botão (rótulo contido no nome); a linha de baixo
-  // diz o que o toque faz agora.
+  // O que o toque faz agora: só no nome acessível.
   const sub = hasPhoto ? "toque para trocar a foto" : aiAvailable ? "a IA separa os itens" : "fica junto do registro";
   const choose = (source: "camera" | "library") => {
     setChoosing(false);
@@ -47,63 +59,9 @@ export function CaptureTiles({ hasPhoto, aiAvailable, onPhoto, onLabel, onDescri
   };
   return (
     <View style={styles.tiles}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${PHOTO_TITLE}, ${sub}`}
-        {...webAttrs({ "aria-haspopup": "dialog" })}
-        onPress={() => setChoosing(true)}
-        style={({ pressed }) => [styles.tile, styles.photo, pressed && styles.pressed]}
-      >
-        <LinearGradient colors={gradients.photoTile} start={TILE_START} end={TILE_END} style={[StyleSheet.absoluteFill, styles.fill]} />
-        <LinearGradient colors={gradients.photoGlow} start={{ x: 1, y: 0 }} end={{ x: 0.35, y: 0.7 }} style={[StyleSheet.absoluteFill, styles.fill]} />
-        <View style={[styles.icon, styles.iconPhoto]}>
-          <Camera size={18} color={colors.white} />
-        </View>
-        {aiAvailable && (
-          <LinearGradient colors={gradients.brand} start={horizontal.start} end={horizontal.end} style={styles.badge}>
-            <Sparkles size={13} color={colors.navy} />
-            <AppText size={fontSize.xs} weight={800} color={colors.navy} lineHeight={16}>
-              IA
-            </AppText>
-          </LinearGradient>
-        )}
-        <View style={styles.text}>
-          <AppText heading size={fontSize.md} weight={800} color={colors.white} lineHeight={18} numberOfLines={1}>
-            {PHOTO_TITLE}
-          </AppText>
-          <AppText size={fontSize.xs} color={colors.onFillSoft} lineHeight={16} numberOfLines={1}>
-            {sub}
-          </AppText>
-        </View>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={VOICE_LABEL}
-        {...webAttrs({ "aria-haspopup": "dialog" })}
-        onPress={onDescribe}
-        style={({ pressed }) => [styles.tile, styles.small, pressed && styles.pressed]}
-      >
-        <View style={[styles.icon, styles.iconVoice]}>
-          <Mic size={18} color={colors.violet600} />
-        </View>
-        <AppText heading size={fontSize.sm} weight={800} lineHeight={18}>
-          Voz
-        </AppText>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Rótulo, novo alimento"
-        {...webAttrs({ "aria-haspopup": "dialog" })}
-        onPress={onLabel}
-        style={({ pressed }) => [styles.tile, styles.small, pressed && styles.pressed]}
-      >
-        <View style={styles.icon}>
-          <ScanText size={18} color={colors.amber700} />
-        </View>
-        <AppText heading size={fontSize.sm} weight={800} lineHeight={18}>
-          Rótulo
-        </AppText>
-      </Pressable>
+      <Tile icon={Camera} title={hasPhoto ? "Trocar foto" : "Foto"} label={`${PHOTO_TITLE}, ${sub}`} onPress={() => setChoosing(true)} />
+      <Tile icon={Mic} title="Voz" label={VOICE_LABEL} onPress={onDescribe} />
+      <Tile icon={ScanText} title="Rótulo" label="Rótulo, novo alimento" onPress={onLabel} />
       <Sheet visible={isChoosing} title={PHOTO_TITLE} onClose={() => setChoosing(false)}>
         <View style={styles.sources}>
           <Button label="Câmera" variant="secondary" icon={Camera} onPress={() => choose("camera")} style={styles.source} />
@@ -166,7 +124,7 @@ export function PhotoCard({
         </View>
       </View>
       {aiBlocked && (
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={19}>
+        <AppText size={fontSize.base} color={colors.muted}>
           A análise requer conexão com o agente e sua autorização em Meu espaço.
         </AppText>
       )}
@@ -180,10 +138,10 @@ export function PhotoCard({
         />
       ) : analysis ? (
         <Notice>
-          <AppText size={fontSize.sm} lineHeight={22} color={colors.green800}>
+          <AppText size={fontSize.md}>
             {analysis}
           </AppText>
-          <AppText size={fontSize.xs} color={colors.muted} lineHeight={19}>
+          <AppText size={fontSize.base} color={colors.muted}>
             Confira os alimentos e busque cada um abaixo antes de salvar.
           </AppText>
         </Notice>
@@ -193,52 +151,23 @@ export function PhotoCard({
 }
 
 const useStyles = makeStyles((colors) => ({
-  /** Uma linha de 88 px: foto 2,4 · voz 1 · rótulo 1 (conceito 02). */
-  tiles: { flexDirection: "row", gap: 10 },
+  tiles: { flexDirection: "row", gap: 8 },
   tile: {
     flex: 1,
     minWidth: 0,
-    minHeight: 88,
-    justifyContent: "space-between",
-    gap: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 22,
-    backgroundColor: colors.surface,
-    boxShadow: shadows.card,
-  },
-  photo: { flex: PHOTO_TILE_FLEX, backgroundColor: colors.navy, boxShadow: shadows.photoTile },
-  /** Voz e Rótulo: ícone e rótulo centralizados, sem linha de apoio. */
-  small: { alignItems: "center", justifyContent: "center", paddingVertical: 10, paddingHorizontal: 6 },
-  fill: { borderRadius: 22 },
-  pressed: { transform: [{ scale: 0.98 }] },
-  icon: {
-    width: 34,
-    height: 34,
-    borderRadius: radius.sm,
+    minHeight: 84,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.amber50,
+    gap: 6,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    borderRadius: 16,
+    backgroundColor: colors.surface2,
   },
-  iconPhoto: { backgroundColor: colors.onFillOverlaySoft },
-  iconVoice: { backgroundColor: colors.violet50 },
-  badge: {
-    position: "absolute",
-    top: 12,
-    right: 12,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    minHeight: 24,
-    paddingVertical: 2,
-    paddingLeft: 8,
-    paddingRight: 10,
-    borderRadius: radius.pill,
-  },
-  text: { gap: 2 },
+  pressed: { backgroundColor: colors.wash },
   sources: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   source: { flexGrow: 1 },
   photoRow: { flexDirection: "row", alignItems: "center", gap: 14 },
-  thumb: { width: 88, height: 88, borderRadius: 18 },
+  thumb: { width: 88, height: 88, borderRadius: 14 },
   photoActions: { flex: 1, minWidth: 0, alignItems: "flex-start", gap: 6 },
 }));

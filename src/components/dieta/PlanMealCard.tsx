@@ -7,8 +7,8 @@ import {
   Moon,
   MoonStar,
   UtensilsCrossed,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "../icons";
 import { SLOT_LABEL, type DietMeal, type DietSlot } from "../../lib/diet-plan";
 import {
   macroGramsLabel,
@@ -23,12 +23,12 @@ import { fmtUntil } from "../../lib/format";
 import { macroEstimate } from "../../lib/taco-match";
 import { MacroBar } from "../meal/MacroBar";
 import { MealCard, type MealCardTone } from "../meal/MealCard";
-import { PlannedEstimate } from "../PlannedItems";
+import { PlannedEstimate } from "../PlannedEstimate";
 import { useResolvedPlanned } from "../usePlannedMeal";
 import { MealActions, MealRegisterButton, type PlanMealHandlers } from "./MealActions";
 import { PlanItemRow } from "./PlanItemRow";
 
-export const SLOT_ICON: Record<DietSlot, LucideIcon> = {
+export const SLOT_ICON: Record<DietSlot, AppIcon> = {
   cafe_da_manha: Coffee,
   lanche_da_manha: Apple,
   almoco: UtensilsCrossed,
@@ -159,7 +159,7 @@ export function PlanMealCard({
       <MacroBar
         share={estimate.share}
         size="lg"
-        label={macroGramsLabel(estimate.grams)}
+        label={macroGramsLabel(estimate.grams, estimate.source)}
         testId="macro-estimate"
       />
       <span className="plan-meal-grams" aria-hidden="true">

@@ -563,9 +563,9 @@ async function planFlow(width) {
   await hidden.context.close();
   const ed = await open("planEd", width, 7);
   await attempt(`${width} (h) sensível`, async () => {
-    check(await ed.page.getByRole("heading", { name: /^Seu plano de hábitos, / }).isVisible(), `${width} (h) sensível: "Seu plano de hábitos, Nome"`);
-    check(!/kcal/i.test(await ed.page.getByTestId("plan-reveal").innerText()), `${width} (h) sensível: sem kcal`);
-    check((await ed.page.getByTestId("plan-ring").count()) === 0, `${width} (h) sensível: sem anel`);
+    check(await ed.page.getByRole("heading", { name: /^Seu plano inicial, / }).isVisible(), `${width} (h) sensível: "Seu plano inicial, Nome"`);
+    check(/kcal/i.test(await ed.page.getByTestId("plan-reveal").innerText()), `${width} (h) sensível: a meta sem corte aparece`);
+    check((await ed.page.getByTestId("weight-projection").count()) === 0, `${width} (h) sensível: sem projeção de peso`);
     if (width === 390) await ed.page.screenshot({ path: path.join(shots, `${width}-h-habits.png`) });
   });
   await ed.context.close();

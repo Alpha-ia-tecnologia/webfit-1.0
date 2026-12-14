@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Check, Plus } from "lucide-react";
+import { Check, Plus } from "../icons";
 import type { FoodItem, MealItem } from "../../types";
 import { friendlyName, highlightMatches } from "../../lib/food-search";
 import {
@@ -29,7 +29,7 @@ export function Highlight({ text, query }: { text: string; query: string }) {
   );
 }
 
-/** Proteínas, carboidratos e gorduras de uma porção, com o ponto de cor de cada macro. */
+/** Proteínas, carboidratos e gorduras de uma porção: só no leitor de tela, a bandeja mostra o total em cores. */
 export function MacroDots({ food, grams }: { food: FoodItem; grams: number }) {
   const macros: [string, string, number][] = [
     ["p", "Proteínas", food.proteinPer100g],
@@ -37,11 +37,10 @@ export function MacroDots({ food, grams }: { food: FoodItem; grams: number }) {
     ["f", "Gorduras", food.fatPer100g],
   ];
   return (
-    <span className="macro-dots">
+    <span className="sr-only">
       {macros.map(([key, label, per100]) => (
-        <span key={key} className={`macro-dot ${key}`}>
-          <span className="sr-only">{label} </span>
-          {fmtNumber((per100 * grams) / 100)} g
+        <span key={key}>
+          {label} {fmtNumber((per100 * grams) / 100)} g{" "}
         </span>
       ))}
     </span>
@@ -132,10 +131,7 @@ export function FoodRow({
           {item ? (
             <>
               <div className="food-in-row">
-                <span className="food-in-chip">
-                  <Check size={14} aria-hidden="true" />
-                  Na bandeja
-                </span>
+                <span className="sr-only">Na bandeja</span>
                 {variants.length > 1 && <PrepChips label={label} variants={variants} selected={selected} onSelect={onSelect} />}
               </div>
               {needsPortion && (

@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { stateFixture } from "../fixtures";
 import type { AppState } from "../../src/types";
 import { EVOLUCAO_TITLE } from "../../src/lib/copy";
+import { goTab } from "./home-nav";
 
 /**
  * Telas sob demanda (code splitting): um pedaço que não carrega (ex.: arquivo de uma versão
@@ -18,8 +19,12 @@ async function seed(page: Page, state: AppState) {
   ).toBeVisible();
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open("webfit-personal-v1", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("state");
+      const request = indexedDB.open("webfit-personal-v1", 2);
+      request.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!request.result.objectStoreNames.contains("state")) request.result.createObjectStore("state");
+        if (!request.result.objectStoreNames.contains("files")) request.result.createObjectStore("files");
+      };
       request.onsuccess = () => {
         const db = request.result;
         const tx = db.transaction("state", "readwrite");
@@ -39,10 +44,7 @@ async function seed(page: Page, state: AppState) {
 test("tela cujo arquivo não carrega mostra o aviso com Recarregar e volta ao Hoje", async ({ page }) => {
   await page.route(/\/assets\/ScreenAgente-[^/]+\.js$/, (route) => route.abort());
   await seed(page, stateFixture());
-  await page
-    .getByRole("navigation")
-    .getByRole("button", { name: "Meu agente", exact: true })
-    .click();
+  await goTab(page, "Meu agente");
   await expect(page.getByRole("heading", { name: "Esta tela não abriu" })).toBeVisible();
   await expect(page.getByRole("alert")).toContainText("Seus registros continuam salvos");
   await expect(page.getByRole("button", { name: "Recarregar" })).toBeVisible();
@@ -51,10 +53,7 @@ test("tela cujo arquivo não carrega mostra o aviso com Recarregar e volta ao Ho
   await page.getByRole("button", { name: "Voltar para Hoje" }).click();
   await expect(page.getByRole("heading", { name: "Olá, Pessoa." })).toBeVisible();
   // Outra tela sob demanda continua abrindo normalmente.
-  await page
-    .getByRole("navigation")
-    .getByRole("button", { name: "Evolução", exact: true })
-    .click();
+  await goTab(page, "Evolução");
   await expect(page.getByRole("heading", { name: EVOLUCAO_TITLE, level: 1 })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Esta tela não abriu" })).toHaveCount(0);
 });

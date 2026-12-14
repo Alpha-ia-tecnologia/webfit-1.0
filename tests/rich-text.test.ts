@@ -218,3 +218,20 @@ test("rótulo longo ou com cara de frase não vira metadado", () => {
   const [sentence] = parseRichText("**Parabéns!**: você registrou 5 dias");
   assert.equal(sentence.blocks[0].kind, "paragraph");
 });
+
+test("ocultar calorias: unidade antes do número, sinal colado e faixa também somem", () => {
+  const hide = (text: string) => visibleText(text, true);
+  assert.equal(hide("Calorias: 1.850"), "[calorias ocultas]");
+  assert.equal(hide("Energia (kcal): 520"), "[calorias ocultas]");
+  assert.equal(hide("kcal 1850"), "[calorias ocultas]");
+  assert.equal(hide("Valor energético: 250 kcal"), "[calorias ocultas]");
+  assert.equal(hide("calorias de 1800 a 2000"), "[calorias ocultas]");
+  assert.equal(hide("Meta de calorias 1.600 kcal/dia"), "Meta de [calorias ocultas]");
+  // O sinal sai junto (antes sobrava "+[calorias ocultas]").
+  assert.equal(hide("↑ +147 kcal hoje"), "↑ [calorias ocultas] hoje");
+  assert.equal(hide("déficit de -200 kcal"), "déficit de [calorias ocultas]");
+  // Quantidades de comida e outros nutrientes ficam.
+  assert.equal(hide("Coma 2 ovos e 150 g de arroz"), "Coma 2 ovos e 150 g de arroz");
+  assert.equal(hide("Proteína: 30 g"), "Proteína: 30 g");
+  assert.equal(hide("calorias, 3 porções"), "calorias, 3 porções");
+});

@@ -1,5 +1,4 @@
 import { AppText, Button, Sheet } from "@/components/ui";
-import { useThemeColors } from "@/theme/theme";
 import { fontSize } from "@/theme/tokens";
 
 type Props = {
@@ -13,7 +12,6 @@ type Props = {
 
 /** "Termos completos": o texto integral de um consentimento numa folha, fechada por "Entendi". */
 export function TermsSheet({ visible, label, terms, onClose }: Props) {
-  const colors = useThemeColors();
   return (
     <Sheet
       visible={visible}
@@ -21,10 +19,10 @@ export function TermsSheet({ visible, label, terms, onClose }: Props) {
       onClose={onClose}
       footer={<Button label="Entendi" wide onPress={onClose} />}
     >
-      <AppText weight={700} lineHeight={21}>
+      <AppText lineHeight={21}>
         {label}
       </AppText>
-      <AppText size={fontSize.sm} lineHeight={21} color={colors.text2}>
+      <AppText size={fontSize.md}>
         {terms}
       </AppText>
     </Sheet>

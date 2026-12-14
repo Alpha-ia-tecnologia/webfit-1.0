@@ -1,13 +1,13 @@
-import { ArrowRight, Flame, Utensils, type LucideIcon } from "lucide-react-native";
+import { ArrowRight, Flame, Utensils, type AppIcon } from "@/components/ui/icons";
 import { useWindowDimensions, View } from "react-native";
 import { adjustmentView, type AdjustmentView } from "@shared/lib/balance-explain";
 import { adjustmentExplain, type DailyTarget } from "@shared/lib/domain";
 import { fmtNumber } from "@shared/lib/format";
 import { balanceStatus, percentOf } from "@shared/lib/today";
 import { CareChips } from "@/components/espaco/care-chips";
-import { AppText, Sheet, StatusPill } from "@/components/ui";
+import { AppText, Sheet } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { Gauge } from "./gauge";
 
 /** Largura até a qual "Consumidas" e "Gasto estimado" ficam empilhados (o mesmo corte do web). */
@@ -43,24 +43,25 @@ export function BalanceExplain({
   return (
     <Sheet visible={visible} title="Como calculamos" onClose={onClose}>
       <View style={styles.rowBetween}>
-        <AppText heading size={fontSize.md} weight={800} accessibilityRole="header">
+        <AppText size={fontSize.base} accessibilityRole="header">
           Balanço energético
         </AppText>
-        <StatusPill label={status.label} tone={status.tone} />
+        <AppText size={fontSize.md} color={colors.muted}>
+          {status.label}
+        </AppText>
       </View>
       <Gauge percent={percent} label={label}>
-        <AppText heading size={fontSize["4xl"]} weight={800} tracking={-0.03} lineHeight={32}>
+        <AppText size={fontSize["5xl"]}>
           {fmtNumber(remaining === null ? consumed : Math.abs(remaining))}
         </AppText>
-        <AppText size={fontSize["2xs"]} weight={600} upper tracking={0.06} color={colors.muted} lineHeight={14}>
+        <AppText size={fontSize.sm} color={colors.muted}>
           {remaining === null ? "kcal consumidas" : remaining >= 0 ? "kcal restantes" : "kcal acima do planejado"}
         </AppText>
       </Gauge>
       <View style={[styles.stats, isNarrow && styles.statsStacked]}>
-        <Stat icon={Utensils} tone="sky" label="Consumidas" value={fmtNumber(consumed)} unit="kcal" />
+        <Stat icon={Utensils} label="Consumidas" value={fmtNumber(consumed)} unit="kcal" />
         <Stat
           icon={Flame}
-          tone="emerald"
           label={goals.expenditure !== null ? "Gasto estimado" : "Meta do dia"}
           value={
             goals.expenditure !== null
@@ -72,12 +73,12 @@ export function BalanceExplain({
           unit={goals.expenditure !== null || goals.calories !== null ? "kcal" : undefined}
         />
       </View>
-      <AppText size={fontSize.xs} color={colors.muted} lineHeight={19}>
+      <AppText size={fontSize.sm} color={colors.muted}>
         {goals.source}
         {goals.expenditure !== null ? " · gasto diário estimado pela fórmula de Mifflin-St Jeor." : "."}
       </AppText>
       {goals.note ? (
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={19}>
+        <AppText size={fontSize.sm} color={colors.muted}>
           {goals.note}
         </AppText>
       ) : null}
@@ -88,7 +89,7 @@ export function BalanceExplain({
 }
 
 /**
- * Ajuste dinâmico do dia (AdjustmentRows do web): `Meta-base 1.806 → hoje 1.953`, o delta em pílula com o
+ * Ajuste dinâmico do dia (AdjustmentRows do web): `Meta-base 1.806 → hoje 1.953`, o delta com o
  * motivo numa linha e, se houver, `Proteína +9 g`. Usado em "Como calculamos" e na folha do chip de ajuste do
  * Hoje; o leitor de tela recebe a frase inteira (`label`: adjustmentExplain ou a frase do ajuste).
  */
@@ -96,12 +97,12 @@ export function AdjustmentRows({ view, label: a11yLabel }: { view: AdjustmentVie
   const styles = useStyles();
   const colors = useThemeColors();
   const label = (text: string) => (
-    <AppText size={fontSize.xs} weight={600} color={colors.muted}>
+    <AppText size={fontSize.sm} color={colors.muted}>
       {text}
     </AppText>
   );
   const number = (text: string) => (
-    <AppText heading size={fontSize.md} weight={800} tracking={-0.02} style={styles.tabular}>
+    <AppText size={fontSize.lg} style={styles.tabular}>
       {text}
     </AppText>
   );
@@ -122,12 +123,10 @@ export function AdjustmentRows({ view, label: a11yLabel }: { view: AdjustmentVie
             {number(view.calories.target)}
           </View>
           <View style={styles.adjustRow}>
-            <View style={styles.delta}>
-              <AppText size={fontSize.xs} weight={700} style={styles.tabular}>
-                {`${view.calories.direction === "up" ? "↑" : "↓"} ${view.calories.delta}`}
-              </AppText>
-            </View>
-            <AppText size={fontSize.xs} color={colors.muted} lineHeight={18} style={styles.shrink}>
+            <AppText size={fontSize.md} style={styles.tabular}>
+              {`${view.calories.direction === "up" ? "↑" : "↓"} ${view.calories.delta}`}
+            </AppText>
+            <AppText size={fontSize.sm} color={colors.muted} style={styles.shrink}>
               {view.calories.why}
             </AppText>
           </View>
@@ -137,7 +136,7 @@ export function AdjustmentRows({ view, label: a11yLabel }: { view: AdjustmentVie
         <View style={styles.adjustRow}>
           {label("Proteína")}
           {number(view.protein.delta)}
-          <AppText size={fontSize.xs} color={colors.muted} lineHeight={18} style={styles.shrink}>
+          <AppText size={fontSize.sm} color={colors.muted} style={styles.shrink}>
             {view.protein.why}
           </AppText>
         </View>
@@ -146,38 +145,21 @@ export function AdjustmentRows({ view, label: a11yLabel }: { view: AdjustmentVie
   );
 }
 
-function Stat({
-  icon: Icon,
-  tone,
-  label,
-  value,
-  unit,
-}: {
-  icon: LucideIcon;
-  tone: "sky" | "emerald";
-  label: string;
-  value: string;
-  unit?: string;
-}) {
+function Stat({ icon: Icon, label, value, unit }: { icon: AppIcon; label: string; value: string; unit?: string }) {
   const styles = useStyles();
   const colors = useThemeColors();
-  const bg = tone === "sky" ? colors.skyTint : colors.chipOnTint;
-  const fg = tone === "sky" ? colors.sky700 : colors.green700;
   return (
     <View style={styles.stat}>
-      <View style={[styles.statIcon, { backgroundColor: bg }]}>
-        <Icon size={16} color={fg} />
-      </View>
-      <View style={styles.statCopy}>
-        <AppText size={fontSize["2xs"]} weight={600} upper tracking={0.06} color={colors.muted} lineHeight={12}>
+      <Icon size={22} color={colors.text} />
+      <View style={styles.shrink}>
+        <AppText size={fontSize.sm} color={colors.muted}>
           {label}
         </AppText>
-        <AppText heading size={fontSize.md} weight={800}>
+        <AppText size={fontSize.xl}>
           {value}
           {unit ? (
-            <AppText size={fontSize["2xs"]} color={colors.muted}>
-              {" "}
-              {unit}
+            <AppText size={fontSize.sm} color={colors.muted}>
+              {` ${unit}`}
             </AppText>
           ) : null}
         </AppText>
@@ -187,45 +169,20 @@ function Stat({
 }
 
 const useStyles = makeStyles((colors) => ({
-  rowBetween: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-    flexWrap: "wrap",
-  },
+  rowBetween: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12, flexWrap: "wrap" },
   stats: {
     flexDirection: "row",
-    gap: 8,
-    paddingTop: 14,
+    gap: 12,
+    paddingVertical: 14,
     borderTopWidth: 1,
-    borderTopColor: colors.borderSoft,
+    borderBottomWidth: 1,
+    borderColor: colors.borderSoft,
   },
   statsStacked: { flexDirection: "column" },
-  stat: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    padding: 10,
-    borderRadius: 16,
-    backgroundColor: colors.surface3,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    minWidth: 0,
-  },
-  statIcon: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  statCopy: { flexShrink: 1 },
-  // .balance-adjust: Meta-base → hoje, delta em pílula clara e o motivo embaixo.
-  adjust: { gap: 4, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: colors.surface2 },
+  stat: { flex: 1, flexDirection: "row", alignItems: "flex-start", gap: 10, minWidth: 0 },
+  // .balance-adjust: Meta-base → hoje, o delta e o motivo embaixo.
+  adjust: { gap: 4, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.borderSoft },
   adjustRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 4 },
-  delta: {
-    height: 24,
-    paddingHorizontal: 8,
-    borderRadius: radius.pill,
-    justifyContent: "center",
-    backgroundColor: colors.surface,
-  },
   tabular: { fontVariant: ["tabular-nums"] },
   shrink: { flexShrink: 1, minWidth: 0 },
 }));

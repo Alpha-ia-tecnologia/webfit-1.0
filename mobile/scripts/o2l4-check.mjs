@@ -1,11 +1,11 @@
-// Verificação da Onda 2 · Lote 4 (Diário e Hoje) no export web do app, a 390 e 360 px (e a semana do
+// Verificação da Onda 2 · Lote 4 (Diário e Hoje) no export web do app, a 390 e 360 px (e os dias do
 // Hoje a 320): faixa da semana (7 dias, anéis de presença, nomes acessíveis, deslizar ±7 dias,
-// calendário, Hoje → Diário), Diário
-// agrupado por refeição (subtotal só com 2+ registros, uma kcal por linha, "+" do grupo, pendentes,
-// "⋯" com Repetir/Excluir + Desfazer), uma linha de água (expandir, Excluir Água + Desfazer), bem-estar,
-// aplicações, busca em todo o histórico, faixa fixa do balanço, calorias ocultas, Hoje com linha do
-// tempo e um único atalho pendente, "Comece seu dia" num dia em branco, registro rápido (grade 3×2,
-// Aplicação só com caneta, Peso ±0,1 kg + Desfazer, Repetir + Desfazer, Foto do prato) e as datas
+// calendário), Diário
+// em linhas (subtotal só com 2+ registros, refeições por registrar na ordem do dia, linha que abre com
+// Editar/Repetir/Excluir/Adicionar + Desfazer), uma linha de água (10 copos, "+", registros ao abrir), bem-estar,
+// aplicações, busca em todo o histórico, faixa fixa do balanço, calorias ocultas, Hoje com os alimentos no prato
+// e os últimos 7 dias (que trocam a mesa e levam ao Diário), o cumprimento num dia em branco, registro rápido (grade 3×2, Aplicação só com caneta, Peso ±0,1 kg + Desfazer,
+// Repetir + Desfazer, Foto do prato) e as datas
 // (de volta ao Hoje, o registro rápido usa hoje). Fotografa as telas na pasta indicada.
 // Uso (na pasta mobile):
 //   node node_modules/expo/bin/cli export --platform web --output-dir dist/o2l4
@@ -18,13 +18,14 @@ import { DatabaseSync } from "node:sqlite";
 import { chromium, expect as baseExpect } from "@playwright/test";
 import { formatDate, localDate, localTime, mealTotals, shiftDate } from "../../src/lib/domain.ts";
 import { dayPeriod, mealSummary, mealWord } from "../../src/lib/diary-day.ts";
-import { fmtKcal } from "../../src/lib/format.ts";
+import { fmtKcal, fmtNumber } from "../../src/lib/format.ts";
 import { injectionDetail, injectionTitle } from "../../src/lib/injection.ts";
 import { defaultMealCategory } from "../../src/lib/meals.ts";
-import { humanDate, longDate, weekDays } from "../../src/lib/today.ts";
-import { palette } from "../../src/design/tokens.ts";
+import { humanDate, longDate } from "../../src/lib/today.ts";
+import { mesa } from "../../src/design/tokens.ts";
 import { diarySchema } from "../../src/types.ts";
 import { stateFixture } from "../../tests/fixtures.ts";
+import { goTab, openPastDay, openQuick, openWeek } from "./home-nav.mjs";
 
 const target = path.resolve(process.argv[2] ?? "dist/o2l4");
 const shots = path.resolve(process.argv[3] ?? path.join(target, "..", "o2l4-shots"));
@@ -63,8 +64,8 @@ const expect = baseExpect.configure({ timeout: 15000 });
 const browser = await chromium.launch({ channel: "chrome" });
 const today = localDate();
 const old = shiftDate(today, -3);
-/** Hoje mostra a semana de segunda a domingo: o dia anterior tocável é o primeiro desta semana (hoje, se for segunda). */
-const weekPast = weekDays(today).find((d) => d < today) ?? today;
+/** Um dos últimos 7 dias, na faixa do Hoje. */
+const weekPast = shiftDate(today, -2);
 const taco = JSON.parse(readFileSync(new URL("../../src/data/foods.json", import.meta.url), "utf8"));
 const food = (name) => {
   const found = taco.find((f) => f.name === name);
@@ -193,11 +194,11 @@ async function open(state, { width = 390, route = "/", ready } = {}) {
     throw Error("Arquivo SQLite de teste não encontrado");
   }, [...readFileSync(seedFile)]);
   await page.goto(url + route);
-  await expect(ready ? ready(page) : page.getByRole("group", { name: "Esta semana" })).toBeVisible({ timeout: 30000 });
+  await expect(ready ? ready(page) : page.getByTestId("one-stage")).toBeVisible({ timeout: 30000 });
   await page.waitForTimeout(600);
   return { page, context, errors };
 }
-const diaryReady = (page) => page.getByRole("heading", { name: "Meu diário", exact: true });
+const diaryReady = (page) => page.getByRole("heading", { name: "Diário", exact: true });
 
 /** Lê o estado gravado no SQLite do navegador (sai da tela: use no fim de um bloco). */
 async function readState(page, name) {
@@ -223,16 +224,19 @@ async function readState(page, name) {
 async function noSideScroll(page) {
   const problem = await page.evaluate(() => {
     const doc = document.documentElement.scrollWidth - window.innerWidth;
+    // O fio do dia rola por dentro, de propósito.
+    const isThread = (el) => !!el.closest('[data-testid="day-thread"]');
     if (doc > 0) return `documento ${doc}px`;
     for (const el of document.querySelectorAll("body *")) {
       const rect = el.getBoundingClientRect();
-      if (!rect.width || !rect.height) continue;
+      if (!rect.width || !rect.height || isThread(el)) continue;
       const style = getComputedStyle(el);
       if (style.visibility === "hidden" || style.opacity === "0") continue;
       if (rect.right > window.innerWidth + 1 || rect.left < -1)
         return `${el.tagName} ${(el.getAttribute("aria-label") ?? el.textContent ?? "").slice(0, 40)} ${Math.round(rect.left)}..${Math.round(rect.right)}`;
     }
     for (const el of document.querySelectorAll("div")) {
+      if (isThread(el)) continue;
       const style = getComputedStyle(el);
       if ((style.overflowX === "auto" || style.overflowX === "scroll") && el.scrollWidth - el.clientWidth > 1)
         return `rolagem interna ${el.scrollWidth - el.clientWidth}px`;
@@ -244,7 +248,8 @@ async function noSideScroll(page) {
 /** Nenhum "kcal"/"caloria" no texto visível nem nos nomes acessíveis. */
 async function noKcal(page, where) {
   const found = await page.evaluate(() => {
-    const text = document.body.innerText;
+    // "Calorias ocultas" é o que o leitor de tela ouve no lugar do total do Hoje.
+    const text = document.body.innerText.replace("Calorias ocultas", "");
     const labels = [...document.querySelectorAll("[aria-label]")].map((el) => el.getAttribute("aria-label")).join(" | ");
     const hit = (s) => {
       const m = /kcal|caloria/i.exec(s);
@@ -260,7 +265,7 @@ async function undo(page, message) {
 }
 /** Rola o conteúdo da tela com a roda do mouse (dy > 0 = para baixo), como um gesto de rolagem. */
 async function wheel(page, dy) {
-  await page.mouse.move(195, 560);
+  await page.mouse.move(195, 420); // dentro da lista mesmo na tela mais baixa, fora da barra de abas
   await page.mouse.wheel(0, dy);
   await page.waitForTimeout(450);
 }
@@ -285,13 +290,18 @@ const rgb = (hex) => {
   const n = parseInt(hex.slice(1), 16);
   return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
 };
-/** Data do Diário no cabeçalho: a data longa acima do título ("Quinta, 24 de setembro"), como o web. */
-const subtitle = (page, date) => page.getByText(longDate(date), { exact: true });
+/** O Diário está neste dia: ele vem marcado na semana e, se não for hoje, por extenso ao lado do título (como o web). */
+async function onDay(page, date) {
+  // As abas ficam montadas: a semana do Hoje tem os mesmos dias.
+  await expect(diaryWeek(page).getByTestId(`week-chip-${date}`)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(longDate(date), { exact: true })).toHaveCount(date === today ? 0 : 1);
+}
+/** A linha de um registro do Diário; tocar nela abre os fatos e as ações. */
+const line = (page, id) => page.getByTestId(`diary-entry-${id}`);
+const openLine = (page, id) => line(page, id).getByRole("button").first().click();
 const diaryWeek = (page) => page.getByRole("group", { name: "Escolher o dia" });
-const hojeWeek = (page) => page.getByRole("group", { name: "Esta semana" });
-const fab = (page) => page.getByRole("button", { name: "Registro rápido", exact: true });
-/** Fecha o menu "⋯" tocando fora dele (no canto, longe do menu). */
-const closeMenu = (page) => page.getByRole("button", { name: "Fechar menu", exact: true }).click({ position: { x: 8, y: 8 } });
+/** O cumprimento do dia em branco: a frase inteira é o botão. */
+const startLine = (page) => page.getByTestId("start-card").getByRole("button").first();
 /** Aplicação de hoje para quem usa caneta. */
 const INJECTION = {
   id: "inj-1",
@@ -333,129 +343,110 @@ async function shoot(page, file) {
     await expect(page.getByTestId(`week-chip-${shiftDate(today, -1)}`)).toHaveAttribute("aria-label", /^[a-zçá-]+, \d{1,2} de [a-zç]+$/);
     await expect(diaryWeek(page).getByRole("button", { name: "Hoje", exact: true })).toHaveCount(0);
   });
-  await check("semana (pontos do Diário): ponto verde só onde há registro, aro cinza nos outros dias, sem marca de falta", async () => {
-    // Fidelidade visual (conceito 03): a faixa do Diário troca o anel de 3 segmentos por um ponto de 6 px.
-    const dot = (date) => page.getByTestId(`week-dot-${date}`);
-    const cssOf = (locator, prop) => locator.evaluate((el, p) => getComputedStyle(el)[p], prop);
-    if ((await cssOf(dot(old), "backgroundColor")) !== rgb(palette.green500)) throw Error(`ponto do dia com refeição: ${await cssOf(dot(old), "backgroundColor")}`);
+  await check("semana (Diário): o dia aberto em amarelo e nenhuma marca de falta nos outros", async () => {
+    const circle = (date) => page.getByTestId(`week-chip-${date}`).evaluate((el) => getComputedStyle(el.lastElementChild).backgroundColor);
+    if ((await circle(today)) !== rgb(mesa.sun)) throw Error(`dia aberto: ${await circle(today)}`);
     const yesterday = shiftDate(today, -1);
-    if ((await cssOf(dot(yesterday), "backgroundColor")) !== "rgba(0, 0, 0, 0)") throw Error("dia sem registro não deveria ter ponto cheio");
-    if ((await cssOf(dot(yesterday), "borderTopColor")) !== rgb(palette.slate300)) throw Error(`aro: ${await cssOf(dot(yesterday), "borderTopColor")}`);
+    if ((await circle(yesterday)) !== "rgba(0, 0, 0, 0)") throw Error(`outro dia: ${await circle(yesterday)}`);
     const empty = await page.getByTestId(`week-chip-${yesterday}`).evaluate((el) => el.innerText);
-    // Só símbolos de falta ou um "x" solto; "SEX" (sexta) não conta.
     if (/[×✕✗]|\bx\b/i.test(empty.replace(/\d/g, ""))) throw Error(`marca de falta: ${empty}`);
   });
-  await check("semana: dia escolhido com aria-pressed=true na pílula azul-marinho; os outros false", async () => {
+  await check("semana: dia escolhido com aria-pressed=true; os outros false", async () => {
     await expect(page.getByTestId(`week-chip-${today}`)).toHaveAttribute("aria-pressed", "true");
     await expect(diaryWeek(page).locator('[aria-pressed="false"]')).toHaveCount(6);
-    const pill = await page.getByTestId(`week-chip-${today}`).evaluate((el) => getComputedStyle(el).backgroundColor);
-    if (pill !== rgb(palette.navy)) throw Error(`pílula ${pill}`);
   });
-  await check("diário: grupos Café da manhã e Almoço como títulos, na ordem do dia", async () => {
-    const titles = await page.getByTestId("diary-group").evaluateAll((els) => els.map((el) => el.querySelector('[role="heading"]')?.textContent));
-    if (titles.join("|") !== "Café da manhã|Almoço") throw Error(titles.join("|"));
+  await check("diário: uma linha por refeição, na ordem do dia, com as que faltam no meio", async () => {
+    const names = await page
+      .getByRole("button", { name: /^(Adicionar (café|lanche|almoço|jantar)|Café da manhã, |1[0-9]:\d{2}, )/ })
+      .evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+    const kcal = (m) => fmtKcal(m.calories);
+    const expected = [
+      `Café da manhã, 07:30, ${mealSummary(MEALS.cafe).sentence}, ${kcal(MEALS.cafe)}`,
+      "Adicionar lanche da manhã",
+      `12:00, ${mealSummary(MEALS.almoco1).sentence}, ${kcal(MEALS.almoco1)}`,
+      `12:40, ${mealSummary(MEALS.almoco2).sentence}, ${kcal(MEALS.almoco2)}`,
+      "Adicionar lanche da tarde",
+      "Adicionar jantar",
+    ];
+    if (names.join("|") !== expected.join("|")) throw Error(names.join("|"));
   });
-  await check("diário: subtotal em todo grupo (conceito 03); o do Almoço soma os 2 registros", async () => {
-    await expect(page.getByTestId("diary-subtotal")).toHaveCount(2);
-    await expect(page.getByTestId("diary-subtotal").nth(0)).toHaveText(fmtKcal(MEALS.cafe.calories));
-    await expect(page.getByTestId("diary-subtotal").nth(1)).toHaveText(fmtKcal(MEALS.almoco1.calories + MEALS.almoco2.calories));
+  await check("diário: subtotal só no Almoço, que tem 2 registros", async () => {
+    await expect(page.getByTestId("diary-group")).toHaveCount(1);
+    await expect(page.getByTestId("diary-group").getByRole("heading", { name: "Almoço", exact: true })).toBeVisible();
+    await expect(page.getByTestId("diary-subtotal")).toHaveText(fmtNumber(MEALS.almoco1.calories + MEALS.almoco2.calories));
   });
-  await check("diário: kcal na linha só com 2 registros (com um, o subtotal já é o número dele)", async () => {
-    for (const m of [MEALS.cafe, MEALS.almoco1, MEALS.almoco2])
-      await expect(page.getByText(fmtKcal(m.calories), { exact: true })).toHaveCount(1);
-  });
-  await check('diário: tocar a linha edita ("Editar Almoço" ×2, "Editar Café da manhã" ×1)', async () => {
-    await expect(page.getByRole("button", { name: "Editar Almoço", exact: true })).toHaveCount(2);
-    await expect(page.getByRole("button", { name: "Editar Café da manhã", exact: true })).toHaveCount(1);
-  });
-  await check("diário: a refeição em frase (conceito 03, D6) e barra P/C/G de 5 px por linha (112×5)", async () => {
-    const summary = mealSummary(MEALS.almoco1);
-    await expect(page.getByText(summary.sentence, { exact: true })).toBeVisible();
-    await expect(page.getByTestId("macro-split")).toHaveCount(3);
-    const height = await page.getByTestId("macro-split").first().evaluate((el) => el.getBoundingClientRect().height);
-    if (Math.round(height) !== 5) throw Error(`altura ${height}`);
-  });
-  await check('diário: "+" do grupo com "Adicionar ao almoço" e "Adicionar ao café da manhã"', async () => {
-    await expect(page.getByRole("button", { name: "Adicionar ao almoço", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Adicionar ao café da manhã", exact: true })).toBeVisible();
-  });
-  await check('diário: pendentes só para refeições sem registro ("Adicionar lanche" e "Adicionar jantar")', async () => {
-    const pending = page.getByRole("group", { name: "Adicionar refeição" }).getByRole("button");
-    const names = await pending.evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
-    if (names.join("|") !== "Adicionar lanche|Adicionar jantar") throw Error(names.join("|"));
+  await check("diário: a comida em desenhos; aberta, a linha diz por extenso, com horário e proteína", async () => {
+    const row = line(page, "cafe");
+    if ((await row.locator("svg").count()) < 2) throw Error("sem desenhos");
+    await expect(row.getByText(mealSummary(MEALS.cafe).sentence, { exact: true })).toHaveCount(0);
+    await openLine(page, "cafe");
+    await expect(row.getByRole("button").first()).toHaveAttribute("aria-expanded", "true");
+    await expect(row.getByText(mealSummary(MEALS.cafe).sentence, { exact: true })).toBeVisible();
+    await expect(row.getByText("07:30", { exact: true })).toBeVisible();
+    await expect(row.getByText(/^\d+ g de proteína$/)).toBeVisible();
+    for (const name of ["Editar Café da manhã das 07:30", "Repetir agora: Café da manhã das 07:30", "Excluir Café da manhã das 07:30", "Adicionar ao café da manhã"])
+      await expect(row.getByRole("button", { name, exact: true })).toBeVisible();
+    await openLine(page, "cafe");
   });
   await check("diário: sem as abas de filtro antigas nem a pílula do agente", async () => {
     await expect(page.getByText("Conversar com o agente")).toHaveCount(0);
     await expect(page.getByRole("tablist", { name: "Filtrar registros" })).toHaveCount(0);
     await expect(page.getByRole("tab", { name: "Refeições", exact: true })).toHaveCount(0);
   });
-  await check('água: "0,75 / 2 L" com os copos (3 de 10) e "+ 250 ml" soma no dia aberto', async () => {
-    await expect(page.getByTestId("diary-water-total")).toHaveText("0,75");
-    await expect(page.getByText("0,75 / 2 L", { exact: true })).toBeVisible();
-    await expect(page.getByRole("img", { name: "3 de 10 copos, 0,75 de 2 L", exact: true })).toBeVisible();
+  await check('água: 10 copos, 750 ml, e o "+" soma 250 ml no dia aberto', async () => {
+    await expect(page.getByTestId("diary-water-total")).toHaveText("750");
+    await expect(page.getByRole("button", { name: "Água, 750 de 2.000 ml", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Adicionar 250 ml de água", exact: true }).click();
-    await expect(page.getByTestId("diary-water-total")).toHaveText("1");
-    await expect(page.getByRole("img", { name: "5 de 10 copos, 1 de 2 L", exact: true })).toBeVisible();
+    await expect(page.getByTestId("diary-water-total")).toHaveText("1.000");
+    await expect(page.getByRole("button", { name: "Água, 1.000 de 2.000 ml", exact: true })).toBeVisible();
     await expect(toastWith(page, "+250 ml registrados.").getByRole("button", { name: "Desfazer", exact: true })).toBeVisible();
   });
-  await check('água: expandir mostra cada registro com o "⋯" (Editar e Excluir)', async () => {
-    const toggle = page.getByRole("button", { name: "Registros de água (3)", exact: true });
+  await check("água: abrir a linha mostra cada registro (com Editar e Excluir) e o outro volume", async () => {
+    const toggle = page.getByRole("button", { name: "Água, 1.000 de 2.000 ml", exact: true });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await expect(page.getByRole("button", { name: /^Mais ações: Água das \d{2}:\d{2}$/ })).toHaveCount(3);
-    await page.getByRole("button", { name: "Mais ações: Água das 08:00", exact: true }).click();
-    for (const name of ["Editar", "Excluir"]) await expect(page.getByRole("menu").getByRole("menuitem", { name, exact: true })).toBeVisible();
-    await closeMenu(page);
+    for (const verb of ["Editar", "Excluir"])
+      await expect(page.getByRole("button", { name: new RegExp(`^${verb} água das \\d{2}:\\d{2}$`) })).toHaveCount(3);
+    await expect(page.getByRole("button", { name: "Outro volume de água", exact: true })).toBeVisible();
   });
-  await check('água: "⋯" Excluir tira do total e "Desfazer" devolve', async () => {
+  await check('água: Excluir tira do total e "Desfazer" devolve', async () => {
     // O registro de 500 ml pelo id: a posição na lista depende da hora em que a checagem roda.
-    await page.getByTestId("diary-entry-agua-2").getByRole("button", { name: "Mais ações: Água das 10:00", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Excluir", exact: true }).click();
-    await expect(page.getByTestId("diary-water-total")).toHaveText("0,5");
+    await line(page, "agua-2").getByRole("button", { name: "Excluir água das 10:00", exact: true }).click();
+    await expect(page.getByTestId("diary-water-total")).toHaveText("500");
     await undo(page, "Registro excluído; totais atualizados.");
     await expect(page.getByText("Registro restaurado.", { exact: true })).toBeVisible();
-    await expect(page.getByTestId("diary-water-total")).toHaveText("1");
+    await expect(page.getByTestId("diary-water-total")).toHaveText("1.000");
   });
-  await check('bem-estar: título "Bem" (sem anotação), barra "Humor 4 de 5", "7 h" de sono, "⋯" e "Registrar bem-estar"', async () => {
-    const row = page.getByTestId("diary-entry-bem-1");
-    await expect(row.getByText("Bem", { exact: true })).toBeVisible();
-    await expect(row.getByRole("img", { name: "Humor 4 de 5, Bem", exact: true })).toBeVisible();
+  await check('bem-estar: "Bem" com 7 h de sono; aberta, a linha edita, exclui e adiciona outro', async () => {
+    const row = line(page, "bem-1");
+    await expect(row.getByRole("button", { name: "Bem, 09:00, 7 h de sono", exact: true })).toBeVisible();
     await expect(row.getByText("7 h de sono", { exact: true })).toBeVisible();
-    await row.getByRole("button", { name: "Mais ações: Bem-estar das 09:00", exact: true }).click();
-    for (const name of ["Editar", "Excluir"]) await expect(page.getByRole("menu").getByRole("menuitem", { name, exact: true })).toBeVisible();
-    await closeMenu(page);
-    await page.getByRole("button", { name: "Registrar bem-estar", exact: true }).click();
+    await openLine(page, "bem-1");
+    for (const name of ["Editar bem-estar das 09:00", "Excluir bem-estar das 09:00"])
+      await expect(row.getByRole("button", { name, exact: true })).toBeVisible();
+    await row.getByRole("button", { name: "Adicionar outro registro de bem-estar", exact: true }).click();
     await expect(sheetTitle(page, "Registrar bem-estar")).toBeVisible();
     await closeSheet(page, "Registrar bem-estar");
   });
-  await check("diário: sem injeções para quem não usa caneta", async () => {
-    await expect(page.getByRole("heading", { name: "Medicação injetável", exact: true })).toHaveCount(0);
+  await check("diário: sem aplicações para quem não usa caneta", async () => {
+    await expect(page.getByRole("button", { name: /aplicação/i })).toHaveCount(0);
   });
-  await check('"⋯": Editar, "Repetir agora" (hoje) e Excluir', async () => {
-    await page.getByRole("button", { name: "Mais ações: Almoço das 12:40", exact: true }).click();
-    const menu = page.getByRole("menu");
-    for (const name of ["Editar", "Repetir agora", "Excluir"]) await expect(menu.getByRole("menuitem", { name, exact: true })).toBeVisible();
-    await closeMenu(page);
-    await expect(page.getByRole("menu")).toHaveCount(0);
-  });
-  await check('"⋯" Excluir remove a linha e "Desfazer" devolve', async () => {
-    await page.getByRole("button", { name: "Mais ações: Almoço das 12:40", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Excluir", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Editar Almoço", exact: true })).toHaveCount(1);
-    // O grupo continua com subtotal (agora o do registro que ficou).
-    await expect(page.getByTestId("diary-subtotal")).toHaveCount(2);
-    await expect(page.getByTestId("diary-subtotal").nth(1)).not.toHaveText(fmtKcal(MEALS.almoco1.calories + MEALS.almoco2.calories));
+  await check('Excluir remove a linha (sem subtotal para o registro que fica) e "Desfazer" devolve', async () => {
+    await openLine(page, "almoco-2");
+    await page.getByRole("button", { name: "Excluir Almoço das 12:40", exact: true }).click();
+    await expect(line(page, "almoco-2")).toHaveCount(0);
+    await expect(page.getByTestId("diary-subtotal")).toHaveCount(0);
     await undo(page, "Registro excluído; totais atualizados.");
-    await expect(page.getByRole("button", { name: "Editar Almoço", exact: true })).toHaveCount(2);
+    await expect(line(page, "almoco-2")).toBeVisible();
+    await expect(page.getByTestId("diary-subtotal")).toHaveCount(1);
   });
-  await check('"⋯" Repetir agora registra hoje em um toque e "Desfazer" tira', async () => {
-    // Só os "⋯" das refeições (água e bem-estar também têm o seu). "Repetir agora" usa a categoria da
-    // hora (defaultMealCategory): fora das janelas das refeições, à noite ou de madrugada, vira "Ceia".
-    const rows = page.getByRole("button", { name: /^Mais ações: (Café da manhã|Almoço|Lanche|Jantar|Ceia) das / });
+  await check('"Repetir agora" registra hoje em um toque e "Desfazer" tira', async () => {
+    // A categoria vem da hora (defaultMealCategory): conta as linhas de refeição pelo horário no nome.
+    const rows = page.getByTestId(/^diary-entry-/).filter({ has: page.getByRole("button", { name: /\d{2}:\d{2}, .+ kcal$/ }) });
     await expect(rows).toHaveCount(3);
-    await page.getByRole("button", { name: "Mais ações: Café da manhã das 07:30", exact: true }).click();
-    await page.getByRole("menuitem", { name: "Repetir agora", exact: true }).click();
+    await openLine(page, "cafe");
+    await page.getByRole("button", { name: "Repetir agora: Café da manhã das 07:30", exact: true }).click();
     const message = page.getByText(/^Refeição registrada: .+, hoje às \d{2}:\d{2}\.$/);
     await expect(message).toBeVisible();
     await expect(rows).toHaveCount(4);
@@ -463,27 +454,24 @@ async function shoot(page, file) {
     await expect(rows).toHaveCount(3);
   });
   await shoot(page, "390-diario.png");
-  await check("balanço: [Meta] − [Consumido] = [Restam] com a frase para o leitor de tela", async () => {
+  await check('balanço: "1.234 kcal restantes de 1.800"; tocar no número abre a conta', async () => {
     const consumed = MEALS.cafe.calories + MEALS.almoco1.calories + MEALS.almoco2.calories;
-    const spoken = `Meta de 1.800 kcal menos ${consumed.toLocaleString("pt-BR")} kcal consumidas: restam ${(1800 - consumed).toLocaleString("pt-BR")} kcal.`;
-    await expect(page.getByLabel(spoken, { exact: true })).toBeVisible();
-    for (const word of ["Meta", "Consumido", "Restam"]) await expect(page.getByText(word, { exact: true })).toBeVisible();
-  });
-  await check('balanço: "(i) Como calculamos" abre o mesmo painel do Hoje', async () => {
-    await page.getByRole("button", { name: "Como calculamos", exact: true }).click();
+    const left = page.getByTestId("diary-left");
+    await expect(left).toHaveAttribute("aria-label", `${fmtNumber(1800 - consumed)} kcal restantes de 1.800. Como calculamos`);
+    await left.click();
     await expect(page.getByRole("heading", { name: "Balanço energético", exact: true })).toBeVisible();
     await closeSheet(page, "Como calculamos");
     await expect(page.getByRole("heading", { name: "Balanço energético", exact: true })).toHaveCount(0);
   });
-  await check("faixa: 56 px com kcal restantes e P/C/G aparece só depois de rolar", async () => {
+  await check("faixa: 48 px com kcal restantes e P/C/G aparece só depois de rolar", async () => {
     await expect(page.getByTestId("diary-band")).toHaveCount(0);
     await wheel(page, 700);
     const band = page.getByTestId("diary-band");
     await expect(band).toBeVisible();
     await expect(band).toContainText("kcal restantes");
-    for (const part of ["Prot", "Carb", "Gord"]) await expect(band).toContainText(part);
+    if ((await band.locator("svg").count()) < 3) throw Error("sem os três macros");
     const box = await band.boundingBox();
-    if (Math.round(box.height) !== 56) throw Error(`altura ${box.height}`);
+    if (Math.round(box.height) !== 48) throw Error(`altura ${box.height}`);
   });
   await shoot(page, "390-diario-faixa.png");
   await check("faixa: some ao voltar ao topo", async () => {
@@ -500,48 +488,36 @@ async function shoot(page, file) {
   await check("busca: escolher o resultado abre o dia dele e rola até o registro destacado", async () => {
     await page.getByRole("button", { name: /^Jantar, .+, às 20:00$/ }).click();
     await expect(sheetTitle(page, "Buscar no diário")).toHaveCount(0);
-    await expect(subtitle(page, old)).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Jantar", exact: true })).toBeVisible();
+    await onDay(page, old);
+    await expect(page.getByRole("heading", { name: /^Jantar, 20:00, / })).toBeVisible();
     await expect(page.getByTestId("diary-entry-jantar-antigo")).toBeInViewport();
     await expect(page.getByTestId(`week-chip-${old}`)).toHaveAttribute("aria-pressed", "true");
   });
-  await check('dia anterior: o "⋯" diz "Repetir hoje"', async () => {
-    await page.getByRole("button", { name: "Mais ações: Jantar das 20:00", exact: true }).click();
-    await expect(page.getByRole("menuitem", { name: "Repetir hoje", exact: true })).toBeVisible();
-    await closeMenu(page);
-    await expect(page.getByRole("menu")).toHaveCount(0);
+  await check('dia anterior: a linha aberta diz "Repetir hoje"', async () => {
+    await openLine(page, "jantar-antigo");
+    await expect(page.getByRole("button", { name: "Repetir hoje: Jantar das 20:00", exact: true })).toBeVisible();
   });
   await check("semana: deslizar para a direita volta 7 dias; para a esquerda avança, sem passar de hoje", async () => {
     await swipe(page, diaryWeek(page), 140);
-    await expect(subtitle(page, shiftDate(old, -7))).toBeVisible();
+    await onDay(page, shiftDate(old, -7));
     await swipe(page, diaryWeek(page), -140);
-    await expect(subtitle(page, old)).toBeVisible();
+    await onDay(page, old);
     await swipe(page, diaryWeek(page), -140);
-    await expect(subtitle(page, today)).toBeVisible();
+    await onDay(page, today);
     await swipe(page, diaryWeek(page), -140);
-    await expect(subtitle(page, today)).toBeVisible();
+    await onDay(page, today);
   });
   await check('semana: tocar um dia abre esse dia; "Escolher data no calendário" abre as rodas', async () => {
     await page.getByTestId(`week-chip-${old}`).click();
-    await expect(subtitle(page, old)).toBeVisible();
+    await onDay(page, old);
     await page.getByRole("button", { name: "Escolher data no calendário", exact: true }).click();
     await expect(sheetTitle(page, "Data dos registros")).toBeVisible();
     await expect(page.getByRole("button", { name: "Confirmar data", exact: true })).toBeVisible();
     await closeSheet(page, "Data dos registros");
   });
-  await check("registro rápido aberto no Diário usa o dia aberto (Água com a data dele)", async () => {
-    await fab(page).click();
-    await expect(sheetTitle(page, "Registro rápido")).toBeVisible();
-    await page.getByRole("button", { name: "Água", exact: true }).click();
-    // Data e horário ficam recolhidos em "Hoje · agora ▸ alterar" (HOJE-03).
-    await page.getByRole("button", { name: "Alterar data e horário", exact: true }).click();
-    await expect(page.getByRole("button", { name: `Data: ${formatDate(old)}`, exact: true })).toBeVisible();
-    await expect(page.getByLabel("Volume (ml)", { exact: true })).toBeVisible();
-    await closeSheet(page, "Registrar água");
-  });
   await check('pendente "Adicionar jantar" (hoje) abre a refeição já como Jantar', async () => {
     await page.getByTestId(`week-chip-${today}`).click();
-    await expect(subtitle(page, today)).toBeVisible();
+    await onDay(page, today);
     await page.getByRole("button", { name: "Adicionar jantar", exact: true }).click();
     await expect(page.getByRole("button", { name: /^Jantar, Hoje, \d{2}:\d{2} — alterar tipo, data ou horário$/ })).toBeVisible({ timeout: 20000 });
   });
@@ -559,37 +535,25 @@ async function shoot(page, file) {
 // ---------- Hoje (390 px): semana, linha do tempo, datas e registro rápido ----------
 {
   const { page, context, errors } = await open(richState());
-  await check('hoje: semana "Esta semana" (segunda a domingo) com 7 dias e o dia de hoje escolhido', async () => {
-    await expect(hojeWeek(page).getByRole("button")).toHaveCount(7);
-    await expect(hojeWeek(page).getByTestId(`week-chip-${today}`)).toHaveAttribute("aria-label", /^Hoje, .+, com água, refeição e combinado$/);
+  await check("hoje: a semana em sete pratos, com o dia de hoje escolhido e o que ele teve", async () => {
+    const week = await openWeek(page);
+    await expect(week).toHaveAttribute("aria-valuemax", "7");
+    await expect(week).toHaveAttribute("aria-valuenow", "7");
+    await expect(week).toHaveAttribute("aria-valuetext", /^Hoje/);
+    await page.getByRole("button", { name: "Voltar à mesa", exact: true }).click();
+    await expect(week).toHaveCount(0);
   });
-  await check("hoje: com registros, o Resumo do dia aparece (não o \"Comece seu dia\")", async () => {
-    await expect(page.getByRole("heading", { name: "Comece seu dia", exact: true })).toHaveCount(0);
+  await check("hoje: com registros, a fala do dia aparece (não o cumprimento)", async () => {
+    await expect(page.getByTestId("start-card")).toHaveCount(0);
     await expect(page.getByTestId("next-step")).toBeVisible();
   });
-  await check("hoje: linha do tempo com horário, tipo, resumo e kcal; editar pela linha", async () => {
-    const timeline = page.getByTestId("meals-timeline");
-    await timeline.scrollIntoViewIfNeeded();
-    for (const m of [MEALS.cafe, MEALS.almoco1, MEALS.almoco2]) {
-      await expect(timeline.getByText(m.time, { exact: true })).toBeVisible();
-      await expect(timeline.getByText(mealSummary(m).sentence, { exact: true })).toBeVisible();
-      // KcalStat do cartão (conceito 01): "223" sobre "kcal", com o nome acessível "223 kcal".
-      await expect(timeline.getByLabel(fmtKcal(m.calories), { exact: true })).toBeVisible();
-    }
-    await expect(timeline.getByRole("button", { name: "Editar Almoço", exact: true })).toHaveCount(2);
-    await expect(timeline.getByRole("button", { name: "Editar Café da manhã", exact: true })).toHaveCount(1);
-  });
-  await check('hoje: um único atalho pendente ("Jantar · 19:00 + Adicionar") e o atalho "Diário"', async () => {
-    const timeline = page.getByTestId("meals-timeline");
-    const slots = timeline.getByRole("button", { name: /^Adicionar / });
-    await expect(slots).toHaveCount(1);
-    await expect(slots).toHaveAttribute("aria-label", "Adicionar jantar");
-    await expect(timeline.getByText("19:00", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Ver todas no Diário", exact: true })).toBeVisible();
+  await check("hoje: cada refeição comida vira um alimento no fio do dia, com o horário no nome", async () => {
+    const names = await page.getByTestId("day-thread").getByRole("button").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")));
+    for (const word of ["Café da manhã", "Almoço"]) if (!names.some((name) => name.startsWith(`${word}, `))) throw Error(names.join(" | "));
   });
   await shoot(page, "390-hoje.png");
   await check("registro rápido: folha com Refeição, Foto do prato, Água, Bem-estar e Peso (sem Aplicação)", async () => {
-    await fab(page).click();
+    await openQuick(page);
     await expect(sheetTitle(page, "Registro rápido")).toBeVisible();
     for (const name of ["Refeição", "Foto do prato", "Água", "Bem-estar", "Peso"])
       await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
@@ -611,18 +575,17 @@ async function shoot(page, file) {
   });
   await shoot(page, "390-registro-rapido.png");
   await check('registro rápido: "Repetir agora" registra hoje em um toque e "Desfazer" tira', async () => {
-    // Refeições do dia na linha do tempo: um "Editar …" por registro (o conceito tirou a contagem "N registradas").
-    const mealRows = page.getByTestId("meals-timeline").getByRole("button", { name: /^Editar / });
+    const total = page.getByTestId("calories-total");
+    const before = await total.innerText();
     await page.getByRole("button", { name: /^Repetir agora: / }).first().click();
     await expect(sheetTitle(page, "Registro rápido")).toHaveCount(0);
-    const message = page.getByText(/^Refeição registrada: .+, hoje às \d{2}:\d{2}\.$/);
-    await expect(message).toBeVisible();
-    await expect(mealRows).toHaveCount(4);
-    await message.locator("xpath=..").getByRole("button", { name: "Desfazer", exact: true }).click();
-    await expect(mealRows).toHaveCount(3);
+    await expect(total).not.toHaveText(before);
+    // Com a mesa limpa o agente comenta no balão, e o "Desfazer" fica no fio do dia, ao lado do registro.
+    await page.getByTestId("thread-undo").click();
+    await expect(total).toHaveText(before);
   });
   await check("peso: começa no último peso (72), ±0,1 kg e mostra só o valor", async () => {
-    await fab(page).click();
+    await openQuick(page);
     await page.getByRole("button", { name: "Peso", exact: true }).click();
     const weight = page.getByLabel("Peso em kg", { exact: true });
     await expect(weight).toHaveValue("72");
@@ -641,35 +604,30 @@ async function shoot(page, file) {
     await undo(page, "Peso salvo: 72,1 kg.");
     await expect(page.getByText("Peso desfeito.", { exact: true })).toBeVisible();
   });
-  await check("hoje: tocar um dia da semana abre o Diário nesse dia", async () => {
-    await hojeWeek(page).getByTestId(`week-chip-${weekPast}`).click();
+  await check("hoje: na semana, o dia escolhido abre no Diário", async () => {
+    await openPastDay(page, 2);
     await expect(diaryReady(page)).toBeVisible();
-    await expect(subtitle(page, weekPast)).toBeVisible();
+    await onDay(page, weekPast);
   });
   await check("datas: depois de ver um dia antigo, de volta ao Hoje, o registro rápido de água usa hoje", async () => {
-    await page.getByRole("tab", { name: "Hoje", exact: true }).click();
-    await expect(hojeWeek(page)).toBeVisible();
-    await fab(page).click();
+    await goTab(page, "Hoje");
+    await expect(page.getByTestId("one-stage")).toBeVisible();
+    await openQuick(page);
     await page.getByRole("button", { name: "Água", exact: true }).click();
-    await page.getByRole("button", { name: "Alterar data e horário", exact: true }).click();
+    await page.getByRole("button", { name: /^Data e horário: / }).click();
     await expect(page.getByRole("button", { name: `Data: ${formatDate(today)}`, exact: true })).toBeVisible();
     await closeSheet(page, "Registrar água");
   });
   await check("datas: voltar ao Hoje descarta o dia aberto no Diário (a aba Diário reabre em hoje)", async () => {
-    await hojeWeek(page).getByTestId(`week-chip-${weekPast}`).click();
-    await expect(subtitle(page, weekPast)).toBeVisible();
-    await page.getByRole("tab", { name: "Hoje", exact: true }).click();
-    await expect(hojeWeek(page)).toBeVisible();
-    await page.getByRole("tab", { name: "Diário", exact: true }).click();
+    await openPastDay(page, 2);
+    await onDay(page, weekPast);
+    await goTab(page, "Hoje");
+    await expect(page.getByTestId("one-stage")).toBeVisible();
+    await goTab(page, "Diário");
     await expect(diaryReady(page)).toBeVisible();
-    await expect(subtitle(page, today)).toBeVisible();
-    await page.getByRole("tab", { name: "Hoje", exact: true }).click();
-    await expect(hojeWeek(page)).toBeVisible();
-  });
-  await check('datas: "Diário" (Ver todas no Diário) abre o Diário em hoje (o Diário não guarda o dia antigo)', async () => {
-    await page.getByRole("button", { name: "Ver todas no Diário", exact: true }).click();
-    await expect(diaryReady(page)).toBeVisible();
-    await expect(subtitle(page, today)).toBeVisible();
+    await onDay(page, today);
+    await goTab(page, "Hoje");
+    await expect(page.getByTestId("one-stage")).toBeVisible();
   });
   await check("hoje (390): sem erros de página nem de console", async () => {
     if (errors.length) throw Error(errors.join(" | "));
@@ -688,7 +646,7 @@ async function shoot(page, file) {
     injections: [INJECTION],
   }));
   await check('caneta: registro rápido com "Aplicação" (6 atalhos em 3×2)', async () => {
-    await fab(page).click();
+    await openQuick(page);
     await expect(page.getByRole("button", { name: "Aplicação", exact: true })).toBeVisible();
     const [peso, aplicacao] = [
       await page.getByRole("button", { name: "Peso", exact: true }).boundingBox(),
@@ -701,25 +659,25 @@ async function shoot(page, file) {
     await expect(page.getByRole("heading", { name: "Seringa e dose", exact: true })).toBeVisible({ timeout: 20000 });
     await page.getByRole("button", { name: "Voltar", exact: true }).click();
   });
-  await check('caneta: Diário com a aplicação como título, detalhe e "Registrar aplicação"', async () => {
+  await check('caneta: Diário com a aplicação numa linha (remédio, dose e local)', async () => {
     await page.goto(url + "/diario");
     await expect(diaryReady(page)).toBeVisible({ timeout: 30000 });
-    await expect(page.getByRole("heading", { name: "Medicação injetável", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: INJ_TITLE, exact: true })).toBeVisible();
-    await expect(page.getByText(injectionDetail(INJECTION), { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: `Mais ações: aplicação ${INJ_TITLE}`, exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Registrar aplicação", exact: true })).toBeVisible();
+    const row = line(page, INJECTION.id);
+    await expect(row.getByRole("button", { name: `${INJ_TITLE}, ${injectionDetail(INJECTION)}, 08:30`, exact: true })).toBeVisible();
+    await expect(row.getByText(injectionDetail(INJECTION), { exact: true })).toBeVisible();
   });
-  await check('caneta: "⋯" Excluir a aplicação + "Desfazer"', async () => {
-    await page.getByRole("button", { name: `Mais ações: aplicação ${INJ_TITLE}`, exact: true }).click();
-    await page.getByRole("menuitem", { name: "Excluir", exact: true }).click();
-    await expect(page.getByRole("heading", { name: INJ_TITLE, exact: true })).toHaveCount(0);
+  await check('caneta: a linha aberta edita, exclui (com "Desfazer") e registra outra', async () => {
+    await openLine(page, INJECTION.id);
+    for (const name of [`Editar aplicação ${INJ_TITLE}`, "Registrar outra aplicação"])
+      await expect(page.getByRole("button", { name, exact: true })).toBeVisible();
+    await page.getByRole("button", { name: `Excluir aplicação ${INJ_TITLE}`, exact: true }).click();
+    await expect(line(page, INJECTION.id)).toHaveCount(0);
     await undo(page, "Aplicação excluída.");
-    await expect(page.getByRole("heading", { name: INJ_TITLE, exact: true })).toBeVisible();
+    await expect(line(page, INJECTION.id)).toBeVisible();
   });
   await check('"Foto do prato" → Galeria abre uma refeição nova com a foto anexada', async () => {
-    await page.getByRole("tab", { name: "Hoje", exact: true }).click();
-    await fab(page).click();
+    await goTab(page, "Hoje");
+    await openQuick(page);
     await page.getByRole("button", { name: "Foto do prato", exact: true }).click();
     await expect(sheetTitle(page, "Foto do prato")).toBeVisible();
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Galeria", exact: true }).click()]);
@@ -734,40 +692,34 @@ async function shoot(page, file) {
   await context.close();
 }
 
-// ---------- Dia em branco: "Comece seu dia" ----------
+// ---------- Dia em branco: o cumprimento, que abre "Comece seu dia" ----------
 {
   const { page, context, errors } = await open(blankState());
   const now = localTime();
   const period = dayPeriod(now);
-  await check(`em branco: "Comece seu dia" com "${period.greeting}" e ilustração SVG local`, async () => {
-    const card = page.getByTestId("start-card");
-    await expect(card.getByRole("heading", { name: "Comece seu dia", exact: true })).toBeVisible();
-    await expect(card.getByText(period.greeting, { exact: true })).toBeVisible();
-    if ((await card.locator("svg").count()) < 1) throw Error("sem SVG");
-    if (await card.locator("img").count()) throw Error("imagem externa");
+  await check(`em branco: só o cumprimento ("${period.greeting}, …"), com o prato vazio embaixo`, async () => {
+    await expect(page.getByTestId("start-card").getByText(new RegExp(`^${period.greeting}, `))).toBeVisible();
+    await expect(page.getByTestId("day-plate")).toBeVisible();
     await expect(page.getByTestId("next-step")).toHaveCount(0);
   });
-  await check("em branco: 3 atalhos de um toque (refeição do horário, +250 ml, bem-estar)", async () => {
+  await check("em branco: tocar no cumprimento abre 3 registros (refeição do horário, 250 ml de água, bem-estar)", async () => {
     const category = defaultMealCategory(localTime(), stateFixture().profile);
-    await expect(page.getByRole("button", { name: `Registrar ${mealWord(category)}`, exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Registrar 250 ml de água", exact: true })).toBeVisible();
-    await expect(page.getByTestId("start-card").getByRole("button", { name: "Registrar bem-estar", exact: true })).toBeVisible();
+    await startLine(page).click();
+    await expect(sheetTitle(page, "Comece seu dia")).toBeVisible();
+    for (const name of [`Registrar ${mealWord(category)}`, "Registrar 250 ml de água", "Registrar bem-estar"])
+      // O lugar da refeição no prato tem o mesmo nome: o da folha é o último.
+      await expect(page.getByRole("button", { name, exact: true }).last()).toBeVisible();
   });
   await check('em branco: nada de "ainda não comeu"', async () => {
     const text = await page.locator("body").innerText();
     if (/ainda não comeu/i.test(text)) throw Error("cobrança na tela");
   });
   await shoot(page, "390-hoje-em-branco.png");
-  await check("em branco: +250 ml registra em um toque e o cartão dá lugar ao próximo passo", async () => {
-    // O cartão de água fica oculto por padrão (Editar Hoje): o total vem do tile "Água" do topo.
-    await expect(page.getByRole("button", { name: /^Água: 0 L / })).toBeVisible();
+  await check("em branco: +250 ml registra e o cumprimento dá lugar à fala do dia", async () => {
     await page.getByRole("button", { name: "Registrar 250 ml de água", exact: true }).click();
-    await expect(page.getByRole("button", { name: /^Água: 0,25 L / })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Comece seu dia", exact: true })).toHaveCount(0);
-    await expect(toastWith(page, "+250 ml registrados.").getByRole("button", { name: "Desfazer", exact: true })).toBeVisible();
-  });
-  await check("em branco: a semana só acende os segmentos do que foi registrado (água hoje)", async () => {
-    await expect(hojeWeek(page).getByTestId(`week-chip-${today}`)).toHaveAttribute("aria-label", /^Hoje, .+, com água$/);
+    await expect(page.getByTestId("water-total")).toHaveText("250 de 2.000 ml");
+    await expect(page.getByTestId("start-card")).toHaveCount(0);
+    await expect(page.getByTestId("thread-undo")).toBeVisible();
   });
   await check("em branco: sem erros de página nem de console", async () => {
     if (errors.length) throw Error(errors.join(" | "));
@@ -776,12 +728,14 @@ async function shoot(page, file) {
 }
 {
   const { page, context } = await open(blankState({ fluidRestriction: "sim" }));
-  await check('restrição hídrica: o atalho vira "Água: informar volume" e abre o formulário de volume', async () => {
+  await check('restrição hídrica: o copo só abre a folha; "Registrar água" abre a folha para escolher o volume', async () => {
+    await expect(page.getByTestId("day-cup")).toHaveAttribute("aria-label", /\. Registrar$/);
+    await startLine(page).click();
     await expect(page.getByRole("button", { name: "Registrar 250 ml de água", exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: "Água: informar volume", exact: true }).click();
+    await page.getByRole("button", { name: "Registrar água", exact: true }).click();
     await expect(sheetTitle(page, "Registrar água")).toBeVisible();
     await expect(page.getByLabel("Volume (ml)", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Salvar registro", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Salvar", exact: true })).toBeVisible();
   });
   await context.close();
 }
@@ -789,25 +743,27 @@ async function shoot(page, file) {
 // ---------- Calorias ocultas ----------
 {
   const { page, context, errors } = await open(richState({ hideCalories: true }), { route: "/diario", ready: diaryReady });
-  await check('calorias ocultas: Diário sem equação, sem "(i)" e sem kcal no texto e nos nomes', async () => {
+  await check('calorias ocultas: Diário sem a conta e sem kcal no texto e nos nomes', async () => {
     await expect(page.getByRole("heading", { name: "Almoço", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Como calculamos" })).toHaveCount(0);
-    await expect(page.getByText("Restam", { exact: true })).toHaveCount(0);
+    await expect(page.getByTestId("diary-left")).toHaveCount(0);
     await expect(page.getByTestId("diary-subtotal")).toHaveCount(0);
     await noKcal(page, "diário");
   });
   await check("calorias ocultas: a faixa mostra só P/C/G", async () => {
+    // Sem a conta de energia o dia quase cabe na tela: numa mais baixa há o que rolar.
+    await page.setViewportSize({ width: 390, height: 620 });
     await wheel(page, 700);
     await expect(page.getByTestId("diary-band")).toBeVisible();
-    await expect(page.getByTestId("diary-band")).toContainText("Prot");
+    if ((await page.getByTestId("diary-band").locator("svg").count()) < 3) throw Error("sem os três macros");
     await noKcal(page, "faixa");
   });
+  await page.setViewportSize({ width: 390, height: 844 });
   await shoot(page, "390-diario-calorias-ocultas.png");
-  await check("calorias ocultas: Hoje (linha do tempo) e registro rápido sem kcal", async () => {
-    await page.getByRole("tab", { name: "Hoje", exact: true }).click();
-    await expect(page.getByTestId("meals-timeline")).toBeVisible();
+  await check("calorias ocultas: Hoje e registro rápido sem kcal", async () => {
+    await goTab(page, "Hoje");
+    await expect(page.getByTestId("day-plate")).toBeVisible();
     await noKcal(page, "hoje");
-    await fab(page).click();
+    await openQuick(page);
     await expect(sheetTitle(page, "Registro rápido")).toBeVisible();
     await noKcal(page, "registro rápido");
   });
@@ -827,25 +783,24 @@ async function shoot(page, file) {
     const sizes = await diaryWeek(page).getByRole("button").evaluateAll((els) => els.map((el) => el.getBoundingClientRect()).map((r) => [r.width, r.height]));
     if (sizes.some(([w, h]) => w < 44 || h < 64)) throw Error(sizes.map(([w, h]) => `${w.toFixed(1)}×${h}`).join(" "));
   });
-  await check('360 acima do planejado: "Acima do planejado" em cor neutra, nunca vermelho', async () => {
-    const label = page.getByText("Acima do planejado", { exact: true });
-    await expect(label).toBeVisible();
-    const color = await label.locator("xpath=..").evaluate((el) => getComputedStyle(el.firstElementChild).color);
-    if (color !== rgb(palette.slate700)) throw Error(`cor ${color}`);
-    await expect(page.getByLabel(/kcal acima do planejado\.$/)).toHaveCount(1);
+  await check("360 acima do planejado: a mesma tinta do resto, nunca vermelho", async () => {
+    const left = page.getByTestId("diary-left");
+    await expect(left).toHaveAttribute("aria-label", /^[\d.]+ kcal acima de 1\.800\. Como calculamos$/);
+    const colors = await left.evaluate((el) => [...el.querySelectorAll("*")].filter((n) => n.childNodes[0]?.nodeType === 3).map((n) => getComputedStyle(n).color));
+    if (colors.some((c) => ![rgb(mesa.ink), rgb(mesa.ink2)].includes(c))) throw Error(`cores ${colors.join(" ")}`);
   });
   await check("360: sem rolagem lateral no Diário (semana, grupos, água)", async () => {
-    await page.getByRole("button", { name: "Registros de água (2)", exact: true }).click();
+    await page.getByRole("button", { name: "Água, 750 de 2.000 ml", exact: true }).click();
     await noSideScroll(page);
   });
   await shoot(page, "360-diario.png");
   await check("360: sem rolagem lateral no Hoje (semana e linha do tempo)", async () => {
-    await page.getByRole("tab", { name: "Hoje", exact: true }).click();
-    await expect(hojeWeek(page)).toBeVisible();
+    await goTab(page, "Hoje");
+    await expect(page.getByTestId("one-stage")).toBeVisible();
     await noSideScroll(page);
   });
   await check("360: registro rápido sem rolagem lateral e com alvos ≥ 44 px", async () => {
-    await fab(page).click();
+    await openQuick(page);
     await expect(sheetTitle(page, "Registro rápido")).toBeVisible();
     await noSideScroll(page);
     for (const name of ["Refeição", "Foto do prato", "Água", "Bem-estar", "Peso"]) {
@@ -861,43 +816,33 @@ async function shoot(page, file) {
 }
 {
   const { page, context } = await open(blankState(), { width: 360 });
-  await check('360: "Comece seu dia" empilha os atalhos sem rolagem lateral', async () => {
+  await check('360: "Comece seu dia" empilha os registros sem rolagem lateral', async () => {
+    await startLine(page).click();
     const [a, b] = [
       await page.getByRole("button", { name: "Registrar 250 ml de água", exact: true }).boundingBox(),
-      await page.getByTestId("start-card").getByRole("button", { name: "Registrar bem-estar", exact: true }).boundingBox(),
+      await page.getByRole("button", { name: "Registrar bem-estar", exact: true }).boundingBox(),
     ];
-    if (!(b.y > a.y + 20)) throw Error("atalhos lado a lado a 360 px");
+    if (!(b.y > a.y + 20)) throw Error("registros lado a lado a 360 px");
     await noSideScroll(page);
   });
   await shoot(page, "360-hoje-em-branco.png");
   await context.close();
 }
 
-// ---------- 320 px: a semana do Hoje cabe inteira (o web chegou a passar 2–3 px) ----------
+// ---------- 320 px: a mesa e a semana cabem inteiras ----------
 {
   const { page, context, errors } = await open(richState(), { width: 320 });
-  await check("320: semana do Hoje com 7 dias dentro da faixa, nada cortado e sem rolagem lateral", async () => {
-    const fit = await hojeWeek(page).evaluate((strip) => {
-      const box = strip.getBoundingClientRect();
-      const chips = [...strip.querySelectorAll('[role="button"]')];
-      const problems = [];
-      if (box.left < 0 || box.right > window.innerWidth) problems.push(`faixa ${box.left.toFixed(1)}..${box.right.toFixed(1)}`);
-      for (const chip of chips) {
-        const c = chip.getBoundingClientRect();
-        const name = chip.getAttribute("aria-label") ?? "";
-        if (c.left < box.left - 0.5 || c.right > box.right + 0.5) problems.push(`${name}: ${c.left.toFixed(1)}..${c.right.toFixed(1)}`);
-        if (chip.scrollWidth > chip.clientWidth) problems.push(`${name}: conteúdo mais largo que o dia`);
-        // Anel e textos (dia da semana, número) dentro do dia, que corta o que passar.
-        for (const part of chip.querySelectorAll("svg, div")) {
-          const p = part.getBoundingClientRect();
-          if (p.width && (p.left < c.left - 0.5 || p.right > c.right + 0.5))
-            problems.push(`${name}: ${part.tagName} "${(part.textContent ?? "").slice(0, 8)}" fora do dia`);
-        }
-      }
-      return { count: chips.length, problems };
+  await check("320: os sete pratos da semana dentro do pano, sem rolagem lateral", async () => {
+    const week = await openWeek(page);
+    await page.waitForTimeout(700);
+    const fit = await week.evaluate((scene) => {
+      const box = scene.getBoundingClientRect();
+      const plates = [...scene.children];
+      const out = plates.map((el) => el.getBoundingClientRect()).filter((r) => r.left < box.left - 0.5 || r.right > box.right + 0.5);
+      return { count: plates.length, out: out.map((r) => `${r.left.toFixed(1)}..${r.right.toFixed(1)}`) };
     });
-    if (fit.count !== 7) throw Error(`${fit.count} dias na faixa`);
-    if (fit.problems.length) throw Error(fit.problems.join(" | "));
+    if (fit.count !== 7) throw Error(`${fit.count} pratos`);
+    if (fit.out.length) throw Error(fit.out.join(" | "));
     await noSideScroll(page);
   });
   await shoot(page, "320-hoje-semana.png");

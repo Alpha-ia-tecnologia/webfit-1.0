@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { HeartHandshake } from "lucide-react";
+import { HeartHandshake } from "../icons";
 
 /**
  * Faixa de eco depois de uma resposta-chave (ex.: "O agente vai deixar amendoim fora das

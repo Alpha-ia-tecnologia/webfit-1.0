@@ -1,113 +1,74 @@
-import { Droplet, Moon, Pencil, Plus, Syringe, Trash2 } from "lucide-react-native";
-import { useEffect, useState, type ReactNode, type Ref } from "react";
-import { Pressable, View } from "react-native";
-import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
+import type { Ref } from "react";
+import { Pressable, useWindowDimensions, View } from "react-native";
+import Svg, { Circle, Path } from "react-native-svg";
 import { MOOD_LABELS } from "@shared/lib/day";
-import { moodEmoji, waterGlasses, waterLiters, waterSpoken, waterTimes, wellbeingTitle } from "@shared/lib/diary-day";
+import { waterGlasses, wellbeingTitle } from "@shared/lib/diary-day";
 import { fmtMl, fmtNumber } from "@shared/lib/format";
 import { injectionDetail, injectionTitle } from "@shared/lib/injection";
 import { SYMPTOM_LABELS, symptomText } from "@shared/lib/symptoms";
+import { QUICK_WATER_ML, waterOfGoal } from "@shared/lib/water-entry";
 import type { DiaryEntry, InjectionEntry, Symptom } from "@shared/types";
-import { srOnly, webAttrs } from "@/components/refeicao/web-a11y";
-import { AppText, FoodGlyph, OverflowMenu, SegmentMeter } from "@/components/ui";
-import { makeStyles, useTheme, useThemeColors } from "@/theme/theme";
-import { fontSize, gradients, radius, shadows, themeDomainTone } from "@/theme/tokens";
+import { MoodFace } from "@/components/hoje/mood-face";
+import { AppText } from "@/components/ui";
+import { Phosphor } from "@/components/ui/icons";
+import { LineAmount, LineTime } from "@/components/ui/table-line";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize, mixColors } from "@/theme/tokens";
+import { DiaryLine, LineFacts } from "./diary-line";
 
-/** Volume do "+" da linha de água. */
-export const WATER_QUICK_ML = 250;
-/** Copo de 20 × 24 px com a boca mais larga que o fundo (o clip-path do web). */
-const GLASS_W = 20;
-const GLASS_H = 24;
-const GLASS_OUTER = "M0 0H20L17.2 24H2.8Z";
-/** Miolo do copo vazio (1,5 px de contorno) e o brilho de 3 px na boca do copo cheio. */
-const GLASS_INNER = "M1.7 1.5H18.3L15.9 22.5H4.1Z";
-const GLASS_SHINE = "M0 0H20L19.65 3H0.35Z";
-const GLASS_GRADIENT = "wf-diary-glass";
-/** Barra de 5 do humor em 72 px (conceito 03): cabe com o horário e o chip do sono na mesma linha. */
-const MOOD_METER_WIDTH = 72;
+/** Copinho de 13 × 18 com a boca mais larga que o fundo (o clip-path do web). */
+const GLASS = { width: 13, height: 18, path: "M0 0H13L10.920 18H2.080Z" };
+const CUP = { size: 36, narrow: 28, narrowBelow: 360 };
 const INTENSITY_DOTS = [1, 2, 3] as const;
 
-function Highlightable({
-  isHighlighted,
-  highlightRef,
-  style,
-  testID,
-  children,
-}: {
-  isHighlighted: boolean;
-  highlightRef: Ref<View>;
-  style: object;
-  testID?: string;
-  children: ReactNode;
-}) {
-  const styles = useStyles();
-  return (
-    <View ref={isHighlighted ? highlightRef : undefined} style={[style, isHighlighted && styles.highlight]} testID={testID}>
-      {children}
-    </View>
-  );
-}
-
-/** Editar e excluir de uma linha no "⋯" (como o web). */
-function RowMenu({ label, onEdit, onRemove }: { label: string; onEdit: () => void; onRemove: () => void }) {
-  return (
-    <OverflowMenu
-      variant="ghost"
-      label={`Mais ações: ${label}`}
-      items={[
-        { label: "Editar", icon: Pencil, onSelect: onEdit },
-        { label: "Excluir", icon: Trash2, onSelect: onRemove },
-      ]}
-    />
-  );
-}
-
-/** Um copo: cheio no gradiente azul com o brilho da boca; vazio só com o contorno. */
-function Glass({ isFull }: { isFull: boolean }) {
+/** O copo do jogo americano em miniatura: abre a linha da água. */
+function CupArt() {
   const colors = useThemeColors();
-  const [top, bottom] = gradients.water;
+  const size = useWindowDimensions().width < CUP.narrowBelow ? CUP.narrow : CUP.size;
   return (
-    <Svg width={GLASS_W} height={GLASS_H} viewBox={`0 0 ${GLASS_W} ${GLASS_H}`}>
-      {isFull ? (
-        <>
-          <Defs>
-            <LinearGradient id={GLASS_GRADIENT} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor={top} />
-              <Stop offset="1" stopColor={bottom} />
-            </LinearGradient>
-          </Defs>
-          <Path d={GLASS_OUTER} fill={`url(#${GLASS_GRADIENT})`} />
-          <Path d={GLASS_SHINE} fill={colors.surface} fillOpacity={0.7} />
-        </>
-      ) : (
-        <>
-          <Path d={GLASS_OUTER} fill={colors.border} />
-          <Path d={GLASS_INNER} fill={colors.surface} />
-        </>
-      )}
+    <Svg width={size} height={size} viewBox="0 0 48 48">
+      <Circle cx={24} cy={24} r={17.5} fill={colors.glassRim} />
+      <Circle cx={24} cy={24} r={13} fill={colors.waterDeep} />
+      <Path d="M15.5 22c1-3.5 3.600-5.600 7-6" fill="none" stroke={colors.glass} strokeWidth={2} strokeLinecap="round" />
     </Svg>
   );
 }
 
 /**
- * A água do dia em copos (WaterGlasses do web, conceito 03): a meta dividida em 10 copos; sem meta, copos de
- * 250 ml. Só exibição (o "+ 250 ml" ao lado registra). Acima da meta todos ficam cheios, sem alerta.
+ * A água do dia em copos (WaterGlasses do web): a meta dividida em 10; sem meta, copos de 250 ml. Só desenho: o total
+ * está escrito ao lado e no nome da linha. Acima da meta todos ficam cheios, sem alerta.
  */
 function WaterGlasses({ totalMl, goalMl }: { totalMl: number; goalMl: number | null }) {
   const styles = useStyles();
+  const colors = useThemeColors();
   const { filled, total } = waterGlasses(totalMl, goalMl);
   return (
-    <View style={styles.glasses} accessible accessibilityRole="image" accessibilityLabel={`${filled} de ${total} copos, ${waterSpoken(totalMl, goalMl)}`}>
+    <View style={styles.glasses}>
       {Array.from({ length: total }, (_, i) => (
-        <Glass key={i} isFull={i < filled} />
+        <View key={i} style={styles.glass}>
+          <Svg width="100%" height="100%" viewBox={`0 0 ${GLASS.width} ${GLASS.height}`}>
+            <Path d={GLASS.path} fill={i < filled ? colors.waterDeep : colors.tableLine} />
+          </Svg>
+        </View>
       ))}
     </View>
   );
 }
 
+/** Lápis e lixeira de um registro de água. */
+function WaterButton({ label, icon, onPress }: { label: string; icon: "pencilSimple" | "trash"; onPress: () => void }) {
+  const styles = useStyles();
+  const colors = useThemeColors();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.small, pressed && styles.pressed]}>
+      <Phosphor name={icon} size={22} color={colors.text} />
+    </Pressable>
+  );
+}
+
 /**
- * A água do dia num cartão (WaterLine do web, conceito 03): gota, os horários, "1,75 / 2,5 L", 10 copos e
- * "+ 250 ml". Tocar no cabeçalho abre os registros, cada um com o "⋯" (Editar, Excluir).
+ * A água do dia (WaterLine do web): 10 copos, o total e o "+", que registra 250 ml. Tocar na linha mostra cada registro
+ * e "Outro volume"; sem nenhum registro, abre a folha.
  */
 export function WaterLine({
   totalMl,
@@ -116,6 +77,7 @@ export function WaterLine({
   highlightId,
   highlightRef,
   onAdd,
+  onOther,
   onEdit,
   onRemove,
 }: {
@@ -124,269 +86,184 @@ export function WaterLine({
   entries: DiaryEntry[];
   highlightId: string | null;
   highlightRef: Ref<View>;
-  onAdd: () => void;
+  /** Um copo em um toque; ausente com restrição hídrica. */
+  onAdd?: () => void;
+  onOther: () => void;
   onEdit: (entry: DiaryEntry) => void;
   onRemove: (id: string) => void;
 }) {
   const styles = useStyles();
   const colors = useThemeColors();
-  const [isOpen, setOpen] = useState(false);
-  const isExpanded = isOpen && entries.length > 0;
-  const times = waterTimes(entries);
-  // Um resultado da busca que é de água abre a lista para mostrar o registro.
-  useEffect(() => {
-    if (highlightId && entries.some((e) => e.id === highlightId)) setOpen(true);
-  }, [highlightId, entries]);
   return (
-    <View style={[styles.card, styles.water]}>
-      <View style={styles.waterHead}>
-        {/* O cabeçalho inteiro abre a lista dos registros (o botão fica por trás do texto). */}
-        {entries.length > 0 && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Registros de água (${entries.length})`}
-            accessibilityState={{ expanded: isExpanded }}
-            {...webAttrs({ "aria-expanded": isExpanded })}
-            onPress={() => setOpen(!isOpen)}
-            style={({ pressed }) => [styles.toggle, pressed && styles.togglePressed]}
-          />
-        )}
-        <View pointerEvents="none" style={styles.raised}>
-          <FoodGlyph icon={Droplet} size={40} tone="sky" bordered />
-        </View>
-        <View pointerEvents="none" style={[styles.copy, styles.raised]}>
-          <AppText heading size={fontSize.lg} weight={800} accessibilityRole="header">
-            Água
-          </AppText>
-          {times ? (
-            <AppText size={fontSize.sm} weight={600} color={colors.muted} style={styles.tabular}>
-              {times}
-            </AppText>
-          ) : null}
-        </View>
-        <View pointerEvents="none" style={styles.raised}>
-          <AppText size={fontSize.sm} weight={600} color={colors.muted} style={styles.tabular}>
-            <AppText heading size={fontSize.xl} weight={800} tracking={-0.02} testID="diary-water-total">
-              {waterLiters(totalMl)}
-            </AppText>
-            {goalMl !== null && goalMl > 0 ? ` / ${waterLiters(goalMl)} L` : " L"}
-          </AppText>
-        </View>
-      </View>
-      <View style={styles.waterRow}>
-        <WaterGlasses totalMl={totalMl} goalMl={goalMl} />
+    <DiaryLine
+      testID="diary-water"
+      isHeading
+      spoken={`Água, ${waterOfGoal(totalMl, goalMl)}`}
+      lead={<CupArt />}
+      name={<WaterGlasses totalMl={totalMl} goalMl={goalMl} />}
+      end={<LineAmount value={totalMl} unit="ml" testID="diary-water-total" />}
+      aside={
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Adicionar ${WATER_QUICK_ML} ml de água`}
-          onPress={onAdd}
-          style={({ pressed }) => [styles.waterAdd, pressed && styles.pressed]}
+          accessibilityLabel={onAdd ? `Adicionar ${QUICK_WATER_ML} ml de água` : "Registrar água"}
+          onPress={onAdd ?? onOther}
+          style={({ pressed }) => [styles.plus, pressed && styles.pressed]}
         >
-          <Plus size={16} strokeWidth={2.5} color={colors.sky700} />
-          <AppText size={fontSize.md} weight={800} color={colors.sky700}>
-            {WATER_QUICK_ML} ml
-          </AppText>
+          <Phosphor name="plus" color={colors.text} />
         </Pressable>
-      </View>
-      {isExpanded && (
-        <View style={styles.waterList}>
-          {entries.map((e) => (
-            <Highlightable
-              key={e.id}
-              isHighlighted={highlightId === e.id}
-              highlightRef={highlightRef}
-              style={styles.waterItem}
-              testID={`diary-entry-${e.id}`}
-            >
-              <AppText size={fontSize.sm} weight={600} color={colors.muted} style={styles.tabular}>
-                {e.time}
-              </AppText>
-              <AppText size={fontSize.sm} weight={600} style={styles.waterAmount}>
-                {fmtMl(e.amountMl ?? 0)}
-              </AppText>
-              <RowMenu label={`${e.title} das ${e.time}`} onEdit={() => onEdit(e)} onRemove={() => onRemove(e.id)} />
-            </Highlightable>
-          ))}
+      }
+      onSelect={entries.length ? undefined : onOther}
+      // Um resultado da busca que é de água abre a lista para mostrar o registro.
+      opensFor={highlightId !== null && entries.some((e) => e.id === highlightId)}
+      details={entries.map((e) => (
+        <View
+          key={e.id}
+          ref={highlightId === e.id ? highlightRef : undefined}
+          style={[styles.waterItem, highlightId === e.id && styles.highlight]}
+          testID={`diary-entry-${e.id}`}
+        >
+          <AppText size={fontSize.md} color={colors.muted}>
+            {e.time}
+          </AppText>
+          <AppText size={fontSize.md} style={styles.fill}>
+            {fmtMl(e.amountMl ?? 0)}
+          </AppText>
+          <WaterButton label={`Editar água das ${e.time}`} icon="pencilSimple" onPress={() => onEdit(e)} />
+          <WaterButton label={`Excluir água das ${e.time}`} icon="trash" onPress={() => onRemove(e.id)} />
         </View>
-      )}
-    </View>
+      ))}
+      actions={[{ label: "Outro volume", icon: "drop", spoken: "Outro volume de água", onSelect: onOther }]}
+    />
   );
 }
 
-/** Efeito percebido (SERINGA-07): nome à vista, três bolinhas da intensidade e o texto completo para leitores de tela. */
-function SymptomChip({ symptom }: { symptom: Symptom }) {
+/** Efeito percebido (SERINGA-07): o nome e a intensidade em pontinhos. Neutro, nunca vermelho ou âmbar. */
+function SymptomMark({ symptom }: { symptom: Symptom }) {
   const styles = useStyles();
   const colors = useThemeColors();
   return (
-    <View style={[styles.chip, styles.symptomChip]} testID="diary-symptom-chip">
-      <AppText size={fontSize.xs} weight={600} color={colors.text2} aria-hidden importantForAccessibility="no">
+    <View style={styles.symptom} testID="diary-symptom">
+      <AppText size={fontSize.base} lineHeight={17.5} color={colors.muted}>
         {SYMPTOM_LABELS[symptom.key]}
       </AppText>
-      <View style={styles.symptomDots} aria-hidden importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+      <View style={styles.dots}>
         {INTENSITY_DOTS.map((level) => (
-          <View key={level} style={[styles.symptomDot, level <= symptom.intensity && styles.symptomDotOn]} />
+          <View key={level} style={[styles.dot, level <= symptom.intensity && styles.dotOn]} />
         ))}
       </View>
-      <AppText style={srOnly}>{symptomText(symptom)}</AppText>
     </View>
   );
 }
 
-/**
- * Bem-estar num cartão (WellbeingRow do web, conceito 03): o rosto da nota, a anotação (ou "Bem"), a barra de 5
- * do humor, o horário e o sono num chip; efeitos e marcadores seguem como chips. Editar e excluir no "⋯".
- */
+/** Bem-estar numa linha (WellbeingRow do web): o rosto da nota, a anotação (ou "Bem") e o sono; os efeitos embaixo. */
 export function WellbeingRow({
   entry,
   isHighlighted,
   highlightRef,
   onEdit,
   onRemove,
+  onAdd,
 }: {
   entry: DiaryEntry;
   isHighlighted: boolean;
   highlightRef: Ref<View>;
   onEdit: () => void;
   onRemove: () => void;
+  onAdd: () => void;
 }) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const rating = entry.rating;
+  const colors = useThemeColors();
+  const { rating, symptoms = [], tags = [], sleepHours } = entry;
+  const title = wellbeingTitle(entry);
+  const mood = rating ? MOOD_LABELS[Math.min(5, Math.max(1, rating)) - 1]! : "";
+  const sleep = sleepHours !== undefined ? `${fmtNumber(sleepHours, 1)} h de sono` : "";
+  const spoken = [title, mood === title ? "" : mood, entry.time, sleep, ...symptoms.map(symptomText), ...tags].filter(Boolean).join(", ");
   return (
-    <Highlightable isHighlighted={isHighlighted} highlightRef={highlightRef} style={[styles.card, styles.row]} testID={`diary-entry-${entry.id}`}>
-      <FoodGlyph glyph={moodEmoji(rating)} size={40} tone="mind" />
-      <View style={styles.copy}>
-        <AppText heading size={fontSize.lg} weight={800} numberOfLines={1}>
-          {wellbeingTitle(entry)}
-        </AppText>
-        <View style={styles.meta}>
-          {rating ? (
-            <View style={styles.meter}>
-              <SegmentMeter
-                value={rating}
-                total={5}
-                tone="mind"
-                size="md"
-                label={`Humor ${rating} de 5, ${MOOD_LABELS[Math.min(5, Math.max(1, rating)) - 1]}`}
-              />
-            </View>
-          ) : null}
-          <AppText size={fontSize.sm} weight={600} color={colors.muted} style={styles.tabular}>
-            {entry.time}
-          </AppText>
-          {entry.sleepHours !== undefined && (
-            <View style={[styles.sleep, { backgroundColor: themeDomainTone(scheme).body.bg }]}>
-              <Moon size={14} color={colors.indigo700} />
-              <AppText size={fontSize.sm} weight={800} color={colors.indigo700}>
-                {fmtNumber(entry.sleepHours, 1)} h
-                <AppText style={srOnly}> de sono</AppText>
-              </AppText>
-            </View>
-          )}
-          {entry.symptoms?.map((symptom) => <SymptomChip key={symptom.key} symptom={symptom} />)}
-          {entry.tags?.map((tag) => (
-            <View key={tag} style={[styles.chip, styles.tagChip]}>
-              <AppText size={fontSize.xs} weight={700} color={colors.text2}>
+    <DiaryLine
+      isHeading
+      isHighlighted={isHighlighted}
+      highlightRef={highlightRef}
+      testID={`diary-entry-${entry.id}`}
+      spoken={spoken}
+      lead={rating ? <MoodFace rating={rating} size={32} /> : undefined}
+      name={title}
+      sub={
+        symptoms.length || tags.length ? (
+          <View style={styles.feelings}>
+            {symptoms.map((symptom) => (
+              <SymptomMark key={symptom.key} symptom={symptom} />
+            ))}
+            {tags.map((tag) => (
+              <AppText key={tag} size={fontSize.base} lineHeight={17.5} color={colors.muted}>
                 {tag}
               </AppText>
-            </View>
-          ))}
-        </View>
-      </View>
-      <RowMenu label={`${entry.title} das ${entry.time}`} onEdit={onEdit} onRemove={onRemove} />
-    </Highlightable>
+            ))}
+          </View>
+        ) : undefined
+      }
+      end={sleep ? <LineTime>{sleep}</LineTime> : undefined}
+      details={<LineFacts facts={[entry.time, mood === title ? "" : mood].filter(Boolean)} />}
+      actions={[
+        { label: "Editar", icon: "pencilSimple", spoken: `Editar bem-estar das ${entry.time}`, onSelect: onEdit },
+        { label: "Excluir", icon: "trash", spoken: `Excluir bem-estar das ${entry.time}`, onSelect: onRemove },
+        { label: "Adicionar", icon: "plus", spoken: "Adicionar outro registro de bem-estar", onSelect: onAdd },
+      ]}
+    />
   );
 }
 
-/** Aplicação de injetável registrada na calculadora de seringa e dose (InjectionRow do web); editar e excluir no "⋯". */
+/** Aplicação registrada em "Calcular dose e registrar" (InjectionRow do web): o remédio, o local e o horário. */
 export function InjectionRow({
   entry,
   isHighlighted,
   highlightRef,
   onEdit,
   onRemove,
+  onAdd,
 }: {
   entry: InjectionEntry;
   isHighlighted: boolean;
   highlightRef: Ref<View>;
   onEdit: () => void;
   onRemove: () => void;
+  onAdd: () => void;
 }) {
-  const styles = useStyles();
   const colors = useThemeColors();
   const title = injectionTitle(entry);
+  const detail = injectionDetail(entry);
   return (
-    <Highlightable isHighlighted={isHighlighted} highlightRef={highlightRef} style={[styles.card, styles.row]} testID={`diary-entry-${entry.id}`}>
-      <FoodGlyph icon={Syringe} size={40} tone="indigo" bordered />
-      <View style={styles.copy}>
-        <AppText heading size={fontSize.md} weight={700} numberOfLines={1} accessibilityRole="header">
-          {title}
-        </AppText>
-        <View style={styles.meta}>
-          <AppText size={fontSize.sm} weight={600} color={colors.muted} style={styles.tabular}>
-            {entry.time}
-          </AppText>
-          <AppText size={fontSize.sm} color={colors.muted} style={styles.flexText}>
-            {injectionDetail(entry)}
-          </AppText>
-        </View>
-        {entry.notes ? (
-          <AppText size={fontSize.xs} color={colors.muted} lineHeight={18}>
-            {entry.notes}
-          </AppText>
-        ) : null}
-      </View>
-      <RowMenu label={`aplicação ${title}`} onEdit={onEdit} onRemove={onRemove} />
-    </Highlightable>
+    <DiaryLine
+      isHeading
+      isHighlighted={isHighlighted}
+      highlightRef={highlightRef}
+      testID={`diary-entry-${entry.id}`}
+      spoken={[title, detail, entry.time].join(", ")}
+      lead={<Phosphor name="syringe" size={28} color={colors.text} />}
+      name={title}
+      sub={detail}
+      end={<LineTime>{entry.time}</LineTime>}
+      details={entry.notes ? <LineFacts facts={[entry.notes]} /> : undefined}
+      actions={[
+        { label: "Editar", icon: "pencilSimple", spoken: `Editar aplicação ${title}`, onSelect: onEdit },
+        { label: "Excluir", icon: "trash", spoken: `Excluir aplicação ${title}`, onSelect: onRemove },
+        { label: "Adicionar", icon: "plus", spoken: "Registrar outra aplicação", onSelect: onAdd },
+      ]}
+    />
   );
 }
 
-const useStyles = makeStyles((colors, scheme) => ({
-  /** Cartões de água, bem-estar e aplicação (conceito 03): brancos, raio 24, sombra, sem borda. */
-  card: {
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    boxShadow: shadows.card,
-  },
-  row: { flexDirection: "row", alignItems: "center", gap: 12 },
-  highlight: { backgroundColor: colors.mint50, boxShadow: `0px 0px 0px 2px ${colors.mint200}` },
-  copy: { flex: 1, minWidth: 0, gap: 4 },
-  meta: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 10, rowGap: 6 },
-  tabular: { fontVariant: ["tabular-nums"] },
-  flexText: { flexShrink: 1 },
-  raised: { zIndex: 2 },
-  water: { gap: 12 },
-  waterHead: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
-  /** Toque do cabeçalho (6–8 px além das bordas, por trás do texto), como o .diary-water-toggle do web. */
-  toggle: { position: "absolute", top: -6, bottom: -6, left: -8, right: -8, zIndex: 1, borderRadius: 16 },
-  togglePressed: { backgroundColor: colors.pressedInk },
-  waterRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  glasses: { flex: 1, minWidth: 0, flexDirection: "row", flexWrap: "nowrap", gap: 4, overflow: "hidden" },
-  waterAdd: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexShrink: 0,
-    gap: 4,
-    minHeight: 44,
-    paddingHorizontal: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.sky100,
-    backgroundColor: colors.sky50,
-  },
-  pressed: { transform: [{ scale: 0.96 }] },
-  waterList: { gap: 2, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.borderSoft },
-  waterItem: { flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 52, borderRadius: 12 },
-  waterAmount: { flex: 1 },
-  meter: { width: MOOD_METER_WIDTH },
-  sleep: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 28, paddingHorizontal: 10, borderRadius: radius.pill },
-  chip: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.surface3 },
-  /** Efeito percebido: neutro (nunca vermelho ou âmbar), com as bolinhas da intensidade em ardósia. */
-  symptomChip: { flexDirection: "row", alignItems: "center", gap: 6, borderWidth: 1, borderColor: colors.border },
-  symptomDots: { flexDirection: "row", gap: 2 },
-  symptomDot: { width: 6, height: 6, borderRadius: 3, borderWidth: 1, borderColor: colors.slate300 },
-  symptomDotOn: { borderColor: colors.text2, backgroundColor: colors.text2 },
-  /** Marcador de bem-estar: rosa do tom "mente", sem julgamento. */
-  tagChip: { borderWidth: 1, borderColor: themeDomainTone(scheme).mind.border, backgroundColor: themeDomainTone(scheme).mind.bg },
+const useStyles = makeStyles((colors) => ({
+  glasses: { flexDirection: "row", gap: 4, maxWidth: 260 },
+  glass: { flexGrow: 1, flexShrink: 1, flexBasis: GLASS.width, minWidth: 0, maxWidth: 22, aspectRatio: GLASS.width / GLASS.height },
+  plus: { width: 44, height: 44, marginRight: -7, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  small: { width: 44, height: 44, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  pressed: { backgroundColor: colors.wash },
+  waterItem: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 44 },
+  highlight: { backgroundColor: mixColors(colors.sun, colors.bg, 0.4) },
+  fill: { flex: 1 },
+  feelings: { flexDirection: "row", flexWrap: "wrap", columnGap: 12 },
+  symptom: { flexDirection: "row", alignItems: "center", gap: 5 },
+  dots: { flexDirection: "row", gap: 2 },
+  dot: { width: 6, height: 6, borderRadius: 3, borderWidth: 1, borderColor: colors.muted },
+  dotOn: { borderColor: colors.text, backgroundColor: colors.text },
 }));

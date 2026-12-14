@@ -3,7 +3,10 @@
  * quando a pessoa liga "Cópia no servidor" (state.serverSync) e o servidor tem banco configurado.
  *
  * - Envio: alguns segundos depois da última gravação, só a versão mais recente, um envio por vez; falha de
- *   rede tenta de novo depois. Conflito (o servidor tem uma revisão mais nova) espera a decisão da pessoa.
+ *   rede tenta de novo depois. Conflito (a cópia do servidor mudou desde a última sincronização deste
+ *   aparelho, ex.: outro aparelho da mesma conta) espera a decisão da pessoa; nada é sobrescrito sozinho.
+ * - Base: cada aparelho lembra de qual revisão do servidor partiu (SyncBase, fora do estado salvo) e envia
+ *   com ?base=; o servidor só grava se ela ainda for a guardada (compare-and-swap, server/db/state-repo.ts).
  * - Restauração: a cópia volta pelas mesmas conferências de um backup em arquivo (validateBackup) e entra
  *   pelo mesmo caminho (prepareRestore): o aparelho mantém o próprio código e a IA e os lembretes desligam.
  * Sem React e sem fetch fixo: cada app entrega o `request` com o endereço e o token da sessão.
@@ -39,7 +42,8 @@ export type SyncStatus =
   | { kind: "off" }
   | { kind: "unavailable" }
   | { kind: "pending" }
-  | { kind: "synced"; at: string }
+  /** `revision`: a revisão do servidor que ficou guardada (ausente quando o servidor não informou). */
+  | { kind: "synced"; at: string; revision?: number }
   | { kind: "conflict"; serverRevision: number }
   /** `retry`: falha passageira (rede, servidor ocupado ou fora do ar); sem ela, a cópia foi recusada. */
   | { kind: "error"; message: string; retry: boolean };
@@ -124,6 +128,74 @@ export function createHttpSyncRequest(
   };
 }
 
+/**
+ * De onde o aparelho partiu: a revisão do servidor (`server`) quando os dois lados tinham o mesmo conteúdo,
+ * e a revisão local naquele momento (`local`, -1 se desconhecida). Fica fora do estado salvo: gravá-la no
+ * estado mudaria a revisão local e agendaria outro envio.
+ */
+export interface SyncBase {
+  server: number;
+  local: number;
+}
+
+/** Onde cada app guarda a base (web: localStorage; nativo: chave-valor do SQLite). */
+export interface SyncBaseStore {
+  read(userId: string): Promise<SyncBase | null>;
+  write(userId: string, base: SyncBase | null): Promise<void>;
+}
+
+const BASE_KEY = (userId: string) => `webfit.syncBase.${userId}`;
+
+const parseBase = (raw: string | null | undefined): SyncBase | null => {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw) as Partial<SyncBase>;
+    return Number.isInteger(value.server) && Number.isInteger(value.local)
+      ? { server: value.server!, local: value.local! }
+      : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Base sobre qualquer chave-valor (síncrono ou não). Falha de leitura vale "sem base": nunca trava o envio. */
+export function keyValueSyncBaseStore(kv: {
+  get: (key: string) => string | null | Promise<string | null>;
+  set: (key: string, value: string) => void | Promise<void>;
+  remove: (key: string) => void | Promise<void>;
+}): SyncBaseStore {
+  return {
+    async read(userId) {
+      try {
+        return parseBase(await kv.get(BASE_KEY(userId)));
+      } catch {
+        return null;
+      }
+    },
+    async write(userId, base) {
+      try {
+        if (base) await kv.set(BASE_KEY(userId), JSON.stringify(base));
+        else await kv.remove(BASE_KEY(userId));
+      } catch {
+        // Sem onde guardar: a próxima comparação cai na regra sem base.
+      }
+    },
+  };
+}
+
+/** Base só na memória (testes). */
+export function memorySyncBaseStore(): SyncBaseStore & { data: Map<string, SyncBase> } {
+  const data = new Map<string, SyncBase>();
+  return {
+    data,
+    read: async (userId) => data.get(userId) ?? null,
+    write: async (userId, base) => {
+      if (base) data.set(userId, base);
+      else data.delete(userId);
+    },
+  };
+}
+
 const CODE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isRestoreCode = (code: string) => CODE.test(code.trim());
 
@@ -132,19 +204,33 @@ const errorOf = (data: unknown) =>
     ? (data as { error: string }).error
     : null;
 
-/** Envia o estado; `force` substitui uma cópia mais nova (a pessoa escolheu a deste aparelho). */
-export async function pushState(request: SyncRequest, state: AppState, force = false): Promise<SyncStatus> {
+/**
+ * Envia o estado a partir da revisão `base` do servidor (null: este aparelho nunca sincronizou). `force`
+ * substitui a cópia do servidor mesmo que ela tenha mudado (a pessoa escolheu a deste aparelho).
+ */
+export async function pushState(
+  request: SyncRequest,
+  state: AppState,
+  { force = false, base = null }: { force?: boolean; base?: number | null } = {},
+): Promise<SyncStatus> {
+  const query = [base !== null ? `base=${base}` : "", force ? "force=1" : ""].filter(Boolean).join("&");
   try {
-    const { status, data } = await request(`/api/sync${force ? "?force=1" : ""}`, {
+    const { status, data } = await request(`/api/sync${query ? `?${query}` : ""}`, {
       method: "PUT",
       body: JSON.stringify(state),
     });
-    if (status === 200) return { kind: "synced", at: new Date().toISOString() };
+    const body = (data ?? {}) as { revision?: unknown; serverRevision?: unknown; serverUpdatedAt?: unknown };
+    if (status === 200) {
+      const revision = Number(body.revision);
+      return { kind: "synced", at: new Date().toISOString(), ...(Number.isInteger(revision) ? { revision } : {}) };
+    }
     if (status === 409) {
-      const serverRevision = Number((data as { serverRevision?: unknown } | null)?.serverRevision);
-      // A mesma revisão já está lá (um envio repetido depois de uma resposta perdida): está em dia.
-      if (serverRevision === state.revision) return { kind: "synced", at: new Date().toISOString() };
-      return { kind: "conflict", serverRevision: Number.isFinite(serverRevision) ? serverRevision : 0 };
+      const serverRevision = Number(body.serverRevision);
+      const known = Number.isInteger(serverRevision) ? serverRevision : 0;
+      // O conteúdo guardado é este mesmo (a resposta do envio anterior se perdeu e a fila reenviou): em dia.
+      if (typeof body.serverUpdatedAt === "string" && body.serverUpdatedAt === state.updatedAt)
+        return { kind: "synced", at: new Date().toISOString(), revision: known };
+      return { kind: "conflict", serverRevision: known };
     }
     // Sem banco configurado para de vez; banco fora do ar (também 503) tenta de novo.
     if (status === 503 && (data as { configured?: unknown } | null)?.configured === false) return { kind: "unavailable" };
@@ -162,21 +248,43 @@ export async function pushState(request: SyncRequest, state: AppState, force = f
 }
 
 export type ServerRelation = {
-  /** O aparelho está atrás, igual ou à frente da cópia; "unavailable" sem resposta válida. */
+  /**
+   * "behind": o aparelho tem o que enviar (a cópia do servidor não mudou desde a base); "same": nada a fazer;
+   * "ahead": a cópia do servidor mudou por outro caminho (conflito); "unavailable": sem resposta válida.
+   */
   relation: "unavailable" | "same" | "behind" | "ahead";
   revision: number | null;
+  /** A base para o próximo envio (null: criar a primeira cópia ou não há base confiável). */
+  base: SyncBase | null;
 };
 
-/** Compara a revisão do servidor com a do aparelho ao abrir o app. */
-export async function compareWithServer(request: SyncRequest, state: AppState): Promise<ServerRelation> {
-  const unavailable: ServerRelation = { relation: "unavailable", revision: null };
+/**
+ * Compara a cópia do servidor com o aparelho. Com `base` (este aparelho já sincronizou), vale só se a cópia
+ * ainda é a mesma de que ele partiu. Sem base (primeiro envio deste aparelho, ou app anterior à base), vale
+ * a regra antiga pelas revisões. Em qualquer caso, o mesmo updatedAt dos dois lados é o mesmo conteúdo.
+ */
+export async function compareWithServer(
+  request: SyncRequest,
+  state: AppState,
+  base: SyncBase | null = null,
+): Promise<ServerRelation> {
+  const unavailable: ServerRelation = { relation: "unavailable", revision: null, base: null };
   try {
     const { status, data } = await request(`/api/sync/status?userId=${encodeURIComponent(state.userId)}`, { method: "GET" });
-    const body = (data ?? {}) as { configured?: unknown; revision?: unknown };
+    const body = (data ?? {}) as { configured?: unknown; revision?: unknown; updatedAt?: unknown };
     if (status !== 200 || body.configured !== true) return unavailable;
     const revision = typeof body.revision === "number" ? body.revision : null;
-    if (revision === null || revision < state.revision) return { relation: "behind", revision };
-    return { relation: revision === state.revision ? "same" : "ahead", revision };
+    if (revision === null) return { relation: "behind", revision, base: null };
+    if (typeof body.updatedAt === "string" && body.updatedAt === state.updatedAt)
+      return { relation: "same", revision, base: { server: revision, local: state.revision } };
+    if (base) {
+      if (revision !== base.server) return { relation: "ahead", revision, base };
+      return { relation: state.revision === base.local ? "same" : "behind", revision, base };
+    }
+    if (revision < state.revision) return { relation: "behind", revision, base: { server: revision, local: -1 } };
+    if (revision === state.revision)
+      return { relation: "same", revision, base: { server: revision, local: state.revision } };
+    return { relation: "ahead", revision, base: null };
   } catch {
     return unavailable;
   }

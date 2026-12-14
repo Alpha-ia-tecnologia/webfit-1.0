@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CircleCheck, Info } from "lucide-react";
+import { CircleCheck, Info } from "../icons";
 import {
   fmtConcentration,
   fmtMg,

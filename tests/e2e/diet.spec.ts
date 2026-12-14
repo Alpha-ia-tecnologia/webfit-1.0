@@ -3,6 +3,7 @@ import { draftFixture, stateFixture } from "../fixtures";
 import { initialState } from "../../src/lib/domain";
 import type { AgentReply, AppState, Profile } from "../../src/types";
 import { ANAMNESE_FINISH_LABEL } from "../../src/lib/copy";
+import { goTab, openTool } from "./home-nav";
 
 const dietReply: AgentReply = {
   text: "Café da manhã às 08h: opção sem amendoim.\nAlmoço às 12h: arroz e feijão.\nJantar às 19h: opção de preparo rápido.\nEstimativa: 1800 kcal.",
@@ -38,8 +39,12 @@ async function seed(page: Page, state: AppState) {
   ).toBeVisible();
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open("webfit-personal-v1", 1);
-      req.onupgradeneeded = () => req.result.createObjectStore("state");
+      const req = indexedDB.open("webfit-personal-v1", 2);
+      req.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!req.result.objectStoreNames.contains("state")) req.result.createObjectStore("state");
+        if (!req.result.objectStoreNames.contains("files")) req.result.createObjectStore("files");
+      };
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const db = req.result;
@@ -68,7 +73,7 @@ async function seed(page: Page, state: AppState) {
 async function savedState(page: Page): Promise<AppState> {
   return page.evaluate(async () => {
     return new Promise<AppState>((resolve, reject) => {
-      const req = indexedDB.open("webfit-personal-v1", 1);
+      const req = indexedDB.open("webfit-personal-v1", 2);
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const db = req.result;
@@ -364,10 +369,9 @@ test("alterar medidas sinaliza plano antigo e falha ao atualizar preserva a diet
     .click();
   await expectDiet(page);
   const original = (await savedState(page)).dietPlan;
-  await page.getByRole("button", { name: "Evolução", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Registrar medidas", exact: true })
-    .click();
+  await goTab(page, "Evolução");
+  await page.getByRole("button", { name: "Medidas", exact: true }).click();
+  await page.getByRole("button", { name: "Outra data, gordura e método", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Registrar medidas" });
   await expect(sheet.getByRole("slider", { name: "Peso (kg)", exact: true })).toBeVisible();
   await sheet.locator('input[name="weight"]').fill("73.5");
@@ -382,9 +386,7 @@ test("alterar medidas sinaliza plano antigo e falha ao atualizar preserva a diet
     .poll(async () => (await savedState(page)).profile?.weight)
     .toBe(73.5);
   await page.getByRole("button", { name: "Hoje", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Ver minha dieta", exact: true })
-    .click();
+  await openTool(page, "diet");
   await expect(
     page.getByRole("heading", {
       name: "Seu plano precisa ser atualizado",
@@ -562,12 +564,8 @@ test("dieta chega em etapas (NDJSON) e aparece no chat como cartão-resumo", asy
   ]);
 
   await page.getByRole("button", { name: "Meu agente", exact: true }).click();
-  await expect(page.getByText(/Você pediu uma nova dieta/)).toBeVisible();
-  await expect(
-    page.getByText("Dieta do dia criada", { exact: true }),
-  ).toBeVisible();
-  // Cartão compacto (conceito 05): os pontos do resumo abrem em "Ver resumo".
-  const summary = page.getByRole("button", { name: "Ver resumo", exact: true });
+  // Uma linha na conversa: tocar abre os pontos do resumo.
+  const summary = page.getByRole("button", { name: /^Dieta criada/ });
   await expect(summary).toHaveAttribute("aria-expanded", "false");
   await summary.click();
   await expect(summary).toHaveAttribute("aria-expanded", "true");

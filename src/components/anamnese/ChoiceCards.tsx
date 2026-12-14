@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { Check } from "lucide-react";
+import { Check } from "../icons";
 import type { Question } from "../../data/questionnaire";
 import {
   SELECT_FACES,
@@ -162,15 +162,10 @@ export function ChoiceCards({
           {field.optional && <OptionalTag />}
         </span>
         <p className="q-help">
-          <span id={hintId}>{field.hint ?? "Escolha uma"}</span>
-          {about && (
-            <>
-              <span className="q-help-dot" aria-hidden="true">
-                ·
-              </span>
-              {about.button}
-            </>
-          )}
+          {/* As opções já mostram que é uma só: "Escolha uma" fica para o leitor de tela. */}
+          <span id={hintId} className={field.hint ? undefined : "sr-only"}>
+            {field.hint ?? "Escolha uma"}
+          </span>
           {!isBinary && (
             <button
               type="button"
@@ -182,6 +177,7 @@ export function ChoiceCards({
             </button>
           )}
         </p>
+        {about?.button}
       </div>
       {about?.panel}
       {!isList && isBinary && (

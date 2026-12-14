@@ -1,5 +1,5 @@
 // Sobras do lote 2 no app (export web, 390 px): dica "Antes de medir", mapa de aplicação com "Local: …",
-// contagem animada da água no Hoje (e sem animação com movimento reduzido) e o cartão "Sua jornada" da Evolução.
+// contagem animada da água no Hoje (e sem animação com movimento reduzido) e o número do dia na Evolução.
 // Executar em mobile/, após exportar o app web:
 //   node node_modules/expo/bin/cli export --platform web --output-dir dist/lote2x
 //   node --import tsx scripts/lote2x-check.mjs dist/lote2x
@@ -11,6 +11,7 @@ import { chromium, expect as baseExpect } from "@playwright/test";
 import { initialState, localDate, shiftDate, updateProfile } from "../../src/lib/domain.ts";
 import { injectionSummary, siteLabel } from "../../src/lib/injection.ts";
 import { profileFixture } from "../../tests/fixtures.ts";
+import { mesa } from "../../src/design/tokens.ts";
 
 const target = path.resolve(process.argv[2] ?? "dist/lote2x");
 const output = path.join(target, "lote2x-check");
@@ -51,8 +52,7 @@ const browser = await chromium.launch({ channel: "chrome" });
 
 // Perfil completo com peso desejado e duas medições na semana (para a variação no período).
 const today = localDate();
-// A seção de água fica oculta no Hoje por padrão (Editar Hoje): o teste do total animado a deixa à vista.
-const base = updateProfile(initialState(), { ...profileFixture(), targetWeight: 68, homeLayout: "water" });
+const base = updateProfile(initialState(), { ...profileFixture(), goal: "perder", targetWeight: 68 });
 const fixture = {
   ...base,
   measurements: [
@@ -120,7 +120,7 @@ async function sampleWater(page, action) {
         const seen = [];
         const start = performance.now();
         const tick = () => {
-          const text = document.querySelector('[data-testid="water-total"]')?.textContent ?? "";
+          const text = document.querySelector('[data-testid="day-cup"]')?.textContent ?? "";
           if (seen.at(-1) !== text) seen.push(text);
           if (performance.now() - start < 2500) requestAnimationFrame(tick);
           else resolve(seen);
@@ -152,23 +152,22 @@ async function sampleWater(page, action) {
     const legacy = await page.getByText(/selecionad[oa]$/).count();
     if (legacy) throw Error(`${legacy} texto(s) "… selecionado" restantes`);
   });
-  await check("mapa: zonas não escolhidas em cinza (#64748b) e halo só na escolhida", async () => {
-    const colorsIn = await page.evaluate(() => {
+  await check("mapa: zonas não escolhidas apagadas, a escolhida em tinta e halo só nela", async () => {
+    const colorsIn = await page.evaluate((ink) => {
       const circles = [...document.querySelectorAll("svg circle")];
-      const fills = circles.map((c) => (c.getAttribute("fill") ?? "").toLowerCase());
-      const halos = circles.filter((c) => (c.getAttribute("fill") ?? "").includes("-halo"));
+      const tone = (c) => (c.getAttribute("fill") ?? "").toLowerCase();
+      const chosen = circles.filter((c) => tone(c) === ink.chosen && c.getAttribute("opacity") === null).length;
       return {
-        idle: fills.filter((f) => f === "#64748b").length,
-        green: fills.filter((f) => f === "#047857" || f === "#10b981").length,
-        halosVisible: halos.filter((c) => c.getAttribute("opacity") !== "0").length,
-        halosHidden: halos.filter((c) => c.getAttribute("opacity") === "0").length,
+        idle: circles.filter((c) => tone(c) === ink.idle).length,
+        chosen,
+        halos: circles.filter((c) => tone(c) === ink.chosen && c.getAttribute("opacity") === "0.16").length,
         fadedGroups: [...document.querySelectorAll("svg g")].filter((g) => g.getAttribute("opacity") === "0.38").length,
       };
-    });
-    if (!(colorsIn.idle > 0 && colorsIn.green > 0)) throw Error(`pontos: ${JSON.stringify(colorsIn)}`);
-    if (!(colorsIn.halosVisible > 0 && colorsIn.halosHidden > 0)) throw Error(`halos: ${JSON.stringify(colorsIn)}`);
+    }, { idle: mesa.ink2, chosen: mesa.ink });
+    if (!(colorsIn.idle > 0 && colorsIn.chosen > 0)) throw Error(`pontos: ${JSON.stringify(colorsIn)}`);
+    if (colorsIn.halos !== colorsIn.chosen) throw Error(`halos: ${JSON.stringify(colorsIn)}`);
     if (colorsIn.fadedGroups) throw Error(`zonas ainda apagadas com opacidade: ${colorsIn.fadedGroups}`);
-    console.log(`  pontos cinza ${colorsIn.idle}, verdes ${colorsIn.green}; halos visíveis ${colorsIn.halosVisible}, ocultos ${colorsIn.halosHidden}`);
+    console.log(`  pontos apagados ${colorsIn.idle}, em tinta ${colorsIn.chosen}; halos ${colorsIn.halos}`);
   });
   const map = page.getByTestId("injection-body-map");
   await map.scrollIntoViewIfNeeded();
@@ -180,10 +179,10 @@ async function sampleWater(page, action) {
     await expect(page.getByRole("radio", { name: other, exact: true })).toHaveAttribute("aria-checked", "true");
   });
   await map.screenshot({ path: path.join(shots, `injecao-mapa-${other.toLowerCase()}-390.png`) });
-  await check("mapa: o desenho só resume; tocar num ponto cinza não troca o local (a escolha fica nas opções)", async () => {
+  await check("mapa: o desenho só resume; tocar num ponto apagado não troca o local (a escolha fica nas opções)", async () => {
     const before = await indicator.textContent();
     // Revisão da Onda 3: pontos de ≈14 px (coxa e braço sobrepostos) deixaram de ser alvos de toque.
-    await page.locator('svg circle[fill="#64748b"]').first().click({ force: true });
+    await page.locator(`svg circle[fill="${mesa.ink2}"]`).first().click({ force: true });
     await expect(indicator).toHaveText(before ?? "");
     await expect(indicator).toHaveText(/^Local: (Abdômen|Coxa|Braço)( .+)?$/);
   });
@@ -209,24 +208,18 @@ async function sampleWater(page, action) {
 // 2. Hoje: total de água conta até o novo valor.
 {
   const { page, context, errors } = await setup("/");
-  const water = page.getByTestId("water-total");
-  await expect(water).toHaveText("0 L");
+  const water = page.getByTestId("day-cup");
+  await expect(water).toHaveText("0ml");
   await page.screenshot({ path: path.join(shots, "hoje-390.png") });
-  await check("hoje: +250 ml anima o total de água até 0,25 L", async () => {
-    const tap = page.getByRole("button", { name: "Copo +250 ml", exact: true });
-    await tap.scrollIntoViewIfNeeded();
-    const samples = await sampleWater(page, () => tap.click());
+  await check("hoje: +250 ml conta no copo até 250 ml", async () => {
+    const samples = await sampleWater(page, () => page.getByTestId("day-cup").click());
     console.log(`  quadros distintos: ${samples.join(" → ")}`);
-    if (samples[0] !== "0 L") throw Error(`começou em ${samples[0]}`);
-    if (samples.at(-1) !== "0,25 L") throw Error(`terminou em ${samples.at(-1)}`);
+    if (samples[0] !== "0ml") throw Error(`começou em ${samples[0]}`);
+    if (samples.at(-1) !== "250ml") throw Error(`terminou em ${samples.at(-1)}`);
     if (samples.length < 4) throw Error("sem valores intermediários (não animou)");
-    await expect(water).toHaveText("0,25 L");
-    await expect(water).toHaveAttribute("aria-label", "0,25 L");
+    await expect(water).toHaveText("250ml");
+    await expect(water).toHaveAttribute("aria-label", /^Água: 250 de [\d.]+ ml\. Adicionar 250 ml; segurar enche$/);
   });
-  await check("hoje: atalho de água do topo também chega a 0,25 L", async () => {
-    await expect(page.getByRole("button", { name: /^Água: 0,25 L/ })).toBeVisible();
-  });
-  await page.getByTestId("water-total").scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(shots, "hoje-agua-390.png") });
   await page.evaluate(() => window.scrollTo(0, 0));
   await check("hoje: sem erros de página", async () => {
@@ -238,31 +231,26 @@ async function sampleWater(page, action) {
 // 3. Hoje com movimento reduzido: mostra o valor final direto.
 {
   const { page, context } = await setup("/", { reducedMotion: "reduce" });
-  await expect(page.getByTestId("water-total")).toHaveText("0 L");
-  await check("hoje (movimento reduzido): +250 ml vai direto para 0,25 L", async () => {
-    const tap = page.getByRole("button", { name: "Copo +250 ml", exact: true });
-    await tap.scrollIntoViewIfNeeded();
-    const samples = await sampleWater(page, () => tap.click());
+  await expect(page.getByTestId("day-cup")).toHaveText("0ml");
+  await check("hoje (movimento reduzido): +250 ml vai direto para 250 ml", async () => {
+    const samples = await sampleWater(page, () => page.getByTestId("day-cup").click());
     console.log(`  quadros distintos: ${samples.join(" → ")}`);
-    if (samples.join("|") !== "0 L|0,25 L") throw Error(`esperado 0 L → 0,25 L, veio ${samples.join(" → ")}`);
+    if (samples.join("|") !== "0ml|250ml") throw Error(`esperado 0 ml → 250 ml, veio ${samples.join(" → ")}`);
   });
   await context.close();
 }
 
-// 4. Evolução: cartão "Sua jornada" (peso atual, variação desde o início e caminho até a meta).
+// 4. Evolução: o peso de hoje, a variação desde o início e a meta na ponta da linha.
 {
   const { page, context, errors } = await setup("/evolucao");
-  await expect(page.getByTestId("journey-card")).toBeVisible();
-  await check("evolução: peso atual, variação desde o início e caminho até a meta", async () => {
-    // Conceito 09: o destaque é o peso atual (a última pesagem, 72,0 kg); a tendência fica no gráfico de peso.
-    await expect(page.getByTestId("journey-weight")).toHaveText("72,0 kg");
-    await expect(page.getByTestId("journey-caption")).toContainText("Peso atual · pesado ");
-    await expect(page.getByTestId("journey-delta")).toHaveText("1,4 kg");
-    const content = await page.getByTestId("journey-card").evaluate((el) => el.textContent ?? "");
-    for (const part of ["Início 73,4", "26% do caminho", "Meta 68"]) if (!content.includes(part)) throw Error(`sem "${part}" em: ${content}`);
+  await expect(page.getByTestId("evol-stage")).toBeVisible();
+  await check("evolução: peso de hoje, variação desde o início e meta", async () => {
+    await expect(page.getByTestId("stage-value")).toHaveText("72,0");
+    await expect(page.getByTestId("stage-read")).toContainText("1,4");
+    await expect(page.getByRole("slider", { name: "Meta de peso", exact: true })).toHaveAttribute("aria-valuenow", "68");
   });
-  await check("evolução: peso da jornada com algarismos tabulares", async () => {
-    const variant = await page.getByTestId("journey-weight").evaluate((el) => getComputedStyle(el).fontVariantNumeric);
+  await check("evolução: número grande com algarismos tabulares", async () => {
+    const variant = await page.getByTestId("stage-value").evaluate((el) => getComputedStyle(el).fontVariantNumeric);
     if (!variant.includes("tabular-nums")) throw Error(`font-variant-numeric: ${variant}`);
   });
   await page.screenshot({ path: path.join(shots, "evolucao-390.png") });

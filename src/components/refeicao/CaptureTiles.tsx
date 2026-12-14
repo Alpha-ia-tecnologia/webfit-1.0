@@ -1,28 +1,26 @@
-import { Camera, Mic, ScanText, Sparkles } from "lucide-react";
+import { Camera, Mic, ScanText, Sparkles } from "../icons";
 import type { PlatePhoto } from "../../lib/plate-photo";
 import type { FoodItem } from "../../types";
 import { PhotoDraft } from "./PhotoDraft";
 
-/** Título do atalho da foto; também o nome acessível do campo (o rótulo visível está no nome). */
+/** Nome acessível do campo da foto (na tela, só "Foto"). */
 const PHOTO_TILE_TITLE = "Foto do prato";
 /** Atalho de ditado: "Voz" na tela, o nome acessível começa com "Descrever" (a folha é a mesma). */
 const VOICE_TILE_LABEL = "Descrever por voz";
 
 /**
- * Atalhos acima da busca, numa linha (conceito 02): foto do prato em destaque (anexada ao registro; a
- * IA separa os itens quando está disponível), voz (a folha "Descrever refeição" com o campo em foco e
+ * Atalhos acima da busca, numa linha de três desenhos: foto do prato (anexada ao registro; o agente
+ * separa os itens quando está disponível), voz (a folha "Descrever refeição" com o campo em foco e
  * a dica de ditar pelo microfone do teclado; DIARIO-07) e rótulo (cadastrar um alimento com os
  * valores da embalagem). Sem código de barras: não há base de códigos na TACO.
  */
 export function CaptureTiles({
   hasPhoto,
-  aiAvailable,
   onPhoto,
   onLabel,
   onDescribe,
 }: {
   hasPhoto: boolean;
-  aiAvailable: boolean;
   onPhoto: (file: File) => void;
   onLabel: () => void;
   onDescribe: () => void;
@@ -31,24 +29,9 @@ export function CaptureTiles({
     <div className="capture-tiles">
       <label className="capture-tile photo">
         <span className="tile-icon" aria-hidden="true">
-          <Camera size={18} />
+          <Camera size={26} />
         </span>
-        {aiAvailable && (
-          <span className="tile-badge" aria-hidden="true">
-            <Sparkles size={13} />
-            IA
-          </span>
-        )}
-        <span className="tile-text">
-          <span className="tile-title">{PHOTO_TILE_TITLE}</span>
-          <span className="tile-sub">
-            {hasPhoto
-              ? "toque para trocar a foto"
-              : aiAvailable
-                ? "a IA separa os itens"
-                : "fica junto do registro"}
-          </span>
-        </span>
+        <span className="tile-title">{hasPhoto ? "Trocar foto" : "Foto"}</span>
         <input
           aria-label={PHOTO_TILE_TITLE}
           type="file"
@@ -62,19 +45,19 @@ export function CaptureTiles({
       </label>
       <button
         type="button"
-        className="capture-tile small voice"
+        className="capture-tile"
         aria-label={VOICE_TILE_LABEL}
         aria-haspopup="dialog"
         onClick={onDescribe}
       >
         <span className="tile-icon" aria-hidden="true">
-          <Mic size={18} />
+          <Mic size={26} />
         </span>
         <span className="tile-title">Voz</span>
       </button>
-      <button type="button" className="capture-tile small label" onClick={onLabel}>
+      <button type="button" className="capture-tile" onClick={onLabel}>
         <span className="tile-icon" aria-hidden="true">
-          <ScanText size={18} />
+          <ScanText size={26} />
         </span>
         <span className="tile-title">Rótulo</span>
       </button>

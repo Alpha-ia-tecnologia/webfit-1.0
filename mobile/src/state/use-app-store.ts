@@ -66,7 +66,8 @@ export function useAppStore(notify: AppContextValue["notify"]) {
                 ? { percent: cheer.percent, tone: cheer.kind }
                 : undefined;
             if (message) notify({ text: message, progress }, "success", action);
-            else if (cheer) notify({ text: cheer.title, progress });
+            // Mensagem vazia: quem chamou já mostra o resultado (a conversa, com o registro na própria resposta).
+            else if (message === undefined && cheer) notify({ text: cheer.title, progress });
             return true;
           } catch (error) {
             // Falha real ao gravar: o único uso do aviso vermelho. A validação do esquema (zod) não

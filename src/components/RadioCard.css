@@ -7,29 +7,23 @@
   gap: 12px;
   min-width: 0;
   padding: 14px;
-  border-radius: 20px;
-  background: var(--wf-surface);
-  box-shadow:
-    inset 0 0 0 1px var(--wf-border-soft),
-    var(--wf-shadow-card);
+  border-radius: 16px;
+  background: var(--wf-surface-2);
+  box-shadow: none;
   cursor: pointer;
   transition:
-    box-shadow 0.2s,
     background 0.2s;
 }
 .radio-card:hover:not(.is-disabled) {
-  box-shadow:
-    inset 0 0 0 1px var(--wf-border),
-    var(--wf-shadow-card);
+  background: var(--wf-mesa-wash);
 }
 .radio-card.is-checked {
-  box-shadow:
-    inset 0 0 0 2px var(--wf-green-500),
-    0 0 0 4px var(--wf-mint-50),
-    var(--wf-shadow-card);
+  box-shadow: none;
+  background: var(--wf-accent-fill);
+  color: var(--wf-white);
 }
 .radio-card:has(.radio-card-input:focus-visible) {
-  outline: 3px solid color-mix(in srgb, var(--wf-emerald) 45%, transparent);
+  outline: 3px solid var(--wf-focus-ring);
   outline-offset: 2px;
 }
 .radio-card.is-disabled {
@@ -70,7 +64,7 @@
 .radio-card-title {
   font-family: var(--wf-font-heading);
   font-size: var(--wf-fs-lg);
-  font-weight: 800;
+  font-weight: 400;
   line-height: 1.25;
   color: var(--wf-text);
 }
@@ -91,21 +85,21 @@
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 2px var(--wf-slate-300);
+  box-shadow: inset 0 0 0 1.5px var(--wf-mesa-ink-off);
   color: var(--wf-white);
 }
 .radio-card.is-checked .radio-card-indicator.is-check {
-  background: var(--wf-accent-fill);
+  background: var(--wf-mesa-plate);
   box-shadow: none;
+  color: var(--wf-mesa-plate-ink);
 }
 .radio-card.is-checked .radio-card-indicator.is-radio {
   box-shadow:
-    inset 0 0 0 2px var(--wf-green-600),
-    inset 0 0 0 6px var(--wf-surface);
-  background: var(--wf-green-600);
+    inset 0 0 0 6px var(--wf-white);
+  background: none;
 }
 /* Bloco grande lado a lado (Sim/Não da caneta): mídia no topo, indicador no canto. */
 .radio-card.is-tile {
@@ -123,10 +117,16 @@
   font-size: var(--wf-fs-2xl);
 }
 .radio-card.is-tile.is-checked {
-  background: linear-gradient(160deg, var(--wf-mint-50), var(--wf-surface));
 }
 @media (prefers-reduced-motion: reduce) {
   .radio-card {
     transition: none;
   }
+}
+.radio-card.is-checked:hover:not(.is-disabled) {
+  background: var(--wf-accent-fill);
+}
+.radio-card.is-checked .radio-card-title,
+.radio-card.is-checked .radio-card-subtitle {
+  color: inherit;
 }

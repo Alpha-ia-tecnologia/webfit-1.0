@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { Search } from "../icons";
 import { friendlyName } from "../../lib/food-search";
 import { CONFIDENCE_LABEL, type PlatePhoto } from "../../lib/plate-photo";
 import { linkPhotoItems } from "../../lib/taco-match";
@@ -99,7 +99,7 @@ export function PhotoDraft({
                 </div>
                 {hasCandidates ? (
                   <fieldset className="photo-candidates">
-                    <legend className="sr-only">Alimento da TACO para {name}</legend>
+                    <legend className="sr-only">Alimento da tabela para {name}</legend>
                     {entry.candidates.map((food) => {
                       const friendly = friendlyName(food.name);
                       return (

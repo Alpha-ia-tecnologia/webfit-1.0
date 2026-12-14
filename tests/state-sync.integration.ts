@@ -1,9 +1,10 @@
+// Primeiro: escolhe o banco de testes antes de qualquer módulo do servidor.
+import { dbSkip } from "./test-db";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
-import { config } from "dotenv";
 import express from "express";
 import type pg from "pg";
 import foods from "../src/data/foods.json";
@@ -22,8 +23,7 @@ import {
 import { stateSchema, type AppState, type FoodItem } from "../src/types";
 import { stateFixture } from "./fixtures";
 
-config({ path: ".env.local", quiet: true });
-const skip = process.env.DATABASE_URL ? false : "DATABASE_URL não definida";
+const skip = dbSkip;
 
 const NOW = "2026-09-30T12:34:56.789Z";
 const rice = foods.find((f) => f.id === "taco-1") as FoodItem;
@@ -50,7 +50,14 @@ function richState(): AppState {
     revision: 5,
     updatedAt: NOW,
     // 0017: condições marcadas (lista jsonb) com o texto de detalhes vazio; no rascunho, texto "a,b".
-    profile: { ...base.profile!, conditionTags: ["hipertensao", "obesidade"], conditions: "" },
+    // 0018: um lanche ligado e o outro vazio voltam iguais.
+    profile: {
+      ...base.profile!,
+      conditionTags: ["hipertensao", "obesidade"],
+      conditions: "",
+      morningSnackTime: "10:00",
+      afternoonSnackTime: "",
+    },
     draft: { name: "Pessoa Teste", goal: "manter", sleepHours: 7, consentLocal: true, notes: null, conditionTags: "hipertensao,obesidade" },
     draftStep: 2,
     diary: [
@@ -141,6 +148,7 @@ function richState(): AppState {
         notes: "Caneta nova",
       },
     ],
+    activityReadings: [{ date: "2026-09-30", activeKcal: 370, updatedAt: NOW }],
     treatmentStock: { method: "frasco", volumeMl: 2, doses: null, openedOn: "2026-09-21", useBy: null },
     habits: [
       { id: randomUUID(), title: "Beber água ao acordar", timeOfDay: "07:00", createdDate: "2026-09-01", completedDates: ["2026-09-29", "2026-09-27", "2026-09-28"] },
@@ -155,6 +163,19 @@ function richState(): AppState {
         timestamp: "2026-09-30T12:35:10.000Z",
         status: "sent",
         meta: { specialists: ["nutricionista"], reviewed: true, revisions: 1, urgency: "nenhuma", notes: ["ok"], llmCalls: 3 },
+      },
+      // 0019: o que a conversa anotou e a pergunta que ainda espera o "sim" voltam iguais.
+      { id: randomUUID(), sender: "user", text: "Almocei arroz", timestamp: "2026-09-30T12:36:00.000Z", turn: { isVoice: true } },
+      {
+        id: randomUUID(),
+        sender: "ai",
+        text: "Almoço com arroz, certo?",
+        timestamp: "2026-09-30T12:36:01.000Z",
+        turn: {
+          ask: { kind: "agua", status: "open", date: "2026-09-30", time: "12:36", ml: 300 },
+          gauge: "water",
+          replies: ["Sim", "Não"],
+        },
       },
     ],
     foods: [
@@ -213,9 +234,10 @@ test("o estado gravado volta igual: tabelas, documentos, ordem das listas e opci
   try {
     await withDb(async (client) => {
       assert.equal(await userRevision(client, state.userId), null);
-      assert.equal(await saveUserState(client, state), 5);
+      // A revisão guardada é a do servidor (a primeira cópia é a 1), não a do aparelho.
+      assert.equal(await saveUserState(client, state), 1);
       const loaded = await loadUserState(client, state.userId);
-      assert.deepEqual(loaded, state);
+      assert.deepEqual(loaded, { ...state, revision: 1 });
       assert.deepEqual(loaded?.profile?.conditionTags, ["hipertensao", "obesidade"]);
       // Preferências da IA proativa moram no documento device_data (sem coluna nem migração própria).
       const device = await client.query(
@@ -250,20 +272,37 @@ test("o estado gravado volta igual: tabelas, documentos, ordem das listas e opci
   }
 });
 
-test("revisão só avança: cópia antiga é recusada, a mesma não regrava e 'force' substitui", { skip }, async () => {
+test("compare-and-swap: só grava a partir da revisão guardada; o servidor numera e 'force' substitui", { skip }, async () => {
   const state = richState();
   try {
     await withDb(async (client) => {
-      await saveUserState(client, state);
-      await assert.rejects(saveUserState(client, { ...state, revision: 4 }), (error: unknown) => error instanceof StateConflict && error.serverRevision === 5);
-      await assert.rejects(saveUserState(client, state), StateConflict);
-      // Menos registros numa revisão nova: o servidor fica igual ao aparelho (nada sobra).
+      assert.equal(await saveUserState(client, state), 1);
+      // Sem base ou com base antiga: recusado, com o updatedAt guardado (o aparelho reconhece o próprio envio).
+      await assert.rejects(
+        saveUserState(client, state),
+        (error: unknown) =>
+          error instanceof StateConflict && error.serverRevision === 1 && error.serverUpdatedAt === state.updatedAt,
+      );
+      // Revisão local maior não passa por cima: era exatamente o que apagava os dados do outro aparelho.
+      await assert.rejects(saveUserState(client, { ...state, revision: 99 }, { base: 0 }), StateConflict);
+      // Da base certa: grava, e menos registros deixam o servidor igual ao aparelho (nada sobra).
       const smaller = { ...state, revision: 6, diary: state.diary.slice(1), habits: [], exams: [], foods: [] };
-      assert.equal(await saveUserState(client, smaller), 6);
-      assert.deepEqual(await loadUserState(client, state.userId), stateSchema.parse(smaller));
-      assert.equal(await saveUserState(client, { ...state, revision: 2 }, { force: true }), 2);
+      assert.equal(await saveUserState(client, smaller, { base: 1 }), 2);
+      assert.deepEqual(await loadUserState(client, state.userId), stateSchema.parse({ ...smaller, revision: 2 }));
+      // Revisão local menor não importa: vale a base.
+      assert.equal(await saveUserState(client, { ...state, revision: 2 }, { base: 2 }), 3);
+      assert.equal(await saveUserState(client, { ...state, revision: 1 }, { force: true }), 4);
       assert.equal((await loadUserState(client, state.userId))?.diary.length, 3);
     });
+    // Dois envios da mesma base ao mesmo tempo (dois aparelhos): só um grava, o outro vira conflito.
+    const results = await Promise.allSettled([
+      withDb((client) => saveUserState(client, { ...state, revision: 50 }, { base: 4 })),
+      withDb((client) => saveUserState(client, { ...state, revision: 7, diary: [] }, { base: 4 })),
+    ]);
+    assert.deepEqual(results.map((r) => r.status).sort(), ["fulfilled", "rejected"]);
+    const lost = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
+    assert.ok(lost.reason instanceof StateConflict);
+    assert.equal((results.find((r) => r.status === "fulfilled") as PromiseFulfilledResult<number>).value, 5);
   } finally {
     await cleanup(state.userId);
   }
@@ -308,11 +347,22 @@ test("as rotas /api/sync e o cliente do app conversam pelo HTTP com o banco de v
     };
   const request = requestWith("sessao");
   try {
-    assert.deepEqual(await compareWithServer(request, state), { relation: "behind", revision: null });
-    assert.equal((await pushState(request, state)).kind, "synced");
-    assert.deepEqual(await compareWithServer(request, state), { relation: "same", revision: 5 });
-    assert.deepEqual(await pushState(request, { ...state, revision: 3 }), { kind: "conflict", serverRevision: 5 });
-    assert.deepEqual(await fetchServerState(request, state.userId), state);
+    assert.deepEqual(await compareWithServer(request, state), { relation: "behind", revision: null, base: null });
+    const first = await pushState(request, state);
+    assert.equal(first.kind === "synced" && first.revision, 1);
+    // Mesmo conteúdo dos dois lados (mesmo updatedAt): em dia, e a base passa a ser a 1.
+    assert.deepEqual(await compareWithServer(request, state), {
+      relation: "same",
+      revision: 1,
+      base: { server: 1, local: state.revision },
+    });
+    // Outro conteúdo de uma base antiga: conflito.
+    const other = { ...state, revision: 9, updatedAt: "2026-10-01T00:00:00.000Z" };
+    assert.deepEqual(await pushState(request, other, { base: 0 }), { kind: "conflict", serverRevision: 1 });
+    // Reenvio do mesmo conteúdo (a resposta do primeiro se perdeu): reconhecido, sem conflito.
+    const again = await pushState(request, state, { base: 0 });
+    assert.equal(again.kind === "synced" && again.revision, 1);
+    assert.deepEqual(await fetchServerState(request, state.userId), { ...state, revision: 1 });
     // Sem o token da sessão nada passa, nem a consulta, nem a leitura do corpo do envio.
     assert.equal((await compareWithServer(requestWith("outro"), state)).relation, "unavailable");
     const anonymous = await pushState(requestWith("outro"), { ...state, revision: 6 });
@@ -342,7 +392,7 @@ test("estado sem perfil e sem rascunho (primeiro acesso) também vai e volta", {
   try {
     await withDb(async (client) => {
       await saveUserState(client, empty);
-      assert.deepEqual(await loadUserState(client, empty.userId), empty);
+      assert.deepEqual(await loadUserState(client, empty.userId), { ...empty, revision: 1 });
     });
   } finally {
     await cleanup(empty.userId);

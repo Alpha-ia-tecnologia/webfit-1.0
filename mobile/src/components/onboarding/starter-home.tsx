@@ -4,11 +4,10 @@ import {
   ClipboardList,
   Droplets,
   LineChart,
-  Sprout,
   Trash2,
   UtensilsCrossed,
-  type LucideIcon,
-} from "lucide-react-native";
+  type AppIcon,
+} from "@/components/ui/icons";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import Animated, { ZoomIn } from "react-native-reanimated";
@@ -24,13 +23,12 @@ import {
   toggleStarterHabit,
 } from "@shared/lib/starter";
 import type { DiaryEntry } from "@shared/types";
-import { Logo } from "@/components/brand/logo";
 import { webAttrs } from "@/components/refeicao/web-a11y";
 import { AppText, Button, Card, Empty, OverflowMenu } from "@/components/ui";
 import { selectionHaptic } from "@/lib/haptics";
 import { useApp } from "@/state/app-context";
-import { makeStyles, useTheme } from "@/theme/theme";
-import { fontSize, motion, radius, themeDomainTone } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize, motion } from "@/theme/tokens";
 import { StarterDataSheet } from "./starter-data-sheet";
 import { WaterCups } from "./water-cups";
 
@@ -39,9 +37,9 @@ const CHECK_POP = ZoomIn.springify()
   .stiffness(motion.spring.snappy.stiffness)
   .damping(motion.spring.snappy.damping)
   .mass(motion.spring.snappy.mass);
-const CHECK_SIZE = 32;
+const CHECK_SIZE = 28;
 const RECENT_LIMIT = 10;
-const UNLOCK_ICONS: LucideIcon[] = [ClipboardList, UtensilsCrossed, Bell, LineChart];
+const UNLOCK_ICONS: AppIcon[] = [ClipboardList, UtensilsCrossed, Bell, LineChart];
 
 type Props = {
   onPersonalize: () => void;
@@ -57,8 +55,7 @@ type Props = {
  */
 export function StarterHome({ onPersonalize, busy, onReset }: Props) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const domainTone = themeDomainTone(scheme);
+  const colors = useThemeColors();
   const { state, commit } = useApp();
   const [isDataOpen, setDataOpen] = useState(false);
   const today = localDate();
@@ -89,19 +86,15 @@ export function StarterHome({ onPersonalize, busy, onReset }: Props) {
   return (
     <>
       <View style={styles.intro}>
-        <Logo size={30} wordSize={24} />
-        <View style={styles.mark}>
-          <Sprout size={28} color={colors.green700} />
-        </View>
-        <AppText heading size={fontSize["2xl"]} weight={800} align="center" accessibilityRole="header">
+        <AppText heading size={fontSize["4xl"]} accessibilityRole="header">
           {`Olá, ${firstName}.`}
         </AppText>
-        <AppText size={fontSize.base} lineHeight={22} color={colors.muted} align="center">
+        <AppText size={fontSize.lg} color={colors.muted}>
           Registre o que você fez hoje. Amanhã é uma nova oportunidade de continuar.
         </AppText>
       </View>
       <Card>
-        <AppText heading size={fontSize.lg} weight={700} accessibilityRole="header">
+        <AppText heading size={fontSize["2xl"]} accessibilityRole="header">
           Seu combinado de hoje
         </AppText>
         {habits.length ? (
@@ -118,18 +111,18 @@ export function StarterHome({ onPersonalize, busy, onReset }: Props) {
                   selectionHaptic();
                   void commit((current) => toggleStarterHabit(current, habit.id, today));
                 }}
-                style={({ pressed }) => [styles.habit, isDone && styles.habitDone, pressed && styles.pressed]}
+                style={({ pressed }) => [styles.habit, pressed && styles.pressed]}
               >
-                <View style={[styles.check, isDone && styles.checkOn]} testID="starter-check">
+                <View collapsable={false} style={[styles.check, isDone && styles.checkOn]} testID="starter-check">
                   {isDone ? (
                     <Animated.View entering={CHECK_POP}>
-                      <Check size={18} color={colors.white} strokeWidth={3} />
+                      <Check size={18} color={colors.white} />
                     </Animated.View>
                   ) : null}
                 </View>
                 <View style={styles.grow}>
-                  <AppText weight={600}>{habit.title}</AppText>
-                  <AppText size={fontSize.xs} color={colors.muted}>
+                  <AppText size={fontSize.lg}>{habit.title}</AppText>
+                  <AppText size={fontSize.base} color={colors.muted}>
                     {isDone ? "Feito hoje" : habit.timeOfDay}
                   </AppText>
                 </View>
@@ -154,28 +147,28 @@ export function StarterHome({ onPersonalize, busy, onReset }: Props) {
         )}
       </Card>
       <Card>
-        <AppText heading size={fontSize.lg} weight={700} accessibilityRole="header">
+        <AppText heading size={fontSize["2xl"]} accessibilityRole="header">
           Água registrada hoje
         </AppText>
-        <AppText heading size={fontSize["3xl"]} weight={800} color={colors.sky600} testID="starter-water-total">
+        <AppText heading size={fontSize["3xl"]} testID="starter-water-total">
           {water.toLocaleString("pt-BR")} ml
         </AppText>
         <WaterCups ml={water} />
-        <AppText size={fontSize.xs} lineHeight={18} color={colors.muted}>
+        <AppText size={fontSize.md} color={colors.muted}>
           Registre apenas o que você bebeu. Nenhuma meta de água foi definida.
         </AppText>
         <Button label="Registrar 250 ml" icon={Droplets} variant="secondary" onPress={recordWater} />
       </Card>
       <Card>
-        <AppText heading size={fontSize.lg} weight={700} accessibilityRole="header">
+        <AppText heading size={fontSize["2xl"]} accessibilityRole="header">
           Seus registros recentes
         </AppText>
         {recent.length ? (
           recent.map((entry) => (
             <View key={entry.id} style={styles.record}>
               <View style={styles.grow}>
-                <AppText>{entry.type === "agua" ? `${fmtMl(entry.amountMl ?? 0)} de água` : entry.title}</AppText>
-                <AppText size={fontSize.xs} color={colors.muted}>
+                <AppText size={fontSize.lg}>{entry.type === "agua" ? `${fmtMl(entry.amountMl ?? 0)} de água` : entry.title}</AppText>
+                <AppText size={fontSize.base} color={colors.muted}>
                   {entry.date.split("-").reverse().join("/")} · {entry.time}
                 </AppText>
               </View>
@@ -191,16 +184,16 @@ export function StarterHome({ onPersonalize, busy, onReset }: Props) {
           <Empty art="diary">Os registros que você fizer aparecerão aqui.</Empty>
         )}
         {state.diary.length > RECENT_LIMIT && (
-          <AppText size={fontSize.xs} color={colors.muted}>
+          <AppText size={fontSize.base} color={colors.muted}>
             Mostrando os 10 mais recentes. O backup inclui todo o histórico.
           </AppText>
         )}
       </Card>
       <Card>
-        <AppText heading size={fontSize.lg} weight={700} accessibilityRole="header">
+        <AppText heading size={fontSize["2xl"]} accessibilityRole="header">
           O próximo passo, no seu tempo
         </AppText>
-        <AppText lineHeight={22} color={colors.text2}>
+        <AppText size={fontSize.md} color={colors.muted}>
           Para personalizar sua alimentação, complete suas informações de rotina e saúde. Seus
           combinados e registros serão mantidos.
         </AppText>
@@ -209,8 +202,8 @@ export function StarterHome({ onPersonalize, busy, onReset }: Props) {
             const Icon = UNLOCK_ICONS[i] ?? ClipboardList;
             return (
               <View key={text} role="listitem" style={styles.unlock}>
-                <Icon size={15} color={domainTone.neutral.fg} />
-                <AppText size={fontSize.xs} weight={600} color={colors.text2}>
+                <Icon size={22} color={colors.text} />
+                <AppText size={fontSize.md} style={styles.grow}>
                   {text}
                 </AppText>
               </View>
@@ -220,10 +213,10 @@ export function StarterHome({ onPersonalize, busy, onReset }: Props) {
         <Button label="Personalizar alimentação" busy={busy} onPress={onPersonalize} />
       </Card>
       <Card>
-        <AppText heading size={fontSize.lg} weight={700} accessibilityRole="header">
+        <AppText heading size={fontSize["2xl"]} accessibilityRole="header">
           Seus dados
         </AppText>
-        <AppText size={fontSize.sm} lineHeight={20} color={colors.text2}>
+        <AppText size={fontSize.md} color={colors.muted}>
           Tudo fica neste aparelho. Exporte um backup para não perder o histórico.
         </AppText>
         <Button label="Backup e dados" variant="secondary" onPress={() => setDataOpen(true)} />
@@ -234,49 +227,29 @@ export function StarterHome({ onPersonalize, busy, onReset }: Props) {
 }
 
 const useStyles = makeStyles((colors) => ({
-  intro: { alignItems: "center", gap: 12, paddingBottom: 8 },
-  mark: {
-    width: 58,
-    height: 58,
-    borderRadius: radius.lg,
-    backgroundColor: colors.mint50,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  intro: { gap: 10, paddingBottom: 8 },
   grow: { flex: 1, minWidth: 0 },
   habit: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     minHeight: 56,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
   },
-  habitDone: { borderColor: colors.mint200, backgroundColor: colors.mint50 },
   pressed: { opacity: 0.8 },
-  // Círculo de 32 que fica verde ao marcar (o check entra com a mola rápida).
   check: {
     width: CHECK_SIZE,
     height: CHECK_SIZE,
     borderRadius: CHECK_SIZE / 2,
-    borderWidth: 2,
-    borderColor: colors.slate300,
-    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.inkOff,
     alignItems: "center",
     justifyContent: "center",
   },
-  checkOn: { borderColor: colors.green600, backgroundColor: colors.green600 },
+  checkOn: { borderColor: colors.fill, backgroundColor: colors.fill },
   record: { flexDirection: "row", alignItems: "center", gap: 12 },
-  unlocks: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  unlock: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface2,
-  },
+  unlocks: {},
+  unlock: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
 }));

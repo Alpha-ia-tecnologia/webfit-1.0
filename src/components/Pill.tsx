@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { EmojiArt } from "./EmojiArt";
+import type { AppIcon } from "./icons";
 import type { Domain } from "../design/tokens";
 import "./Pill.css";
 
@@ -11,8 +12,8 @@ type Props = {
    * solid: preenchido (só food = verde da marca, neutral = navy), texto claro.
    */
   variant?: "soft" | "outline" | "solid";
-  icon?: LucideIcon;
-  /** Emoji antes do texto (decorativo). */
+  icon?: AppIcon;
+  /** Emoji dos dados: aparece como desenho antes do texto (decorativo). */
   emoji?: string;
   /** Texto só para leitores de tela, depois do visível ("que vence em 2 dias"). */
   srText?: string;
@@ -50,7 +51,7 @@ export function Pill({
     .join(" ");
   return (
     <span className={classes} data-testid={testId}>
-      {emoji && <span aria-hidden="true">{emoji}</span>}
+      {emoji && <EmojiArt emoji={emoji} size={size === "sm" ? 16 : 18} />}
       {Icon && <Icon size={size === "sm" ? 14 : 16} aria-hidden="true" />}
       <span>{children}</span>
       {srText && <span className="sr-only"> {srText}</span>}

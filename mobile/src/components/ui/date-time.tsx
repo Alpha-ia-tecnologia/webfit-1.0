@@ -1,4 +1,4 @@
-import { CalendarDays, Clock } from "lucide-react-native";
+import { CalendarDays, Clock } from "@/components/ui/icons";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
 import {
@@ -12,7 +12,7 @@ import {
 } from "@shared/components/anamnese/inputs";
 import { formatDate, localDate, localTime } from "@shared/lib/domain";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, shadows } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { Button } from "./button";
 import { Field } from "./field";
 import { Sheet } from "./sheet";
@@ -117,7 +117,7 @@ export function TimePickerSheet({ visible, title, value, minuteStep = 1, onClose
     >
       <View style={[styles.wheels, styles.timeWheels]}>
         <Wheel items={hours} value={hour} onChange={setHour} accessibilityLabel="Hora" />
-        <AppText heading size={fontSize["2xl"]} weight={800} color={colors.muted}>
+        <AppText heading size={fontSize["2xl"]} color={colors.muted}>
           :
         </AppText>
         <Wheel items={minutes} value={minute} onChange={setMinute} accessibilityLabel="Minuto" />
@@ -203,16 +203,7 @@ export function TimeField({ label, value, onChange, hint, error, minuteStep }: F
 
 const useStyles = makeStyles((colors) => ({
   flex: { flex: 1, minWidth: 140 },
-  wheels: {
-    flexDirection: "row",
-    gap: 8,
-    padding: 10,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    boxShadow: shadows.card,
-  },
+  wheels: { flexDirection: "row", gap: 8, padding: 0, borderRadius: 16, backgroundColor: colors.surface },
   timeWheels: { alignItems: "center", alignSelf: "center", width: 240 },
   small: { flex: 1 },
   large: { flex: 1.6 },
@@ -222,13 +213,13 @@ const useStyles = makeStyles((colors) => ({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.input,
+    borderWidth: 1.5,
+    borderColor: "transparent",
+    borderRadius: 14,
     paddingVertical: 11,
     paddingHorizontal: 13,
-    backgroundColor: colors.surface3,
+    backgroundColor: colors.surface2,
   },
-  pressed: { backgroundColor: colors.surface2 },
+  pressed: { backgroundColor: colors.wash },
   invalid: { borderColor: colors.rose400 },
 }));

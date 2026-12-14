@@ -16,8 +16,8 @@ import {
   Tag,
   Utensils,
   Wheat,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "../icons";
 import {
   foodCategoryOf,
   type FoodCategory,
@@ -28,8 +28,8 @@ import type { FoodItem } from "../../types";
 import { IconTile } from "../IconTile";
 import { FoodGlyph, type GlyphSize } from "../meal/FoodGlyph";
 
-/** Nome do ícone (food-categories) → componente do lucide-react. */
-const ICONS: Record<FoodIconName, LucideIcon> = {
+/** Nome do ícone (food-categories) → componente de ui/icons. */
+const ICONS: Record<FoodIconName, AppIcon> = {
   Wheat,
   LeafyGreen,
   Apple,

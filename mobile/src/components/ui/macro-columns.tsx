@@ -44,13 +44,13 @@ export function MacroColumns({ items, showPercent = false, testID }: Props) {
           <View key={key} role="listitem" accessible accessibilityLabel={`${LABEL[key]}: ${value}${rest}`} style={styles.column}>
             <View style={styles.label}>
               <View style={[styles.dot, { backgroundColor: macroColor[key] }]} />
-              <AppText size={fontSize.md} weight={600} color={colors.text2} numberOfLines={1}>
+              <AppText size={fontSize.md} numberOfLines={1}>
                 {LABEL[key]}
               </AppText>
             </View>
-            <AppText heading size={fontSize["2xl"]} weight={800} tracking={-0.02} numberOfLines={1} style={styles.tabular}>
+            <AppText heading size={fontSize["2xl"]} numberOfLines={1} style={styles.tabular}>
               {value}
-              <AppText size={fontSize.md} weight={500} tracking={0} color={colors.muted}>
+              <AppText size={fontSize.md} color={colors.muted}>
                 {rest}
               </AppText>
             </AppText>

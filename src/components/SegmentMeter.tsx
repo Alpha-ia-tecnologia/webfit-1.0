@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import type { AppIcon } from "./icons";
 import type { Domain } from "../design/tokens";
 import { IconTile } from "./IconTile";
 import "./SegmentMeter.css";
@@ -98,7 +98,7 @@ export function SegmentMeter({
 }
 
 type RowProps = {
-  icon?: LucideIcon;
+  icon?: AppIcon;
   tone: Domain;
   label: string;
   /** Valor à direita ("6/7 dias", "95/115 g por dia"): o número em <strong>, o resto menor. */

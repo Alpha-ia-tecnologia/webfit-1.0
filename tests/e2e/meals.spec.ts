@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { stateFixture } from "../fixtures";
 import { localDate, mealTotals, shiftDate } from "../../src/lib/domain";
 import { diarySchema, type AppState, type FoodItem } from "../../src/types";
+import { openQuick } from "./home-nav";
 
 const rice: FoodItem = {
   id: "test-rice",
@@ -47,8 +48,12 @@ async function seed(page: Page, state: AppState) {
   ).toBeVisible();
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open("webfit-personal-v1", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("state");
+      const request = indexedDB.open("webfit-personal-v1", 2);
+      request.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!request.result.objectStoreNames.contains("state")) request.result.createObjectStore("state");
+        if (!request.result.objectStoreNames.contains("files")) request.result.createObjectStore("files");
+      };
       request.onsuccess = () => {
         const db = request.result;
         const tx = db.transaction("state", "readwrite");
@@ -66,7 +71,7 @@ async function seed(page: Page, state: AppState) {
 }
 /** Registrar refeição pelo "+" (Registro rápido → Refeição): o atalho do Hoje saiu no conceito 01. */
 async function openMealScreen(page: Page) {
-  await page.getByRole("button", { name: "Registro rápido", exact: true }).click();
+  await openQuick(page);
   await page.getByRole("button", { name: "Refeição", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Registrar refeição", exact: true })).toBeAttached();
 }
@@ -74,13 +79,26 @@ async function saved(page: Page): Promise<AppState> {
   return page.evaluate(
     () =>
       new Promise((resolve, reject) => {
-        const request = indexedDB.open("webfit-personal-v1", 1);
+        const request = indexedDB.open("webfit-personal-v1", 2);
         request.onsuccess = () => {
           const db = request.result;
-          const tx = db.transaction("state");
+          // O registro guarda referências; a foto mora no depósito "files" (src/lib/attachments.ts).
+          const tx = db.transaction(["state", "files"]);
           const read = tx.objectStore("state").get("current");
-          read.onsuccess = () => resolve(read.result);
+          const files = tx.objectStore("files");
           read.onerror = () => reject(read.error);
+          read.onsuccess = () => {
+            const state = read.result as AppState;
+            const entries = state.diary.map(
+              (entry) =>
+                new Promise<AppState["diary"][number]>((done) => {
+                  if (!entry.imageUrl?.startsWith("webfit-anexo:")) return done(entry);
+                  const file = files.get(entry.imageUrl);
+                  file.onsuccess = () => done({ ...entry, imageUrl: file.result as string });
+                }),
+            );
+            void Promise.all(entries).then((diary) => resolve({ ...state, diary }));
+          };
           tx.oncomplete = () => db.close();
         };
       }),
@@ -201,7 +219,7 @@ test("duplo toque em favoritar e salvar grava uma vez só", async ({ page }) => 
   await expect(page.getByText("Refeição salva.", { exact: true })).toBeVisible();
   await expect.poll(async () => (await saved(page)).diary.length).toBe(2);
   // Uma segunda gravação iria logo atrás da primeira na fila: depois de o aviso aparecer, segue 2.
-  await expect(page.getByRole("heading", { name: "Meu diário", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Diário", exact: true })).toBeVisible();
   expect((await saved(page)).diary).toHaveLength(2);
   expect((await saved(page)).savedMeals).toHaveLength(1);
 });
@@ -267,11 +285,12 @@ test("trocar de editar para nova refeição pelo menu rápido começa um prato v
   ];
   await seed(page, state);
   await page.getByRole("button", { name: "Diário", exact: true }).first().click();
-  await page.getByRole("button", { name: "Editar Almoço", exact: true }).click();
+  await page.getByRole("button", { name: /^Almoço, 12:00, / }).click();
+  await page.getByRole("button", { name: "Editar Almoço das 12:00", exact: true }).click();
   await expect(
     page.getByLabel("Porção de Arroz do teste em gramas", { exact: true }),
   ).toHaveValue("80");
-  await page.getByRole("button", { name: "Registro rápido", exact: true }).click();
+  await openQuick(page);
   await page.getByRole("button", { name: "Refeição", exact: true }).click();
   // Sem o prato da edição: nenhuma porção herdada e nada para salvar.
   await expect(

@@ -10,7 +10,6 @@ import {
 } from "../types";
 import type { AiProviders } from "./agent-presentation";
 import { canShowBodyNumbers } from "./anamnese-flow";
-import { bmiGauge } from "./body-metrics";
 import { AI_CONSENT_VERSION } from "./consent";
 import { isSensitive } from "./day";
 import {
@@ -22,27 +21,7 @@ import {
   withManualGoals,
   type ManualGoals,
 } from "./domain";
-import { fmtBmi, fmtDayMonth, fmtDelta, fmtNumber, fmtRelDate, plural } from "./format";
-
-const MONTHS = [
-  "jan",
-  "fev",
-  "mar",
-  "abr",
-  "mai",
-  "jun",
-  "jul",
-  "ago",
-  "set",
-  "out",
-  "nov",
-  "dez",
-];
-
-/** "set/2026" a partir de uma data YYYY-MM-DD. */
-export function fmtMonthYear(date: string): string {
-  return `${MONTHS[Number(date.slice(5, 7)) - 1]}/${date.slice(0, 4)}`;
-}
+import { fmtNumber, fmtRelDate } from "./format";
 
 /** Data mais antiga com dados do perfil (metas, medições ou diário); null sem registros. */
 export function memberSince(state: AppState): string | null {
@@ -167,15 +146,6 @@ export function heroFacts(profile: Profile, today = localDate()): string {
   return profile.hideBodyNumbers ? age : `${age} · ${fmtNumber(profile.height, 1)} cm`;
 }
 
-/** "23 de 30 dias", "8 pesagens", "2 exames": resumo neutro do perfil. */
-export function profileStats(state: AppState, today = localDate()): string[] {
-  return [
-    `${activeDays(state, today)} de 30 dias`,
-    plural(state.measurements.length, "pesagem", "pesagens"),
-    plural(state.exams.length, "exame", "exames"),
-  ];
-}
-
 /** Metas de energia e macros; a de água não tem estimativa automática. */
 const AUTO_FIELDS = ["manualCalories", "manualProtein", "manualCarbs", "manualFat"] as const;
 /** "Voltar ao automático": limpa energia e macros (a água informada continua). */
@@ -187,13 +157,13 @@ export const AUTO_GOALS: Partial<ManualGoals> = {
 };
 
 export interface GoalOrigin {
-  key: "manual" | "auto" | "pending";
+  key: "manual" | "auto" | "off";
   label: string;
 }
 /** Selo do card: "Definida por você" com energia ou macro manual; "Automática" pela anamnese. */
 export function goalOrigin(profile: Profile, goals: Pick<Goals, "reason">): GoalOrigin {
   if (hasManualGoals(profile)) return { key: "manual", label: "Definida por você" };
-  if (goals.reason) return { key: "pending", label: "Aguardando orientação profissional" };
+  if (goals.reason) return { key: "off", label: "Sem contas" };
   return { key: "auto", label: "Automática" };
 }
 
@@ -332,146 +302,6 @@ export type BodyNumbers = "full" | "calm" | "hidden";
 export const bodyNumbers = (profile: Profile, today = localDate()): BodyNumbers =>
   profile.hideBodyNumbers ? "hidden" : isCalmProfile(profile, today) ? "calm" : "full";
 
-export const BODY_TREND_POINTS = 8;
-/** Marcas da régua do IMC: faixas de largura igual (bmiGauge), então caem em 25, 50 e 75 %. */
-export const BMI_TICKS = [
-  { value: 18.5, label: "18,5", position: 25 },
-  { value: 25, label: "25", position: 50 },
-  { value: 30, label: "30", position: 75 },
-] as const;
-export const BMI_REFERENCE_HINT = "Referência: 18,5 a 24,9";
-
-export interface BodySummary {
-  /** "72,4" (a unidade "kg" vai ao lado); null quando a pessoa ocultou os números do corpo. */
-  weight: string | null;
-  calm: boolean;
-  /** "Ocultar números do corpo" (ESPACO-13): sem peso, tendência, IMC nem medidas; fica `measured`. */
-  hidden: boolean;
-  /**
-   * Últimas pesagens (até 8, em ordem de data); null em perfil calmo ou com menos de 2.
-   * `chip` é a variação com uma casa ("−4,0 kg", conceito 11) e `direction` escolhe a seta neutra.
-   */
-  trend: {
-    values: number[];
-    delta: string;
-    since: string;
-    speech: string;
-    chip: string;
-    direction: "down" | "up" | "flat";
-  } | null;
-  /** IMC e a posição do marcador (0–100) na régua neutra; null em perfil calmo. */
-  bmi: { value: string; position: number } | null;
-  /** "165 cm": `number` "165" e `unit` "cm" separados para o número grande do bloco. */
-  tiles: { key: "height" | "waist"; label: string; value: string; number: string; unit: "cm" }[];
-  /**
-   * Trilha "Início 76,4 · Meta 66" (conceito 11): parte do caminho entre a primeira pesagem e o peso
-   * desejado (0–1, nunca passa de 1). null em perfil calmo, sem peso desejado ou já no início = meta.
-   */
-  progress: { start: string; target: string; ratio: number; speech: string } | null;
-  /** Quando foi a medição do perfil: "hoje", "ontem", "há 3 dias". */
-  when: string;
-  /** "Medido hoje · Balança em casa". */
-  measured: string;
-}
-
-/** "−4,0 kg": sempre uma casa decimal, com o sinal de menos tipográfico. */
-function fixedDelta(n: number): string {
-  const value = Math.round(n * 10) / 10;
-  const sign = value > 0 ? "+" : value < 0 ? "−" : "";
-  const abs = Math.abs(value).toLocaleString("pt-BR", {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
-  return `${sign}${abs} kg`;
-}
-
-/** Parte do caminho até o peso desejado, pela primeira pesagem da jornada; null sem caminho. */
-function weightProgress(
-  start: number,
-  current: number,
-  target: number | null | undefined,
-): BodySummary["progress"] {
-  if (target == null || !Number.isFinite(target) || Math.abs(start - target) < 0.05) return null;
-  const ratio = Math.min(1, Math.max(0, (start - current) / (start - target)));
-  const startText = fmtNumber(start, 1);
-  const targetText = fmtNumber(target, 1);
-  return {
-    start: startText,
-    target: targetText,
-    ratio,
-    speech: `Início ${startText} kg, meta ${targetText} kg.`,
-  };
-}
-
-const cmTile = (key: "height" | "waist", label: string, cm: number) => {
-  const number = fmtNumber(cm, 1);
-  return { key, label, value: `${number} cm`, number, unit: "cm" as const };
-};
-
-/** Cartão "Corpo": peso, variação neutra, IMC sem categoria e medidas; null sem perfil. */
-export function bodySummary(state: AppState, today = localDate()): BodySummary | null {
-  const p = state.profile;
-  if (!p) return null;
-  const calm = isCalmProfile(p, today);
-  const when = fmtRelDate(p.measurementDate, today);
-  const measured = `Medido ${when} · ${p.measurementMethod || "método não informado"}`;
-  if (bodyNumbers(p, today) === "hidden")
-    return {
-      weight: null,
-      calm,
-      hidden: true,
-      trend: null,
-      bmi: null,
-      tiles: [],
-      progress: null,
-      when,
-      measured,
-    };
-  const history = state.measurements
-    .filter((m) => m.date <= today)
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const weighIns = history.slice(-BODY_TREND_POINTS);
-  const first = weighIns[0];
-  const last = weighIns.at(-1);
-  const trend =
-    calm || weighIns.length < 2 || !first || !last
-      ? null
-      : (() => {
-          const change = last.weight - first.weight;
-          const delta = fmtDelta(change, "kg");
-          const day = fmtDayMonth(first.date);
-          const rounded = Math.round(change * 10) / 10;
-          return {
-            values: weighIns.map((m) => m.weight),
-            delta,
-            since: `desde ${day}`,
-            speech: `Variação de ${delta} desde ${day}, em ${plural(weighIns.length, "pesagem", "pesagens")}.`,
-            chip: fixedDelta(change),
-            direction: rounded < 0 ? ("down" as const) : rounded > 0 ? ("up" as const) : ("flat" as const),
-          };
-        })();
-  const gauge =
-    calm || fmtBmi(p.weight, p.height) === "—"
-      ? null
-      : bmiGauge(p.weight / (p.height / 100) ** 2);
-  const journeyStart = history[0]?.weight ?? p.weight;
-  return {
-    weight: fmtNumber(p.weight, 1),
-    calm,
-    hidden: false,
-    trend,
-    bmi: gauge ? { value: gauge.value, position: gauge.markerPercent } : null,
-    // Perfil calmo: a altura fica; a cintura (composição corporal) não aparece.
-    tiles: [
-      cmTile("height", "Altura", p.height),
-      ...(!calm && p.waist != null ? [cmTile("waist", "Cintura", p.waist)] : []),
-    ],
-    progress: calm ? null : weightProgress(journeyStart, p.weight, p.targetWeight),
-    when,
-    measured,
-  };
-}
-
 // ---------- Preferências (ESPACO-10) ----------
 
 export interface AgentStatus {
@@ -488,6 +318,7 @@ export function agentStatus(
   if (!consentAi) return { label: "Desativado nas suas escolhas", tone: "neutral" };
   if (!ready) return { label: "Sem conexão com o servidor do agente", tone: "attention" };
   const names = [
+    ...(providers?.anthropic ? ["Claude"] : []),
     ...(providers?.deepseek ? ["DeepSeek"] : []),
     ...(providers?.openai ? ["OpenAI"] : []),
   ];

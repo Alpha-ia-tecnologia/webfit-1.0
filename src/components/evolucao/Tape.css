@@ -1,0 +1,145 @@
+/* Medidas na silhueta: cada fita é puxada pela ponta; a pontilhada é a última medida. */
+.tape-body {
+  position: relative;
+  overflow: hidden;
+}
+.tape-body > svg {
+  display: block;
+  margin-inline: auto;
+  fill: var(--wf-surface-2);
+  stroke: var(--wf-mesa-ink-off);
+  stroke-width: 0.6;
+}
+.tape {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 0;
+}
+.tape i {
+  position: absolute;
+  left: 50%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--wf-mesa-ink-off);
+  transform: translate(-50%, -50%);
+}
+.tape i.is-new {
+  background: var(--wf-mesa-ink);
+}
+.tape .tape-was {
+  top: 8px;
+  height: 0;
+  border-top: 2px dotted var(--wf-mesa-ink-off);
+  border-radius: 0;
+  background: none;
+}
+.tape-grip {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -22px;
+  cursor: ew-resize;
+  outline: none;
+  touch-action: none;
+}
+.tape-grip::after {
+  content: "";
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--wf-mesa-ink);
+  box-shadow: 0 0 0 4px var(--wf-mesa-panel);
+}
+.tape-grip:focus-visible::after {
+  outline: 2px solid var(--wf-focus-ring);
+  outline-offset: 5px;
+}
+.tape p {
+  position: absolute;
+  right: 0;
+  display: grid;
+  justify-items: end;
+  margin: 0;
+  font-size: var(--wf-fs-md);
+  line-height: 1.15;
+  color: var(--wf-text-muted);
+  transform: translateY(-50%);
+}
+.tape.is-waist p {
+  right: auto;
+  left: 0;
+  justify-items: start;
+}
+.tape strong {
+  font-size: var(--wf-fs-3xl);
+  font-weight: 400;
+  color: var(--wf-text);
+  font-variant-numeric: tabular-nums;
+}
+.tape strong.is-empty {
+  color: var(--wf-mesa-ink-off);
+}
+.tape-spark {
+  margin-top: 4px;
+  overflow: visible;
+}
+.tape-spark path {
+  fill: none;
+  stroke: var(--wf-mesa-ink-off);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.tape-spark circle {
+  fill: var(--wf-mesa-ink);
+}
+.tape-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--wf-fs-md);
+  color: var(--wf-text-muted);
+}
+.tape-weight {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 2px 4px 2px 14px;
+  border-radius: 14px;
+  background: var(--wf-surface-2);
+}
+.tape-weight > svg {
+  margin-right: auto;
+}
+.tape-weight output {
+  min-width: 86px;
+  font-size: var(--wf-fs-xl);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.tape-weight button,
+.tape-more {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+}
+.tape-foot {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  position: sticky;
+  bottom: 0;
+  margin-top: 8px;
+  padding-block: 8px;
+  background: var(--wf-mesa-panel);
+}

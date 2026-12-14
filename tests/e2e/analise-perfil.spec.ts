@@ -8,6 +8,7 @@ import {
   PROFILE_REPORT_TITLES,
 } from "../../src/lib/agent-presentation";
 import type { AgentReply, AppState, Profile } from "../../src/types";
+import { goTab } from "./home-nav";
 
 /**
  * "Analisar meu perfil" (Meu agente, "+"): envia o pedido pronto pelo modo chat, a conversa
@@ -74,8 +75,12 @@ async function seed(page: Page, state: AppState) {
   ).toBeVisible();
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open("webfit-personal-v1", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("state");
+      const request = indexedDB.open("webfit-personal-v1", 2);
+      request.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!request.result.objectStoreNames.contains("state")) request.result.createObjectStore("state");
+        if (!request.result.objectStoreNames.contains("files")) request.result.createObjectStore("files");
+      };
       request.onerror = () => reject(request.error);
       request.onsuccess = () => {
         const db = request.result;
@@ -103,10 +108,7 @@ function stateWith(changes: Partial<Profile>): AppState {
 }
 
 async function openChat(page: Page) {
-  await page
-    .getByRole("navigation")
-    .getByRole("button", { name: "Meu agente", exact: true })
-    .click();
+  await goTab(page, "Meu agente");
   await expect(page.getByLabel("Mensagem para o agente")).toBeVisible();
 }
 
@@ -163,7 +165,7 @@ test("Analisar meu perfil envia o pedido pronto e a resposta na estrutura vira o
     "Ovos ou iogurte no café",
     "Feijão e frango no almoço",
   ]);
-  await expect(card.locator(".report-items li").first()).toHaveCSS("font-size", "13px");
+  await expect(card.locator(".report-items li").first()).toHaveCSS("font-size", "17px");
   await expect(card).toContainText("Revisada automaticamente · apoio educativo");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 

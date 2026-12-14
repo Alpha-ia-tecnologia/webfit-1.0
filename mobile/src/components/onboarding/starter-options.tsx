@@ -1,16 +1,12 @@
-import type { LucideIcon } from "lucide-react-native";
+import type { AppIcon } from "@/components/ui/icons";
 import { Pressable, View } from "react-native";
 import { AppText } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
 import { fontSize, radius } from "@/theme/tokens";
 
-// Canto dos cartões de objetivo (.starter-goal) e do ícone (.starter-goal-icon).
-const GOAL_RADIUS = 18;
-const ICON_RADIUS = 14;
-
 type GoalProps = {
   label: string;
-  icon: LucideIcon;
+  icon: AppIcon;
   isOn: boolean;
   /** Até 360 dp o cartão vira uma linha (ícone ao lado do texto). */
   isCompact: boolean;
@@ -35,10 +31,8 @@ export function GoalCard({ label, icon: Icon, isOn, isCompact, onPress }: GoalPr
         pressed && styles.pressed,
       ]}
     >
-      <View style={[styles.goalIcon, isOn && styles.goalIconOn]}>
-        <Icon size={20} color={isOn ? colors.white : colors.green700} />
-      </View>
-      <AppText weight={600} lineHeight={19} style={isCompact ? styles.grow : undefined}>
+      <Icon size={28} color={isOn ? colors.white : colors.text} />
+      <AppText size={fontSize.md} color={isOn ? colors.white : colors.text} lineHeight={fontSize.md * 1.35} style={isCompact ? styles.grow : undefined}>
         {label}
       </AppText>
     </Pressable>
@@ -64,15 +58,15 @@ export function HabitChoice({ title, time, isOn, onPress }: HabitProps) {
       accessibilityState={{ checked: isOn }}
       aria-checked={isOn}
       onPress={onPress}
-      style={({ pressed }) => [styles.habit, isOn && styles.habitOn, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.habit, pressed && styles.habitPressed]}
     >
       <View style={[styles.radio, isOn && styles.radioOn]}>
         {isOn ? <View style={styles.radioDot} /> : null}
       </View>
       <View style={styles.grow}>
-        <AppText lineHeight={20}>{title}</AppText>
+        <AppText size={fontSize.base}>{title}</AppText>
         {time ? (
-          <AppText size={fontSize.xs} color={colors.muted}>
+          <AppText size={fontSize.base} color={colors.muted}>
             {time}
           </AppText>
         ) : null}
@@ -86,13 +80,11 @@ const useStyles = makeStyles((colors) => ({
     flexGrow: 1,
     flexBasis: "47%",
     minWidth: "47%",
-    minHeight: 112,
+    minHeight: 104,
     gap: 10,
     padding: 14,
-    borderRadius: GOAL_RADIUS,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface2,
   },
   goalCompact: {
     flexBasis: "100%",
@@ -101,43 +93,29 @@ const useStyles = makeStyles((colors) => ({
     flexDirection: "row",
     alignItems: "center",
   },
-  goalOn: {
-    borderColor: colors.green600,
-    backgroundColor: colors.mint50,
-    boxShadow: "inset 0px 0px 0px 1px " + colors.green600,
-  },
-  goalIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: ICON_RADIUS,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.mint50,
-  },
-  goalIconOn: { backgroundColor: colors.accentFill },
+  goalOn: { backgroundColor: colors.fill },
   habit: {
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: 10,
-    padding: 12,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    gap: 12,
+    minHeight: 56,
+    paddingVertical: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
   },
-  habitOn: { borderColor: colors.green600, backgroundColor: colors.mint50 },
+  habitPressed: { backgroundColor: colors.wash },
   radio: {
-    width: 18,
-    height: 18,
-    marginTop: 1,
-    borderRadius: 9,
-    borderWidth: 2,
-    borderColor: colors.muted,
+    width: 20,
+    height: 20,
+    marginTop: 3,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: colors.inkOff,
     alignItems: "center",
     justifyContent: "center",
   },
-  radioOn: { borderColor: colors.green600 },
-  radioDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.green600 },
+  radioOn: { borderColor: colors.text },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.text },
   pressed: { transform: [{ scale: 0.98 }] },
   grow: { flex: 1, minWidth: 0 },
 }));

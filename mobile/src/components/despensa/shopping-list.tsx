@@ -1,4 +1,4 @@
-import { ListPlus, PackageCheck, Share2, Trash2, X } from "lucide-react-native";
+import { ListPlus, PackageCheck, Share2, Trash2, X } from "@/components/ui/icons";
 import { memo, useCallback, useMemo, useState } from "react";
 import { Pressable, Share, View } from "react-native";
 import { uid } from "@shared/lib/domain";
@@ -21,18 +21,18 @@ import { AppText, Button, Empty, IconButton, OverflowMenu, SheetNotice, TextFiel
 import { selectionHaptic } from "@/lib/haptics";
 import { useApp } from "@/state/app-context";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { useSafeCommit } from "./safe-commit";
 import { CheckBox, ShoppingSuggestSheet } from "./shopping-suggest-sheet";
 
-/** Alvo real das linhas (o web ignora hitSlop). */
-const MIN_TOUCH = 44;
 
 /** A pessoa fechou a folha de compartilhar do sistema (no web, navigator.share rejeita com AbortError). */
 const isCancel = (error: unknown) => error instanceof Error && error.name === "AbortError";
 
 type RowProps = {
   item: ShoppingItem;
+  /** Última linha da seção: sem o fio de baixo. */
+  isLast: boolean;
   hide: boolean;
   onToggle: (id: string) => void;
   onRemove: (item: ShoppingItem) => void;
@@ -42,7 +42,7 @@ type RowProps = {
  * Uma linha da lista. Com memo e callbacks estáveis, marcar um item (ou qualquer outra gravação na
  * Despensa) redesenha só a linha que mudou, não as até 200 caixas animadas.
  */
-const ShoppingRow = memo(function ShoppingRow({ item, hide, onToggle, onRemove }: RowProps) {
+const ShoppingRow = memo(function ShoppingRow({ item, isLast, hide, onToggle, onRemove }: RowProps) {
   const styles = useStyles();
   const colors = useThemeColors();
   const name = visiblePlainText(item.name, hide);
@@ -53,7 +53,7 @@ const ShoppingRow = memo(function ShoppingRow({ item, hide, onToggle, onRemove }
   // O nome cobre o conteúdo da linha: quantidade e observação chegam como descrição (aria-describedby no
   // web, que o aparelho ignora; lá, a dica do leitor de tela).
   return (
-    <View role="listitem" testID="shopping-row" style={styles.row}>
+    <View role="listitem" testID="shopping-row" style={[styles.row, isLast && styles.last]}>
       <Pressable
         accessibilityRole="checkbox"
         accessibilityLabel={name}
@@ -67,15 +67,14 @@ const ShoppingRow = memo(function ShoppingRow({ item, hide, onToggle, onRemove }
         <CheckBox checked={item.checked} />
         <View style={styles.rowText}>
           <AppText
-            size={fontSize.sm}
-            weight={600}
+            size={fontSize.lg}
             color={item.checked ? colors.muted : colors.text}
             style={item.checked ? styles.done : undefined}
           >
             {name}
           </AppText>
           {meta ? (
-            <AppText nativeID={metaId} size={fontSize.xs} color={colors.muted}>
+            <AppText nativeID={metaId} size={fontSize.base} color={colors.muted}>
               {meta}
             </AppText>
           ) : null}
@@ -94,7 +93,7 @@ type Props = {
 };
 
 /**
- * Lista de compras (AGENTE-08), na folha "Lista de compras" da Despensa (conceito 06; o título é o da folha): por
+ * Lista de compras (AGENTE-08), na folha "Lista de compras" da Despensa (o título é o da folha): por
  * seção do mercado, marcar comprado, remover com "Desfazer", incluir à mão, compartilhar os pendentes em texto e
  * guardar os comprados na despensa depois da revisão. "Adicionar sugestões" abre a própria folha por cima (aninhada,
  * como o iOS exige). Fica só no aparelho.
@@ -186,7 +185,7 @@ export function ShoppingList({ isLocked, onStore }: Props) {
   return (
     <View testID="shopping-list" style={styles.root}>
       <View style={styles.head}>
-        <AppText size={fontSize.sm} color={colors.muted} testID="shopping-summary" style={styles.headCopy}>
+        <AppText size={fontSize.base} color={colors.muted} testID="shopping-summary" style={styles.headCopy}>
           {summary.text}
         </AppText>
         <View style={styles.headActions}>
@@ -217,12 +216,12 @@ export function ShoppingList({ isLocked, onStore }: Props) {
       {list.length ? (
         shoppingGroups(list).map((group) => (
           <View key={group.section} style={styles.group}>
-            <AppText heading size={fontSize.md} weight={700} accessibilityRole="header">
+            <AppText heading size={fontSize.lg} accessibilityRole="header">
               {group.label}
             </AppText>
             <View role="list" aria-label={group.label} style={styles.rows}>
-              {group.items.map((item) => (
-                <ShoppingRow key={item.id} item={item} hide={hide} onToggle={toggle} onRemove={removeRow} />
+              {group.items.map((item, index) => (
+                <ShoppingRow key={item.id} item={item} isLast={index === group.items.length - 1} hide={hide} onToggle={toggle} onRemove={removeRow} />
               ))}
             </View>
           </View>
@@ -254,26 +253,26 @@ export function ShoppingList({ isLocked, onStore }: Props) {
 }
 
 const useStyles = makeStyles((colors) => ({
-  root: { gap: 12 },
+  root: { gap: 16 },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },
   headCopy: { flexShrink: 1 },
   headActions: { flexDirection: "row", alignItems: "center", gap: 8 },
-  group: { gap: 4 },
-  rows: { gap: 2 },
-  row: { flexDirection: "row", alignItems: "center", gap: 4 },
+  group: { gap: 2 },
+  rows: { minWidth: 0 },
+  row: { flexDirection: "row", alignItems: "center", gap: 4, borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
   check: {
     flex: 1,
     minWidth: 0,
-    minHeight: MIN_TOUCH,
+    minHeight: 52,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     paddingVertical: 6,
-    borderRadius: radius.sm,
   },
-  pressed: { backgroundColor: colors.pressedInk },
+  pressed: { backgroundColor: colors.wash },
   rowText: { flex: 1, minWidth: 0, gap: 2 },
   done: { textDecorationLine: "line-through" },
   manual: { flexDirection: "row", alignItems: "center", gap: 8 },
   grow: { flex: 1, width: "auto", minWidth: 0 },
+  last: { borderBottomWidth: 0 },
 }));

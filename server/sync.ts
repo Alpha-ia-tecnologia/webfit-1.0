@@ -1,8 +1,10 @@
 /**
  * /api/sync: cópia do estado do aplicativo no PostgreSQL (server/db/state-repo.ts).
  *
- * - GET  /api/sync/status?userId=…  → { configured, revision }  (revision null: o servidor ainda não tem cópia)
- * - PUT  /api/sync[?force=1]        → { revision } | 409 { error, serverRevision } | 422 { error }
+ * - GET  /api/sync/status?userId=…  → { configured, revision, updatedAt }  (revision null: ainda não há cópia)
+ * - PUT  /api/sync?base=N[&force=1] → { revision } | 409 { error, serverRevision, serverUpdatedAt } | 422 { error }
+ *   `base`: a revisão do servidor de que o aparelho partiu (ausente: nunca sincronizou). Só grava se ela ainda
+ *   for a guardada; a nova revisão é do servidor (state-repo.ts).
  * - GET  /api/sync/state?userId=…   → { state } | 404
  * - DELETE /api/sync?userId=…       → { deleted }  (excluir os dados também apaga a cópia)
  *
@@ -24,7 +26,7 @@ import {
   saveUserState,
   StateConflict,
   StateError,
-  userRevision,
+  userCopy,
 } from "./db/state-repo";
 import { slidingWindow } from "./rate-limit";
 
@@ -65,7 +67,9 @@ export function registerSync(app: express.Express, { authorize, env = process.en
       return await work(client);
     } catch (error) {
       if (error instanceof StateConflict)
-        res.status(409).json({ error: error.message, serverRevision: error.serverRevision });
+        res
+          .status(409)
+          .json({ error: error.message, serverRevision: error.serverRevision, serverUpdatedAt: error.serverUpdatedAt });
       else if (error instanceof StateError) res.status(error.status).json({ error: error.message });
       else {
         // Só a mensagem (sem dados da pessoa nem a URL do banco).
@@ -110,16 +114,21 @@ export function registerSync(app: express.Express, { authorize, env = process.en
   app.get("/api/sync/status", guard({ requireDb: false }), async (req, res) => {
     if (!configured) return res.json({ configured: false, revision: null });
     const userId = userIdOf(req);
-    if (!isUuid(userId)) return res.json({ configured: true, revision: null });
+    if (!isUuid(userId)) return res.json({ configured: true, revision: null, updatedAt: null });
     if (!owned(res, userId)) return;
-    const revision = await withDb(res, (client) => userRevision(client, userId));
-    if (revision !== undefined) res.json({ configured: true, revision });
+    const copy = await withDb(res, (client) => userCopy(client, userId));
+    if (copy !== undefined)
+      res.json({ configured: true, revision: copy?.revision ?? null, updatedAt: copy?.updatedAt ?? null });
   });
 
   app.put("/api/sync", guard(), express.json({ limit: SYNC_BODY_LIMIT }), async (req, res) => {
     if (!owned(res, String(req.body?.userId ?? ""))) return;
     const force = req.query.force === "1";
-    const revision = await withDb(res, (client) => saveUserState(client, req.body, { force, maxUsers: maxUsers(res) }));
+    const rawBase = String(req.query.base ?? "");
+    const base = /^\d{1,9}$/.test(rawBase) ? Number(rawBase) : null;
+    const revision = await withDb(res, (client) =>
+      saveUserState(client, req.body, { force, base, maxUsers: maxUsers(res) }),
+    );
     if (revision !== undefined) res.json({ revision });
   });
 

@@ -1,4 +1,4 @@
-import { Flame, Info, Lightbulb, MessageCircle, Sparkles, ThumbsUp, type LucideIcon } from "lucide-react";
+import { Flame, Info, Lightbulb, MessageCircle, Sparkles, ThumbsUp, type AppIcon } from "../icons";
 import { AGENT_REVIEW_NOTE } from "../../lib/agent-presentation";
 import type { InsightSheetAction, InsightSheetModel, InsightTone } from "../../lib/day";
 import { AdjustmentRows } from "../hoje/AdjustmentRows";
@@ -6,14 +6,14 @@ import { Modal } from "../UI";
 import "./Insights.css";
 
 /** Ícone por tom: cuidado, reforço, agente, ajuste da meta, contexto. */
-export const INSIGHT_ICONS: Record<InsightTone, LucideIcon> = {
+export const INSIGHT_ICONS: Record<InsightTone, AppIcon> = {
   info: Lightbulb,
   positive: ThumbsUp,
   agent: Sparkles,
   adjust: Flame,
   neutral: Info,
 };
-const ACTION_ICONS: Record<InsightSheetAction["kind"], LucideIcon> = {
+const ACTION_ICONS: Record<InsightSheetAction["kind"], AppIcon> = {
   agent: MessageCircle,
   chat: MessageCircle,
   explain: Info,

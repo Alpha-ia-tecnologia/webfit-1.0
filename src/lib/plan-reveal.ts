@@ -2,26 +2,24 @@
  * Revelação do plano ao fim da anamnese (ANAM-04): variante (completo, prato ou de rotina),
  * as linhas que citam as respostas, o que foi considerado (chips), gasto estimado × meta (o basal
  * fica em "Como calculamos"), a estratégia, água e a linha do dia.
- * Perfis sensíveis e menores de idade recebem só o plano de rotina, sem números de peso ou energia.
+ * O plano de rotina, sem números, fica só para o caso sem meta (rascunho sem data de nascimento).
  */
 import { CHOICE_FIELDS } from "../data/anamneseOptions";
 import { questionnaire } from "../data/questionnaire";
 import { parseChoices } from "../components/anamnese/inputs";
 import type { Goals, Profile } from "../types";
 import { relativeHeights } from "./charts";
-import { isSensitive } from "./day";
-import { DAY_POINTS, type DayPointKey } from "./day-timeline";
-import { ageAt } from "./domain";
+import { dayPoints, type DayPointKey, type SnackKey } from "./day-timeline";
 import { glyphForName } from "./food-glyph";
 import { fmtKcal, fmtWater, plural } from "./format";
 import { goalRuler } from "./space";
 
 export type PlanVariant = "completo" | "prato" | "habitos";
-const ADULT_AGE = 18;
-
-export function planVariant(p: Profile, goals: Goals, today: string): PlanVariant {
-  if (isSensitive(p) || ageAt(p.birthDate, today) < ADULT_AGE || goals.calories === null)
-    return "habitos";
+export function planVariant(
+  p: Pick<Profile, "hideCalories">,
+  goals: Pick<Goals, "calories">,
+): PlanVariant {
+  if (goals.calories === null) return "habitos";
   return p.hideCalories ? "prato" : "completo";
 }
 
@@ -250,14 +248,14 @@ export function planWater(
 }
 
 /** Linha do dia (só leitura): "Seu dia: acordar 07:00, café da manhã 08:00, …". */
-export function dayLine(p: Pick<Profile, DayPointKey>): {
+export function dayLine(p: Pick<Profile, Exclude<DayPointKey, SnackKey>> & Partial<Pick<Profile, SnackKey>>): {
   items: { key: DayPointKey; label: string; time: string }[];
   aria: string;
 } {
-  const items = DAY_POINTS.map((point) => ({
+  const items = dayPoints(p).map((point) => ({
     key: point.key,
     label: point.label,
-    time: p[point.key],
+    time: p[point.key] ?? "",
   }));
   return {
     items,

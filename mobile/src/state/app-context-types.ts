@@ -30,6 +30,13 @@ export interface MealPresetInput {
 }
 /** "form" abre direto a calculadora; "auto" mostra a dose de sempre quando houver. */
 export type InjectionView = "auto" | "form";
+/** Formulários do registro rápido que outra tela pode abrir direto. */
+export type QuickView = "agua" | "bem_estar" | "peso";
+export interface QuickRequest {
+  view: QuickView;
+  /** Dia do registro. */
+  day: string;
+}
 export interface MealPreset extends MealPresetInput {
   /** Muda a cada atalho para a tela recomeçar com o preset novo. */
   id: string;
@@ -71,6 +78,9 @@ export interface AppContextValue {
   injectionView: InjectionView;
   isQuickOpen: boolean;
   setQuickOpen: (open: boolean) => void;
+  /** Formulário e dia com que o registro rápido abriu (o "+" da Evolução); null quando ele abre na grade. */
+  quickRequest: QuickRequest | null;
+  openQuick: (view: QuickView, day: string) => void;
   reset: () => Promise<void>;
   restore: (backup: AppState, expectedRevision: number, message?: string) => Promise<boolean>;
   /** Cópia no servidor (PostgreSQL), opcional e desligada por padrão; mesmo contrato do app web. */
@@ -128,6 +138,11 @@ export interface AppContextValue {
    * (ex.: a bandeja de "Registrar refeição"); null volta à posição acima da barra inferior.
    */
   setToastBottom: (bottom: number | null) => void;
+  /** O aviso na tela, para o Hoje pôr o "Desfazer" dele no fio do dia (use-inline-undo). */
+  toast: ToastMessage | null;
+  closeToast: () => void;
+  /** A tela já mostra o que o aviso diz: ele fica só para o leitor de tela. */
+  setToastInline: (isInline: boolean) => void;
   dietBusy: boolean;
   dietSaving: boolean;
   dietError: string | null;

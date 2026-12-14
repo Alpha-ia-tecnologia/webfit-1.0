@@ -215,6 +215,21 @@ test("pílulas: excludentes no topo, 8 visíveis, marcadas nunca escondidas e bu
   ]);
 });
 
+test("HYROX é uma atividade própria e reconhece o que já tinha sido digitado em Outros", () => {
+  const config = CHOICE_FIELDS.exerciseType;
+  assert.equal(choiceLayout(config), "pills");
+  assert.deepEqual(parseChoices("Corrida, hyrox", config), { selected: ["Corrida", "HYROX"], other: "" });
+  assert.deepEqual(parseChoices("Hyrox, lesão no joelho", config), {
+    selected: ["HYROX"],
+    other: "lesão no joelho",
+  });
+  // Continua separada de "Funcional ou crossfit" e pode ser marcada junto com outras.
+  assert.equal(
+    composeChoices(["HYROX", "Corrida"], "", config),
+    "Corrida, HYROX",
+  );
+});
+
 test("descrições do objetivo são neutras: sem déficit, calorias ou números", () => {
   for (const [value, hint] of Object.entries(SELECT_HINTS.goal))
     assert.ok(!/déficit|kcal|\d/i.test(hint), `${value}: ${hint}`);
@@ -374,7 +389,7 @@ test("condições: pílulas da lista fechada, “Nenhuma” exclusiva e rascunho
   const sections = choiceSections(config, split.visible);
   assert.deepEqual(sections.map((s) => [s.title, s.options.length]), [
     ["Com ajustes nas metas", 7],
-    ["Com orientação individual", 5],
+    ["Com metas mais cautelosas", 5],
   ]);
   // Texto das pílulas ↔ códigos do rascunho, na ordem da lista.
   assert.equal(

@@ -10,6 +10,8 @@ import {
   filterByCategory,
   foodCategoryOf,
   onePerCategory,
+  tacoCategory,
+  TACO_CATEGORY_RANGES,
 } from "../src/lib/food-categories";
 import type { FoodItem } from "../src/types";
 
@@ -90,4 +92,16 @@ test("ícones de um prato: um alimento por categoria, até o limite", () => {
     [foods[0]!.id, foods[2]!.id, "mine"],
   );
   assert.equal(onePerCategory(foods, 10).length, 4);
+});
+
+test("faixas da TACO: cada alimento de foods.json cai na própria categoria (rode de novo ao reimportar)", () => {
+  for (const food of foods) assert.equal(tacoCategory(food.id), food.category, food.id);
+  // Faixas em ordem, sem sobreposição, e toda categoria das faixas existe no catálogo de ícones.
+  TACO_CATEGORY_RANGES.forEach(([from, to, category], i) => {
+    assert.ok(from <= to, category);
+    if (i) assert.ok(from > TACO_CATEGORY_RANGES[i - 1][1], category);
+    assert.ok(FOOD_CATEGORIES[category], category);
+  });
+  assert.equal(tacoCategory("agente-estimado-1"), undefined);
+  assert.equal(tacoCategory("taco-9999"), undefined);
 });

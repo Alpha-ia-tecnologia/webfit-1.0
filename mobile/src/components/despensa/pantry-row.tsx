@@ -1,4 +1,4 @@
-import { Pencil, Trash2 } from "lucide-react-native";
+import { Pencil, Trash2 } from "@/components/ui/icons";
 import { useEffect, useRef } from "react";
 import { Platform, Pressable, useWindowDimensions, View } from "react-native";
 import { expiryStatus } from "@shared/lib/pantry";
@@ -6,12 +6,13 @@ import { expiryPill, fmtPantryQuantity, pantryEmoji } from "@shared/lib/pantry-v
 import { visiblePlainText } from "@shared/lib/text";
 import type { PantryItem } from "@shared/types";
 import { AppText, OverflowMenu } from "@/components/ui";
+import { EmojiArt } from "@/components/ui/emoji-art";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { ExpiryPill } from "./expiry-pill";
 import { focusWithin, ROW_MENU_SELECTOR } from "./focus";
 
-/** Emoji, texto e "⋯" numa linha de 48 px (o conceito 06). */
+/** Desenho, texto e "⋯" numa linha de 60 px. */
 const GLYPH = 38;
 /** Abaixo disto a pílula fica ao lado da quantidade e o nome ganha a largura toda (como o web a 359 px). */
 const NARROW = 360;
@@ -21,7 +22,7 @@ const HIDDEN = {
   importantForAccessibility: "no-hide-descendants",
 } as const;
 
-/** "Atualizar" / "Remover" da linha vencida: 28 px à vista, alvo de 44 px (margens negativas, sem crescer a linha). */
+/** "Atualizar" / "Remover" da linha vencida: 34 px à vista, alvo de 44 px (margens negativas, sem crescer a linha). */
 function RowAction({ label, accessibilityLabel, disabled, onPress }: { label: string; accessibilityLabel: string; disabled: boolean; onPress: () => void }) {
   const styles = useStyles();
   return (
@@ -35,7 +36,7 @@ function RowAction({ label, accessibilityLabel, disabled, onPress }: { label: st
     >
       {({ pressed }) => (
         <View style={[styles.action, pressed && styles.actionPressed, disabled && styles.disabled]}>
-          <AppText size={fontSize.sm} weight={700}>
+          <AppText size={fontSize.base}>
             {label}
           </AppText>
         </View>
@@ -59,8 +60,8 @@ type Props = {
 };
 
 /**
- * Linha do inventário (conceito 06): emoji, nome, quantidade e a pílula da validade à direita; o local vem do grupo.
- * Vencido: pílula rosa ("Venceu ontem — não usado nas receitas" para o leitor de tela) e "Ainda está bom?" com
+ * Linha do inventário : desenho, nome, quantidade e a pílula da validade à direita; o local vem do grupo.
+ * Vencido: fundo de aviso ("Venceu ontem — não usado nas receitas" para o leitor de tela) e "Ainda está bom?" com
  * Atualizar / Remover. Editar e Remover também no "⋯" discreto.
  */
 export function PantryRow({ item, hide, today, isLocked, isLast, onEdit, onRemove, onRegister }: Props) {
@@ -87,7 +88,7 @@ export function PantryRow({ item, hide, today, isLocked, isLast, onEdit, onRemov
     )
   ) : null;
   const quantity = (
-    <AppText size={fontSize.sm} color={colors.muted} lineHeight={18} numberOfLines={1} style={styles.quantity}>
+    <AppText size={fontSize.base} color={colors.muted} numberOfLines={1} style={styles.quantity}>
       {fmtPantryQuantity(item.quantity, item.unit)}
     </AppText>
   );
@@ -95,12 +96,10 @@ export function PantryRow({ item, hide, today, isLocked, isLast, onEdit, onRemov
     <View ref={row} role="listitem" testID="pantry-row" style={[styles.row, isLast && styles.last]}>
       <View style={styles.line}>
         <View style={styles.glyph} {...HIDDEN}>
-          <AppText size={fontSize.xl} lineHeight={24} maxFontSizeMultiplier={1}>
-            {pantryEmoji(item.name)}
-          </AppText>
+          <EmojiArt emoji={pantryEmoji(item.name)} size={28} />
         </View>
         <View ref={text} accessible={Platform.OS !== "web"} style={styles.text}>
-          <AppText size={fontSize.md} weight={600} lineHeight={20} numberOfLines={1} accessibilityRole="header">
+          <AppText size={fontSize.lg} numberOfLines={1} accessibilityRole="header">
             {name}
           </AppText>
           {isNarrow && pillView ? (
@@ -126,11 +125,13 @@ export function PantryRow({ item, hide, today, isLocked, isLast, onEdit, onRemov
       </View>
       {isExpired ? (
         <View style={styles.check} testID="pantry-expired-meta">
-          <AppText size={fontSize.sm} color={colors.muted} style={styles.ask}>
+          <AppText size={fontSize.base} color={colors.muted} style={styles.ask}>
             Ainda está bom?
           </AppText>
-          <RowAction label="Atualizar" accessibilityLabel={`Atualizar ${name}`} disabled={isLocked} onPress={() => onEdit(item)} />
-          <RowAction label="Remover" accessibilityLabel={`Remover ${name}`} disabled={isLocked} onPress={() => onRemove(item)} />
+          <View style={styles.checkActions}>
+            <RowAction label="Atualizar" accessibilityLabel={`Atualizar ${name}`} disabled={isLocked} onPress={() => onEdit(item)} />
+            <RowAction label="Remover" accessibilityLabel={`Remover ${name}`} disabled={isLocked} onPress={() => onRemove(item)} />
+          </View>
         </View>
       ) : null}
     </View>
@@ -139,23 +140,18 @@ export function PantryRow({ item, hide, today, isLocked, isLast, onEdit, onRemov
 
 const useStyles = makeStyles((colors) => ({
   row: {
-    gap: 6,
-    paddingVertical: 5,
+    gap: 4,
+    paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: colors.borderSoft,
+    minHeight: 60,
+    justifyContent: "center",
   },
   last: { borderBottomWidth: 0 },
   line: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: GLYPH },
-  glyph: {
-    width: GLYPH,
-    height: GLYPH,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  glyph: { width: GLYPH, height: GLYPH, alignItems: "center", justifyContent: "center" },
   text: { flex: 1, minWidth: 0 },
-  sub: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 2 },
+  sub: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 2 },
   quantity: { flexShrink: 1 },
   /** O "⋯" de 44 px ocupa 38 × 36 na linha (o alvo passa 3 px acima e abaixo e 4 para cada lado), como no web. */
   menu: { marginVertical: -3, marginHorizontal: -4 },
@@ -169,15 +165,16 @@ const useStyles = makeStyles((colors) => ({
     marginBottom: 2,
   },
   ask: { marginRight: "auto" },
-  actionTarget: { minHeight: 44, marginVertical: -8, justifyContent: "center" },
+  checkActions: { flexDirection: "row", gap: 6 },
+  actionTarget: { minHeight: 44, marginVertical: -5, justifyContent: "center" },
   action: {
-    minHeight: 28,
-    paddingHorizontal: 10,
-    borderRadius: radius.sm,
+    minHeight: 34,
+    paddingHorizontal: 12,
+    borderRadius: 10,
     backgroundColor: colors.surface2,
     alignItems: "center",
     justifyContent: "center",
   },
-  actionPressed: { backgroundColor: colors.surface3 },
+  actionPressed: { backgroundColor: colors.wash },
   disabled: { opacity: 0.45 },
 }));

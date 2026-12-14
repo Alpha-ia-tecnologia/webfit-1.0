@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type Ref } from "react";
-import { CircleCheck, Plus } from "lucide-react";
+import { CircleCheck, Plus } from "../icons";
 import { STEPPER_FIELDS } from "../../data/anamneseOptions";
 import { localTime } from "../../lib/dates";
 import { shiftDate } from "../../lib/domain";

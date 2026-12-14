@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ShieldCheck, Sparkles, UserRound } from "lucide-react";
+import { ShieldCheck, Sparkles, UserRound } from "../icons";
 import { AUTH_COPY, quotaLabel, type AccountControls } from "../../lib/account";
 import { ADMIN_COPY } from "../../lib/admin";
 import { IconTile } from "../IconTile";

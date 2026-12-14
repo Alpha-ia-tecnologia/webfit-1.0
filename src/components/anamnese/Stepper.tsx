@@ -1,4 +1,4 @@
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "../icons";
 import { toNumber } from "./inputs";
 import type { StepperConfig } from "../../data/anamneseOptions";
 import { OptionalTag } from "./OptionalTag";

@@ -1,15 +1,16 @@
 import { useCallback, useMemo, useRef } from "react";
-import type { PlannedItem } from "@shared/lib/agent-blocks";
+import type { BlockMeal, PlannedItem } from "@shared/lib/agent-blocks";
 import { isSensitive } from "@shared/lib/day";
 import { mealCategoryOf } from "@shared/lib/diary-day";
 import {
   nextPlannedMeal,
   sanitizeDietPlan,
+  SLOT_CATEGORY,
   type DietMeal,
   type DietPlanV2,
   type NextPlannedMeal,
 } from "@shared/lib/diet-plan";
-import { planAnchor, planForDay, planMealAction, PLAN_DAY_COPY, type DayPlan } from "@shared/lib/diet-week";
+import { planAnchor, planForDay, plannedAction, PLAN_DAY_COPY, type DayPlan } from "@shared/lib/diet-week";
 import { localDate, localTime, uid } from "@shared/lib/domain";
 import { mealEntry } from "@shared/lib/meals";
 import { bodyNumbers } from "@shared/lib/space";
@@ -97,58 +98,72 @@ export function useTodayPlan(): DietPlanV2 | null {
 }
 
 /**
- * "Comi esta" (AGENTE-09): com todo item na TACO e nenhum alérgeno declarado, registra hoje e agora
- * com "Desfazer"; senão abre Registrar refeição com o prato e o aviso (a pessoa confere e salva).
- * Trava contra toque duplo por refeição: o botão só some depois da gravação, e o segundo toque no
- * mesmo instante não registra a refeição de novo.
+ * Registra hoje e agora os itens sugeridos (dieta e conversa), com "Desfazer", quando todos estão na TACO e nenhum
+ * coincide com a alergia declarada; senão abre Registrar refeição com o prato e o aviso, e nada é salvo. Devolve o id
+ * do registro, ou null quando a pessoa ainda vai conferir.
  */
-export function usePlanMealEat(): (meal: DietMeal) => Promise<void> {
+export function usePlannedMealLog(): (
+  category: BlockMeal,
+  itens: readonly PlannedItem[],
+  message: (time: string) => string,
+) => Promise<string | null> {
   const { state, commit, notify, setDate, editMeal } = useApp();
   const allergyDetails = state.profile?.allergyDetails ?? "";
   const userId = state.userId;
+  return useCallback(
+    async (category: BlockMeal, itens: readonly PlannedItem[], message: (time: string) => string) => {
+      const action = plannedAction(category, itens, { allergyDetails });
+      const today = localDate();
+      if (action.kind === "review") {
+        setDate(today);
+        editMeal(null, action.preset);
+        return null;
+      }
+      const time = localTime();
+      const id = uid();
+      const result = mealEntry({
+        id,
+        userId,
+        date: today,
+        time,
+        category: action.category,
+        items: action.items,
+        now: new Date().toISOString(),
+        today,
+      });
+      if (!result.success) {
+        notify("Não foi possível registrar esta refeição.", "warning");
+        return null;
+      }
+      const isSaved = await commit((s) => ({ ...s, diary: [...s.diary, result.entry] }), message(time), {
+        label: "Desfazer",
+        onAction: () => void commit((s) => ({ ...s, diary: s.diary.filter((d) => d.id !== id) }), "Registro desfeito."),
+      });
+      if (!isSaved) return null;
+      successHaptic();
+      return id;
+    },
+    [allergyDetails, userId, commit, notify, setDate, editMeal],
+  );
+}
+
+/**
+ * "Comi esta" (AGENTE-09): a refeição do plano, registrada num toque. Trava contra toque duplo por refeição: o botão só
+ * some depois da gravação, e o segundo toque no mesmo instante não registra a refeição de novo.
+ */
+export function usePlanMealEat(): (meal: DietMeal) => Promise<void> {
+  const log = usePlannedMealLog();
   const pending = useRef(new Set<string>());
   return useCallback(
     async (meal: DietMeal) => {
       if (pending.current.has(meal.slot)) return;
       pending.current.add(meal.slot);
       try {
-        const action = planMealAction(meal, { allergyDetails });
-        const today = localDate();
-        if (action.kind === "review") {
-          setDate(today);
-          editMeal(null, action.preset);
-          return;
-        }
-        const time = localTime();
-        const id = uid();
-        const result = mealEntry({
-          id,
-          userId,
-          date: today,
-          time,
-          category: action.category,
-          items: action.items,
-          now: new Date().toISOString(),
-          today,
-        });
-        if (!result.success) {
-          notify("Não foi possível salvar o registro.", "warning");
-          return;
-        }
-        const saved = await commit(
-          (s) => ({ ...s, diary: [...s.diary, result.entry] }),
-          PLAN_DAY_COPY.logged(meal.slot, time),
-          {
-            label: "Desfazer",
-            onAction: () =>
-              void commit((s) => ({ ...s, diary: s.diary.filter((d) => d.id !== id) }), "Registro desfeito."),
-          },
-        );
-        if (saved) successHaptic();
+        await log(SLOT_CATEGORY[meal.slot], meal.itens, (time) => PLAN_DAY_COPY.logged(meal.slot, time));
       } finally {
         pending.current.delete(meal.slot);
       }
     },
-    [allergyDetails, userId, commit, notify, setDate, editMeal],
+    [log],
   );
 }

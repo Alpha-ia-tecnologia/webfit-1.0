@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Search } from "lucide-react-native";
+import { Search } from "@/components/ui/icons";
 import { TextInput, View } from "react-native";
 import { AppText, Button, Sheet } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontFamily, fontSize, radius, shadows } from "@/theme/tokens";
+import { fontFamily, fontSize } from "@/theme/tokens";
 import { useChoiceGrid } from "./choice-chip";
 
 type Props = {
@@ -55,7 +55,7 @@ export function ChoiceSheet({ visible, label, otherLabel = "Outros", query, onQu
       </View>
       <View style={choiceGrid}>{children}</View>
       {isEmpty ? (
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={18}>
+        <AppText size={fontSize.sm} color={colors.muted}>
           {`Nenhuma opção encontrada. Use "${otherLabel}".`}
         </AppText>
       ) : null}
@@ -69,12 +69,12 @@ const useStyles = makeStyles((colors) => ({
     alignItems: "center",
     gap: 8,
     paddingHorizontal: 12,
-    borderRadius: radius.input,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: "transparent",
+    backgroundColor: colors.surface2,
   },
-  searchFocused: { borderColor: colors.green600, boxShadow: shadows.focus },
+  searchFocused: { borderColor: colors.text },
   input: {
     flex: 1,
     minWidth: 0,

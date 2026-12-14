@@ -1,0 +1,155 @@
+/* A pergunta que espera o "sim": o prato da conversa, com a porção na borda e a troca logo abaixo. */
+.turn-ask {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.ask-cloth {
+  display: grid;
+  place-items: center;
+  height: 244px;
+}
+.ask-cloth > .dial {
+  width: 236px;
+}
+.ask-plate {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  width: 170px;
+  height: 170px;
+  padding: 12px;
+}
+.ask-food {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border-radius: 50%;
+  transition:
+    opacity 0.2s var(--wf-ease),
+    transform 0.2s var(--wf-ease);
+}
+/* O escolhido fica inteiro; os outros esperam a vez, mais apagados. */
+.ask-food[aria-pressed="false"] {
+  opacity: 0.42;
+  transform: scale(0.88);
+}
+.ask-food:focus-visible {
+  outline: 3px solid var(--wf-mesa-plate-ink);
+  outline-offset: -2px;
+}
+.ask-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+}
+.ask-name {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  font-size: var(--wf-fs-xl);
+  line-height: 1.2;
+  text-align: left;
+  color: var(--wf-mesa-ink);
+}
+.ask-name svg {
+  flex-shrink: 0;
+  color: var(--wf-mesa-ink-2);
+}
+.ask-portion {
+  flex-shrink: 0;
+  font-size: var(--wf-fs-lg);
+  color: var(--wf-mesa-ink-2);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.ask-remove {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  border-radius: 14px;
+  color: var(--wf-mesa-ink-2);
+}
+.ask-remove:hover {
+  background: var(--wf-mesa-wash);
+  color: var(--wf-mesa-ink);
+}
+.ask-protein {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  font-size: var(--wf-fs-lg);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.ask-choices {
+  display: flex;
+  gap: 8px;
+  margin-inline: -16px;
+  padding: 2px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ask-choices::-webkit-scrollbar {
+  display: none;
+}
+.ask-choices [aria-pressed="true"] {
+  background: var(--wf-mesa-fill);
+  color: var(--wf-mesa-on-fill-soft);
+}
+.turn-ask .turn-allergen,
+.turn-ask .turn-actions {
+  margin-top: 0;
+}
+/* Peso e água: o número grande entre menos e mais. */
+.ask-number {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 20px;
+  background: var(--wf-mesa-panel-2);
+}
+.ask-number strong {
+  font-size: var(--wf-fs-4xl);
+  font-weight: 400;
+  line-height: 1.1;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.ask-number button {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--wf-mesa-panel);
+  color: var(--wf-mesa-ink);
+}
+.ask-number button:active {
+  transform: scale(0.94);
+}
+.ask-either {
+  margin-top: 0;
+}
+.ask-either .btn-secondary {
+  flex: 1;
+  min-height: 48px;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ask-food {
+    transition: none;
+  }
+}

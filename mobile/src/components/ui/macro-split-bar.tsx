@@ -1,4 +1,5 @@
 import { View } from "react-native";
+import type { MacroEstimate } from "@shared/lib/taco-match";
 import { makeStyles, useTheme } from "@/theme/theme";
 import { fontSize, radius, themeMacroColor } from "@/theme/tokens";
 import { AppText } from "./text";
@@ -14,15 +15,15 @@ const BAR_HEIGHT = 8;
 
 /**
  * Proporção estimada de proteínas, carboidratos e gorduras de uma sugestão (.macro-estimate do web),
- * calculada pelo app a partir da TACO: só porcentagens, nunca calorias. O leitor de tela ouve a
+ * calculada pelo app a partir da tabela: só porcentagens, nunca calorias. O leitor de tela ouve a
  * frase completa; a barra e a legenda curta ficam só visuais.
  */
-export function MacroSplitBar({ share }: { share: Share }) {
+export function MacroSplitBar({ share, source }: { share: Share; source: MacroEstimate["source"] }) {
   const styles = useStyles();
   const { scheme, colors } = useTheme();
   const macroColor = themeMacroColor(scheme);
-  const label = `Estimativa TACO: ${PARTS.map((p) => `${p.name} ${share[p.key]}%`).join(", ")}`;
-  const caption = `Estimativa TACO · ${PARTS.map((p) => `${p.short} ${share[p.key]}%`).join(" · ")}`;
+  const label = `Estimativa ${source}: ${PARTS.map((p) => `${p.name} ${share[p.key]}%`).join(", ")}`;
+  const caption = `Estimativa ${source} · ${PARTS.map((p) => `${p.short} ${share[p.key]}%`).join(" · ")}`;
   return (
     <View
       testID="macro-estimate"
@@ -38,7 +39,7 @@ export function MacroSplitBar({ share }: { share: Share }) {
           ) : null,
         )}
       </View>
-      <AppText size={fontSize.xs} weight={600} color={colors.muted} lineHeight={16}>
+      <AppText size={fontSize.xs} color={colors.muted} lineHeight={16}>
         {caption}
       </AppText>
     </View>

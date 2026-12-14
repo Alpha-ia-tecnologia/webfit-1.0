@@ -6,11 +6,11 @@ import {
   RefreshCw,
   Stethoscope,
   Syringe,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "../icons";
 import { Modal } from "../UI";
 
-const CARDS: { icon: LucideIcon; title: string; text: string }[] = [
+const CARDS: { icon: AppIcon; title: string; text: string }[] = [
   {
     icon: FlaskConical,
     title: "Confira o frasco",

@@ -255,6 +255,36 @@ function amountsBefore(text: string, unitRe: string): number[] {
   });
 }
 
+/** Medidas que também são o nome da comida: em "bife acebolado" a palavra fica no nome. */
+const NAMED_UNITS: ReadonlySet<MealTextUnit> = new Set(["file", "bife"]);
+
+/**
+ * A quantidade dita no começo do trecho: "2 conchas de feijão" → 2, concha, "feijao"; "dois ovos" → 2, sem unidade,
+ * "ovos"; "uma xícara e meia de arroz" → 1,5. null quando não há número dito. Texto sem acentos.
+ */
+export function leadingAmount(
+  phrase: string,
+): { quantity: number; unit: MealTextUnit | null; rest: string } | null {
+  const text = normKey(phrase);
+  for (const unit of MEAL_TEXT_UNITS)
+    for (const { re, factor } of UNIT_WORDS[unit]) {
+      const m = new RegExp(
+        String.raw`^${AMOUNT}\s*(${re})(?![a-z])${AND_HALF}(\s+(?:de|do|da)(?![a-z]))?\s*`,
+      ).exec(text);
+      const value = m && amountValue(m[1]!);
+      if (!m || !value) continue;
+      const keepsName = NAMED_UNITS.has(unit) && !m[4];
+      return {
+        quantity: (value + (m[3] ? 0.5 : 0)) * factor,
+        unit,
+        rest: keepsName ? text.slice(m.index + m[0].indexOf(m[2]!)).trim() : text.slice(m[0].length).trim(),
+      };
+    }
+  const bare = new RegExp(String.raw`^${AMOUNT}\s+(?:de\s+)?`).exec(text);
+  const value = bare && amountValue(bare[1]!);
+  return bare && value ? { quantity: value, unit: null, rest: text.slice(bare[0].length).trim() } : null;
+}
+
 /**
  * A quantidade e a unidade do modelo saem do trecho dito: o número junto da palavra da unidade é a
  * quantidade ("2 conchas" → 2 conchas; "meio quilo" → 500 g; "uma xícara e meia" → 1,5). g e ml
@@ -322,7 +352,7 @@ export const MEAL_TEXT_COPY = {
   noMatch: "Sem correspondência na TACO.",
   doubts: "Dúvidas",
   include: (name: string): string => `Incluir ${name} no prato`,
-  tacoFor: (name: string): string => `Alimento da TACO para ${name}`,
+  tacoFor: (name: string): string => `Alimento da tabela para ${name}`,
   search: (name: string): string => `Buscar ${name}`,
   /** "Porção dita: 4 colheres de sopa ≈ 100 g". */
   stated: (portion: string): string => `Porção dita: ${portion}`,

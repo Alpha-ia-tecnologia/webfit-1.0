@@ -1,4 +1,4 @@
-import { Trash2 } from "lucide-react";
+import { Trash2 } from "../icons";
 import { BODY_PRIVACY_COPY } from "../../lib/body-privacy";
 import { formatDate } from "../../lib/domain";
 import { fmtShortDate } from "../../lib/format";

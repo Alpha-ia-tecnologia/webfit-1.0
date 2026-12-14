@@ -24,7 +24,7 @@ import {
 } from "../src/lib/conditions";
 import { draftConditionTags } from "../src/lib/anamnese-flow";
 
-test("lista fechada: 7 com ajustes, 5 que pedem avaliação e “Nenhuma”, cada uma com rótulo", () => {
+test("lista fechada: 7 com ajustes, 5 com metas mais cautelosas e “Nenhuma”, cada uma com rótulo", () => {
   assert.equal(ALLOWED_CONDITION_TAGS.length, 7);
   assert.equal(BLOCKING_CONDITION_TAGS.length, 5);
   assert.equal(CONDITION_TAGS.length, 13);
@@ -36,7 +36,7 @@ test("lista fechada: 7 com ajustes, 5 que pedem avaliação e “Nenhuma”, cad
   assert.deepEqual([...grouped].sort(), [...CONDITION_TAGS].sort());
   assert.deepEqual(
     CONDITION_GROUPS.map((g) => g.title),
-    ["Sem condições", "Com ajustes nas metas", "Com orientação individual"],
+    ["Sem condições", "Com ajustes nas metas", "Com metas mais cautelosas"],
   );
   assert.ok(BLOCKING_CONDITION_TAGS.includes("outra"));
 });

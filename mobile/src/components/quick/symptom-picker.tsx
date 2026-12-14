@@ -14,7 +14,7 @@ import { webAttrs } from "@/components/refeicao/web-a11y";
 import { AppText } from "@/components/ui";
 import { useIosAnnouncement } from "@/lib/announce";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { ChipGroup } from "./entry-chip";
 
 const GROUP = "Efeitos percebidos (opcional)";
@@ -41,21 +41,21 @@ function SymptomChip({ symptomKey, isOn, isBlocked, onPress }: { symptomKey: Sym
       onPress={isBlocked ? undefined : onPress}
       style={({ pressed }) => [styles.chip, isOn && styles.chipOn, isBlocked && styles.chipBlocked, pressed && !isOn && styles.chipPressed]}
     >
-      <AppText size={fontSize.sm} weight={700} color={isOn ? colors.surface : colors.text2}>
+      <AppText size={fontSize.md} color={isOn ? colors.white : colors.text}>
         {SYMPTOM_LABELS[symptomKey]}
       </AppText>
     </Pressable>
   );
 }
 
-/** Nome, três bolinhas de 12 px em rádios de 44 × 44 (Leve, Moderada, Forte) e a palavra escolhida; nunca vermelho. */
+/** Nome, três bolinhas de 14 px em rádios de 44 × 44 (Leve, Moderada, Forte) e a palavra escolhida; nunca vermelho. */
 function IntensityRow({ symptom, isStacked, onPick }: { symptom: Symptom; isStacked: boolean; onPick: (level: 1 | 2 | 3) => void }) {
   const styles = useStyles();
   const colors = useThemeColors();
   const label = SYMPTOM_LABELS[symptom.key];
   return (
     <View style={styles.row}>
-      <AppText size={fontSize.sm} weight={600} style={isStacked ? styles.nameStacked : styles.name}>
+      <AppText size={fontSize.lg} style={isStacked ? styles.nameStacked : styles.name}>
         {label}
       </AppText>
       <View style={styles.levels} accessibilityRole="radiogroup" accessibilityLabel={`Intensidade de ${label}`}>
@@ -76,7 +76,7 @@ function IntensityRow({ symptom, isStacked, onPick }: { symptom: Symptom; isStac
           );
         })}
       </View>
-      <AppText size={fontSize.xs} weight={600} color={colors.muted} aria-hidden importantForAccessibility="no">
+      <AppText size={fontSize.base} color={colors.muted} aria-hidden importantForAccessibility="no" style={styles.word}>
         {INTENSITY_LABELS[symptom.intensity - 1]}
       </AppText>
     </View>
@@ -112,7 +112,7 @@ export function SymptomPicker({ value, onChange }: Props) {
         })}
       </ChipGroup>
       {isFull ? (
-        <AppText size={fontSize.xs} color={colors.muted}>
+        <AppText size={fontSize.base} color={colors.muted}>
           {LIMIT_HINT}
         </AppText>
       ) : null}
@@ -127,10 +127,10 @@ export function SymptomPicker({ value, onChange }: Props) {
       <View accessibilityLiveRegion="polite" aria-live="polite">
         {isStrong ? (
           <View role="note" style={styles.note} testID="symptom-strong-note">
-            <AppText size={fontSize.sm} weight={700} color={colors.text}>
+            <AppText size={fontSize.md}>
               {STRONG_NOTICE.title}
             </AppText>
-            <AppText size={fontSize.sm} color={colors.text2} lineHeight={20}>
+            <AppText size={fontSize.md}>
               {STRONG_NOTICE.text}
             </AppText>
           </View>
@@ -140,7 +140,7 @@ export function SymptomPicker({ value, onChange }: Props) {
   );
 }
 
-const DOT = 12;
+const DOT = 14;
 const TARGET = 44;
 const useStyles = makeStyles((colors) => ({
   wrap: { gap: 10 },
@@ -149,28 +149,20 @@ const useStyles = makeStyles((colors) => ({
     justifyContent: "center",
     paddingVertical: 8,
     paddingHorizontal: 14,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderRadius: 12,
+    backgroundColor: colors.surface2,
   },
-  chipOn: { borderColor: colors.green700, backgroundColor: colors.green700 },
+  chipOn: { backgroundColor: colors.fill },
   chipBlocked: { opacity: 0.45 },
-  chipPressed: { borderColor: colors.mint200, backgroundColor: colors.mint50 },
-  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8 },
+  chipPressed: { backgroundColor: colors.wash },
+  row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, minHeight: 52, borderTopWidth: 1, borderTopColor: colors.borderSoft },
   name: { flex: 1, minWidth: 96 },
   nameStacked: { width: "100%" },
   levels: { flexDirection: "row" },
   radio: { width: TARGET, height: TARGET, alignItems: "center", justifyContent: "center", borderRadius: TARGET / 2 },
   radioPressed: { backgroundColor: colors.surface2 },
-  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 2, borderColor: colors.slate300, backgroundColor: "transparent" },
-  dotOn: { borderColor: colors.text2, backgroundColor: colors.text2 },
-  note: {
-    gap: 4,
-    padding: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface3,
-  },
+  dot: { width: DOT, height: DOT, borderRadius: DOT / 2, borderWidth: 1.5, borderColor: colors.inkOff, backgroundColor: "transparent" },
+  dotOn: { borderColor: colors.text, backgroundColor: colors.text },
+  note: { gap: 4, padding: 14, borderRadius: 14, backgroundColor: colors.sunWash },
+  word: { minWidth: 72 },
 }));

@@ -1,0 +1,205 @@
+import type { ComponentType } from "react";
+import { View, type StyleProp, type ViewStyle } from "react-native";
+import Svg, { Path } from "react-native-svg";
+import { APP_ICONS, iconDrawing, type AppIconName } from "@shared/design/app-icons";
+import { PHOSPHOR_SIZE, type PhosphorName } from "@shared/design/phosphor";
+
+type IconProps = { size?: number; color: string; strokeWidth?: number; style?: StyleProp<ViewStyle> };
+/** Componente de ícone, para quem recebe o ícone por propriedade. */
+export type AppIcon = ComponentType<IconProps>;
+
+type PhosphorProps = IconProps & {
+  name: PhosphorName;
+  /** "regular" só na aba aberta e sobre fundo cheio: o traço um pouco mais cheio. */
+  weight?: "light" | "regular";
+};
+
+/** Ícone Phosphor de traço fino (o Phosphor do web). Sempre enfeite: o nome vem do botão ou do texto ao lado. */
+export function Phosphor({ name, size = 24, color, strokeWidth, weight = "light", style }: PhosphorProps) {
+  const { d, extra } = iconDrawing(name, { size, strokeWidth, weight });
+  return (
+    // Numa View própria: no export web, uma camada absoluta ao lado pintaria por cima de um svg solto.
+    <View
+      aria-hidden
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      pointerEvents="none"
+      style={style}
+    >
+      <Svg width={size} height={size} viewBox={`0 0 ${PHOSPHOR_SIZE} ${PHOSPHOR_SIZE}`}>
+        <Path d={d} fill={color} {...(extra ? { stroke: color, strokeWidth: extra, strokeLinejoin: "round" } : null)} />
+      </Svg>
+    </View>
+  );
+}
+
+const icons = Object.fromEntries(
+  Object.entries(APP_ICONS).map(([key, name]) => [key, (props: IconProps) => <Phosphor name={name} {...props} />]),
+) as Record<AppIconName, AppIcon>;
+
+export const {
+  Activity,
+  AlertTriangle,
+  Apple,
+  ArrowDown,
+  ArrowLeft,
+  ArrowLeftRight,
+  ArrowRight,
+  ArrowRightLeft,
+  ArrowUp,
+  BadgeCheck,
+  Ban,
+  Bean,
+  Beef,
+  Bell,
+  BellOff,
+  BellRing,
+  BookOpen,
+  Bookmark,
+  Bot,
+  Brain,
+  Briefcase,
+  CalendarCheck,
+  CalendarClock,
+  CalendarDays,
+  CalendarHeart,
+  CalendarPlus,
+  CalendarRange,
+  Camera,
+  Candy,
+  Check,
+  CheckCircle2,
+  ChefHat,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  CircleAlert,
+  CircleCheck,
+  CircleSlash,
+  ClipboardCheck,
+  ClipboardList,
+  Clock,
+  CloudAlert,
+  CloudCheck,
+  Coffee,
+  Cookie,
+  CookingPot,
+  Copy,
+  Cpu,
+  CupSoda,
+  Database,
+  Download,
+  Droplet,
+  Droplets,
+  Dumbbell,
+  Egg,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FileText,
+  Fish,
+  FishOff,
+  Flag,
+  Flame,
+  FlaskConical,
+  Flower2,
+  Footprints,
+  Frown,
+  Gauge,
+  GlassWater,
+  Hand,
+  HardDrive,
+  Heart,
+  HeartCrack,
+  HeartHandshake,
+  HeartPulse,
+  History,
+  ImageDown,
+  Images,
+  Info,
+  KeyRound,
+  Keyboard,
+  Leaf,
+  LeafyGreen,
+  Lightbulb,
+  LineChart,
+  ListChecks,
+  ListPlus,
+  Lock,
+  LogIn,
+  MapPin,
+  Meh,
+  MessageCircle,
+  MessageSquarePlus,
+  MessageSquareText,
+  Mic,
+  Milk,
+  Minus,
+  Moon,
+  MoonStar,
+  MoreHorizontal,
+  NotebookPen,
+  Nut,
+  NutOff,
+  Package,
+  PackageCheck,
+  PackageMinus,
+  Paperclip,
+  Pause,
+  PenLine,
+  Pencil,
+  PencilLine,
+  PersonStanding,
+  Pill,
+  Play,
+  Plus,
+  Printer,
+  ReceiptText,
+  RefreshCw,
+  Refrigerator,
+  Ribbon,
+  RotateCcw,
+  Ruler,
+  Salad,
+  Scale,
+  ScanLine,
+  ScanSearch,
+  ScanText,
+  Search,
+  Settings2,
+  Share2,
+  ShieldCheck,
+  ShoppingBasket,
+  SlidersHorizontal,
+  Smile,
+  Soup,
+  Sparkles,
+  Sprout,
+  Square,
+  Star,
+  StarFilled,
+  Stethoscope,
+  Sun,
+  SunMoon,
+  Syringe,
+  Tag,
+  Target,
+  TestTube,
+  Thermometer,
+  ThumbsUp,
+  Timer,
+  Trash2,
+  TrendingDown,
+  TrendingUp,
+  TriangleAlert,
+  UserPlus,
+  UserRound,
+  Users,
+  Utensils,
+  UtensilsCrossed,
+  Wheat,
+  Wifi,
+  X,
+  Zap,
+} = icons;

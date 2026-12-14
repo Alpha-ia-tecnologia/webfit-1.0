@@ -611,8 +611,9 @@ test("constantes: tom por tipo, ordem de desempate e aviso por plataforma", () =
     medicao: "body",
     injecao: "medication",
     despensa: "food",
+    conversa: "habit",
   });
-  assert.deepEqual([...REMINDER_TYPE_ORDER], ["injecao", "refeicao", "habito", "agua", "medicao", "despensa"]);
+  assert.deepEqual([...REMINDER_TYPE_ORDER], ["injecao", "conversa", "refeicao", "habito", "agua", "medicao", "despensa"]);
   assert.match(reminderNotice("native"), /mesmo com o app fechado/);
   assert.match(reminderNotice("web"), /aberto no navegador/);
   assert.doesNotMatch(reminderNotice("native"), /com o aplicativo aberto/);

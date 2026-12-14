@@ -49,7 +49,7 @@ export function RestoreBackup() {
           if (!busy) setBackup(null);
         }}
       >
-        <AppText weight={700}>
+        <AppText>
           {backup?.profile?.name ?? "Cadastro em andamento"}
         </AppText>
         {backup && (
@@ -59,13 +59,13 @@ export function RestoreBackup() {
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             >
-              <AppText size={fontSize.xs} weight={700} color={colors.muted} style={styles.label}>
+              <AppText size={fontSize.sm} color={colors.muted} style={styles.label}>
                 Dados
               </AppText>
-              <AppText size={fontSize.xs} weight={700} color={colors.muted} align="right" style={styles.count}>
+              <AppText size={fontSize.sm} color={colors.muted} align="right" style={styles.count}>
                 Neste aparelho
               </AppText>
-              <AppText size={fontSize.xs} weight={700} color={colors.muted} align="right" style={styles.count}>
+              <AppText size={fontSize.sm} color={colors.muted} align="right" style={styles.count}>
                 No backup
               </AppText>
             </View>
@@ -79,13 +79,13 @@ export function RestoreBackup() {
                   accessible
                   accessibilityLabel={`${item.label}: ${here} neste aparelho, ${there} no backup`}
                 >
-                  <AppText size={fontSize.sm} weight={600} style={styles.label}>
+                  <AppText size={fontSize.md} style={styles.label}>
                     {item.label}
                   </AppText>
-                  <AppText size={fontSize.sm} align="right" style={[styles.count, styles.tabular]}>
+                  <AppText size={fontSize.md} align="right" style={[styles.count, styles.tabular]}>
                     {here}
                   </AppText>
-                  <AppText size={fontSize.sm} weight={700} align="right" style={[styles.count, styles.tabular]}>
+                  <AppText size={fontSize.md} align="right" style={[styles.count, styles.tabular]}>
                     {there}
                   </AppText>
                 </View>
@@ -93,12 +93,12 @@ export function RestoreBackup() {
             })}
           </View>
         )}
-        <AppText color={colors.text2}>
+        <AppText>
           Restaurar substitui os dados deste aparelho pelos dados do arquivo.
           Exporte uma cópia dos dados atuais antes de continuar se quiser
           mantê-los.
         </AppText>
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={19}>
+        <AppText size={fontSize.sm} color={colors.muted}>
           A autorização de IA e os lembretes ficam desativados após a
           restauração. Você pode ativá-los novamente em Meu espaço.
         </AppText>

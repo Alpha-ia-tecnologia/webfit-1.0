@@ -1,3 +1,4 @@
+import { withMealItems } from "@shared/lib/day-plate";
 import { localDate, localTime, uid } from "@shared/lib/domain";
 import { fmtRelDate } from "@shared/lib/format";
 import { cloneMealItems, defaultMealCategory, mealEntry } from "@shared/lib/meals";
@@ -45,9 +46,6 @@ export function useDiaryActions() {
       `+${ml} ml registrados.`,
     );
 
-  const logMood = (rating: number, date: string) =>
-    addEntry({ type: "bem_estar", title: "Bem-estar", rating }, date, "Bem-estar registrado.");
-
   /**
    * Excluir é imediato e pode ser desfeito pelo aviso (sem diálogo). O que "Desfazer" devolve é lido
    * dentro do commit, na versão mais recente do estado (uma edição na fila fica).
@@ -69,6 +67,28 @@ export function useDiaryActions() {
           }, "Registro restaurado."),
       },
     );
+  };
+
+  /** Troca os alimentos de uma refeição (a porção no anel, um que saiu); sem nenhum, o registro sai. */
+  const changeMealItems = async (id: string, items: MealItem[], message: string) => {
+    let before: DiaryEntry | null = null;
+    const saved = await commit(
+      (s) => {
+        before = s.diary.find((item) => item.id === id) ?? null;
+        return withMealItems(s, id, items, new Date().toISOString());
+      },
+      message,
+      {
+        label: "Desfazer",
+        onAction: () =>
+          void commit((s) => {
+            const was = before;
+            return was ? { ...s, diary: [...s.diary.filter((item) => item.id !== id), was] } : s;
+          }, "Refeição como estava."),
+      },
+    );
+    if (saved) successHaptic();
+    return saved;
   };
 
   const removeInjection = (id: string) => {
@@ -126,5 +146,5 @@ export function useDiaryActions() {
     return saved;
   };
 
-  return { addWater, logMood, removeEntry, removeInjection, repeatMeal };
+  return { addWater, changeMealItems, removeEntry, removeInjection, repeatMeal };
 }

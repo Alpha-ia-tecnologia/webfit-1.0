@@ -56,11 +56,6 @@ export function donutArcs(radius: number, parts: readonly number[], gap: number)
   });
 }
 
-/** Parte preenchida de um segmento (0–100% do próprio segmento). */
-export function segmentFill(segment: RingSegment, percent: number): number {
-  return (clampPercent(percent) / 100) * segment.length;
-}
-
 /** Posição (0–100) de `value` numa régua de faixas de largura igual; dentro da faixa i o valor ocupa
  *  [i+inset, i+1-inset]/n; o limite superior pertence à faixa de baixo; fora dos limites, grampeia. */
 export function bandPosition(boundaries: readonly number[], value: number, inset = 0.15): number {

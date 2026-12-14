@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type RefObject } from "react";
-import { ChevronDown, Package, Refrigerator } from "lucide-react";
+import { ChevronDown, Package, Refrigerator } from "../icons";
 import { plural } from "../../lib/format";
 import {
   groupByLocation,

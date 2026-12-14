@@ -9,6 +9,7 @@ import {
   type Profile,
 } from "../../src/types";
 import { SETTINGS_TAB } from "../../src/lib/copy";
+import { openRest } from "./home-nav";
 
 /**
  * Onda 3 · Lote 4 · NOTIF-01: central de lembretes (Agora, Hoje, Próximos), atalhos de um toque
@@ -141,8 +142,12 @@ async function seed(page: Page, state: AppState, time = "13:00") {
   ).toBeVisible();
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open("webfit-personal-v1", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("state");
+      const request = indexedDB.open("webfit-personal-v1", 2);
+      request.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!request.result.objectStoreNames.contains("state")) request.result.createObjectStore("state");
+        if (!request.result.objectStoreNames.contains("files")) request.result.createObjectStore("files");
+      };
       request.onsuccess = () => {
         const db = request.result;
         const tx = db.transaction("state", "readwrite");
@@ -163,7 +168,7 @@ async function saved(page: Page): Promise<AppState> {
   return page.evaluate(
     () =>
       new Promise((resolve, reject) => {
-        const request = indexedDB.open("webfit-personal-v1", 1);
+        const request = indexedDB.open("webfit-personal-v1", 2);
         request.onsuccess = () => {
           const db = request.result;
           const tx = db.transaction("state");
@@ -177,7 +182,11 @@ async function saved(page: Page): Promise<AppState> {
 }
 
 async function openLembretes(page: Page, bell: string | RegExp = /^Notificações/) {
-  await page.getByRole("button", { name: bell }).click();
+  // No celular os lembretes ficam na gaveta do Hoje; no computador, no sino do cabeçalho.
+  const onTable = page.getByRole("button", { name: "Lembretes, 4 não lidos", exact: true });
+  const isPhone = (page.viewportSize()?.width ?? 0) < 768;
+  if (isPhone) await openRest(page);
+  await (isPhone ? onTable : page.getByRole("button", { name: bell })).click();
   await expect(
     page.getByTestId("reminder-section-agora").or(page.getByTestId("reminders-off")),
   ).toBeVisible();
@@ -316,9 +325,8 @@ test("desligados: prévia do dia, Ajustar horários e Ativar lembretes", async (
   await expect(off).toContainText("Silêncio 22:00–07:00");
 
   await off.getByRole("button", { name: "Ajustar horários" }).click();
-  await expect(
-    page.getByRole("button", { name: SETTINGS_TAB.ariaLabel, exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("heading", { name: SETTINGS_TAB.ariaLabel, exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Voltar para Meu espaço" })).toBeVisible();
 
   await openLembretes(page, "Notificações");
   await page.getByRole("button", { name: "Ativar lembretes" }).click();

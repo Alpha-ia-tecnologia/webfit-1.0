@@ -82,8 +82,8 @@ const LIGHT_TRIPLETS = [
   "255 241 242",
   "245 243 255",
 ];
-/** Únicos fundos brancos fixos: botão branco sobre o cartão navy, bolinha do interruptor e pegador do slider. */
-const WHITE_BACKGROUND_OK = [".next-step-cta", ".switch::after", ".mse-grip"];
+/** Único fundo branco fixo: o pegador do slider. */
+const WHITE_BACKGROUND_OK = [".mse-grip"];
 
 test("varredura (1): nenhum `background: white` literal", () => {
   const bad = ALL.filter((d) => isBackground(d) && /^white\b/.test(d.value)).map(where);
@@ -124,7 +124,7 @@ test("varredura (4): fundos e bordas sem tintas claras literais (só branco tran
   assert.deepEqual(bad, [], "use --wf-surface-glass*, --wf-glass-border ou color-mix com o token");
 });
 
-test("varredura (5): `background: var(--wf-white)` só nas três regras fixas", () => {
+test("varredura (5): `background: var(--wf-white)` só na regra fixa", () => {
   const bad = ALL.filter(
     (d) =>
       isBackground(d) &&
@@ -150,7 +150,7 @@ test("varredura (6): seringa e ilustrações de aplicação desenham com os toke
 test("o parser das guardas enxerga as regras (sanidade)", () => {
   assert.ok(ALL.length > 5000, `${ALL.length} declarações`);
   const toast = ALL.find((d) => d.selector === ".toast" && isBackground(d));
-  assert.equal(toast?.value, "var(--wf-inverse)");
-  const knob = ALL.find((d) => d.selector.includes(".switch::after") && isBackground(d));
-  assert.equal(knob?.value, "var(--wf-white)");
+  assert.equal(toast?.value, "var(--wf-accent-fill)");
+  const knob = ALL.find((d) => d.selector.includes(".switch:checked::after") && isBackground(d));
+  assert.equal(knob?.value, "var(--wf-mesa-on-action)");
 });

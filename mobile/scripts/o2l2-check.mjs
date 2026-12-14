@@ -1,7 +1,6 @@
-// Verificação da Onda 2 · Lote 2 (Evolução, conceito 09) no export web do app, a 390 e 360 px: cartão "Sua jornada"
-// (peso atual em destaque), gráfico de peso com períodos, balão e a meta na legenda, "Pesagens" numa folha, dois mini
-// gráficos compactos que abrem os detalhes (7/28 dias e destaques), proteína em "Mais da sua evolução", perfil
-// sensível, primeira visita ("Sua linha de partida") e calorias ocultas. Fotografa a tela a 390 px.
+// Verificação da Evolução no export web do app, a 390, 360 e 320 px: o gráfico que segue o dedo e as setas, a meta que
+// se arrasta e só vale depois de confirmada, os assuntos, os períodos, o calendário, os pratos do dia, "Pesagens", o "+"
+// com o peso no anel, perfil sensível, primeira visita e calorias ocultas. Fotografa a tela a 390 px.
 // Uso (na pasta mobile):
 //   node node_modules/expo/bin/cli export --platform web --output-dir dist/o2l2
 //   node --import tsx scripts/o2l2-check.mjs dist/o2l2
@@ -13,10 +12,7 @@ import { chromium, expect as baseExpect } from "@playwright/test";
 import { localDate, shiftDate, uid } from "../../src/lib/domain.ts";
 import { stateFixture } from "../../tests/fixtures.ts";
 import { EVOLUCAO_TITLE } from "../../src/lib/copy.ts";
-import { WEIGHT_RANGES } from "../../src/lib/evolution.ts";
-
-/** Os períodos do gráfico de peso vêm da lib compartilhada (o 1A saiu na fidelidade visual, conceito 09). */
-const RANGE_LABELS = WEIGHT_RANGES.map((range) => range.label);
+import { STAGE_RANGES } from "../../src/lib/evolution-stage.ts";
 
 const target = path.resolve(process.argv[2] ?? "dist/o2l2");
 const shots = path.resolve(process.argv[3] ?? path.join(target, "..", "o2l2-shots"));
@@ -60,7 +56,7 @@ function richState(change = {}, weighIns = 8) {
   const base = state.measurements[0];
   return {
     ...state,
-    profile: { ...state.profile, targetWeight: 66, ...change },
+    profile: { ...state.profile, goal: "perder", targetWeight: 66, ...change },
     measurements: Array.from({ length: weighIns }, (_, i) => ({
       ...base,
       id: uid(),
@@ -134,15 +130,17 @@ async function noSideScroll(page) {
   if (overflow.doc > 0 || overflow.inner > 1) throw Error(`rolagem lateral: doc ${overflow.doc}, conteúdo ${overflow.inner}`);
 }
 
-const text = (locator) => locator.evaluate((el) => el.textContent ?? "");
-/** Linhas tracejadas da meta (6 5) dentro do gráfico de peso. */
-const targetLines = (page) =>
-  page.evaluate(
-    () =>
-      [...document.querySelectorAll('[data-testid="weight-chart"] line')].filter((l) =>
-        /^6[ ,]+5$/.test((l.getAttribute("stroke-dasharray") ?? "").trim()),
-      ).length,
-  );
+const button = (page, name) => page.getByRole("button", { name, exact: true });
+const slider = (page, name) => page.getByRole("slider", { name, exact: true });
+/** Arrasta a partir do meio do elemento, em passos, como um dedo. */
+async function drag(page, locator, { x = 0, y = 0 }) {
+  const box = await locator.boundingBox();
+  const [left, top] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(left, top);
+  await page.mouse.down();
+  await page.mouse.move(left + x, top + y, { steps: 10 });
+  await page.mouse.up();
+}
 /** Rola a tela até o topo e fotografa; `full` estica a janela até o fim do conteúdo rolável. */
 async function shoot(page, file, full = false) {
   await page.evaluate(() => {
@@ -166,118 +164,98 @@ async function shoot(page, file, full = false) {
   } else await page.screenshot({ path: path.join(shots, file) });
 }
 
-for (const width of [390, 360]) {
+for (const width of [390, 360, 320]) {
   const { page, context, errors } = await open(richState(), width);
-  const journey = page.getByTestId("journey-card");
-  await check(`${width} jornada: "Sua jornada · desde", 38% do caminho, início e meta`, async () => {
-    const content = await text(journey);
-    if (!content.includes("Sua jornada · desde ")) throw Error(content);
-    for (const part of ["38% do caminho", "Início 76,4", "Meta 66", "Peso atual · pesado hoje"]) if (!content.includes(part)) throw Error(`sem "${part}" em: ${content}`);
-  });
-  await check(`${width} jornada: peso atual (72,4 kg) em algarismos tabulares`, async () => {
-    const weight = page.getByTestId("journey-weight");
-    // Conceito 09: o destaque é a última pesagem; a tendência fica no gráfico.
-    await expect(weight).toHaveText("72,4 kg");
-    const variant = await weight.evaluate((el) => getComputedStyle(el).fontVariantNumeric);
-    if (!variant.includes("tabular-nums")) throw Error(variant);
-  });
-  await check(`${width} jornada: selo navy "4,0 kg" com nome "−4,0 kg desde …"`, async () => {
-    const chip = page.getByTestId("journey-delta");
-    await expect(chip).toHaveText("4,0 kg");
-    const label = await chip.locator("[aria-label]").getAttribute("aria-label");
-    if (!/^−4,0 kg desde \d+ \w+$/.test(label ?? "")) throw Error(`aria-label: ${label}`);
-    const bg = await chip.evaluate((el) => getComputedStyle(el).backgroundColor);
-    if (bg !== "rgb(10, 25, 47)") throw Error(`fundo ${bg}`);
-  });
-  await check(`${width} jornada: ritmo, cintura e quadril`, async () => {
-    const content = await text(journey);
-    for (const part of ["Ritmo", "kg/sem", "média 4 sem", "Cintura", "Quadril", "83,1 cm", "99,2 cm"]) if (!content.includes(part)) throw Error(`sem "${part}" em: ${content}`);
-  });
-  await check(`${width}: exatamente um "Registrar medidas" (o "+" da jornada)`, async () => {
-    const count = await page.getByRole("button", { name: "Registrar medidas", exact: true }).count();
-    if (count !== 1) throw Error(`${count} botões`);
-  });
-  await check(`${width}: sem rolagem lateral`, () => noSideScroll(page));
-  await check(`${width} peso: "8 pesagens" e período inicial "Tudo"`, async () => {
-    await expect(page.getByTestId("weight-card")).toContainText("8 pesagens");
-    await expect(page.getByRole("tab", { name: "Tudo", exact: true })).toHaveAttribute("aria-selected", "true");
-  });
-  await check(`${width} peso: eixo termina em "hoje", rótulos com 12 px ou mais; meta longe dos dados só na legenda`, async () => {
-    const labels = await page.evaluate(() =>
-      [...document.querySelectorAll('[data-testid="weight-chart"] text')].map((t) => ({ text: t.textContent, size: parseFloat(getComputedStyle(t).fontSize) })),
-    );
-    if (labels.at(-1)?.text !== "hoje") throw Error(JSON.stringify(labels.map((l) => l.text)));
-    const small = labels.filter((l) => l.size < 12);
-    if (small.length) throw Error(`rótulos pequenos: ${JSON.stringify(small)}`);
-    // Meta de 66 kg longe dos dados (72–76,4): fora da escala (a curva não achata) e em texto na legenda.
-    if ((await targetLines(page)) !== 0) throw Error("linha da meta dentro da escala");
-    await expect(page.getByTestId("weight-card")).toContainText("Meta 66 kg");
+  const value = page.getByTestId("stage-value");
+  const read = page.getByTestId("stage-read");
+  const chart = slider(page, "Peso: escolha o dia");
+  const goal = slider(page, "Meta de peso");
+  await check(`${width} peso: o de hoje, a variação desde o início e 8 pesagens na curva`, async () => {
+    await expect(value).toHaveText("72,4");
+    await expect(read).toContainText("hoje");
+    await expect(read).toContainText("4,0");
+    await expect(page.getByTestId("stage-dot")).toHaveCount(8);
+    await expect(page.getByTestId("stage-eta")).toBeVisible();
+    await noSideScroll(page);
   });
   if (width === 390) {
     await shoot(page, "390-top.png");
     await shoot(page, "390-full.png", true);
   }
-  const chart = page.getByTestId("weight-chart");
-  const balloon = page.getByTestId("weight-balloon");
-  await check(`${width} peso: tocar no gráfico mostra o balão (data, peso e tendência)`, async () => {
-    await chart.scrollIntoViewIfNeeded();
-    const box = await chart.boundingBox();
-    await chart.click({ position: { x: box.width * 0.45, y: box.height / 2 } });
-    await expect(balloon).toBeVisible();
-    // Ex.: "Qui, 10 set" + "73,6 kg" + "tend. 73,8".
-    const content = (await text(balloon)).replace(/\s+/g, " ");
-    if (!/^[A-ZÀ-Ú][a-zà-ú]{2}, \d{1,2} [a-z]{3}\d+,\d kg ?tend\. \d+,\d$/.test(content)) throw Error(content);
-    await expect(page.getByTestId("weight-live")).toContainText("tendência");
-  });
-  if (width === 390) await chart.screenshot({ path: path.join(shots, "390-balloon.png") });
-  await check(`${width} peso: setas do teclado movem o balão`, async () => {
-    const before = await text(balloon);
+  await check(`${width} peso: as setas andam por dia; entre duas pesagens o número é uma estimativa`, async () => {
     await chart.focus();
-    await page.keyboard.press("ArrowLeft");
-    await expect.poll(() => text(balloon)).not.toBe(before);
+    await chart.press("ArrowLeft");
+    await expect(read).toContainText("≈");
+    await expect(chart).toHaveAttribute("aria-valuetext", /^ontem: cerca de .+ quilos, entre duas pesagens/);
+    await chart.press("Home");
+    await expect(value).toHaveText("76,4");
+    await chart.press("End");
+    await expect(value).toHaveText("72,4");
   });
-  await check(`${width} peso: ${RANGE_LABELS.join(", ")} sem rolagem lateral; trocar o período fecha o balão`, async () => {
-    for (const label of RANGE_LABELS) {
-      const tab = page.getByRole("tab", { name: new RegExp(`^${label}`) });
-      const box = await tab.boundingBox();
-      if (box.x < 0 || box.x + box.width > width) throw Error(`${label} fora da tela`);
-      await tab.click();
-      await expect(tab).toHaveAttribute("aria-selected", "true");
-      await expect(balloon).toHaveCount(0);
+  await check(`${width} peso: arrastar e tocar no gráfico escolhem o dia`, async () => {
+    await drag(page, chart, { x: -100 });
+    await expect(read).not.toContainText("hoje");
+    const before = await chart.getAttribute("aria-valuetext");
+    const box = await chart.boundingBox();
+    await page.mouse.click(box.x + 40, box.y + box.height / 2);
+    await expect(chart).not.toHaveAttribute("aria-valuetext", before);
+    await chart.focus();
+    await chart.press("End");
+  });
+  await check(`${width} meta: arrastar mostra "Salvar meta de …"; salvar e desfazer`, async () => {
+    await expect(goal).toHaveAttribute("aria-valuenow", "66");
+    await drag(page, goal, { y: -26 });
+    await expect(goal).not.toHaveAttribute("aria-valuenow", "66");
+    await noSideScroll(page);
+    const save = page.getByRole("button", { name: /^Salvar meta de \d+,\d kg$/ });
+    await save.click();
+    await expect(save).toHaveCount(0);
+    await expect(goal).not.toHaveAttribute("aria-valuenow", "66");
+    await button(page, "Desfazer").click();
+    await expect(goal).toHaveAttribute("aria-valuenow", "66");
+  });
+  await check(`${width} assuntos e períodos: um por vez, sem rolagem lateral`, async () => {
+    for (const name of ["Calorias", "Água", "Proteína", "Sono", "Peso"]) {
+      await button(page, name).click();
+      await expect(button(page, name)).toHaveAttribute("aria-pressed", "true");
+      await expect(slider(page, `${name}: escolha o dia`)).toBeVisible();
+    }
+    for (const { spoken } of STAGE_RANGES) {
+      await button(page, spoken).click();
+      await expect(button(page, spoken)).toHaveAttribute("aria-pressed", "true");
       await noSideScroll(page);
     }
   });
-  await check(`${width} peso: "8 pesagens no período" abre a folha "Pesagens" com a próxima pesagem e exclusão por data`, async () => {
-    await page.getByRole("button", { name: "8 pesagens no período", exact: true }).click();
+  await check(`${width} calendário: 28 círculos e as pesagens das 4 semanas`, async () => {
+    await button(page, "Calendário").click();
+    await expect(page.getByTestId("stage-cell")).toHaveCount(28);
+    await expect(page.getByTestId("stage-aside")).toHaveText(/^4\/2\d$/);
+    await noSideScroll(page);
+    await button(page, "Desde o começo").click();
+    await expect(page.getByTestId("stage-dot")).toHaveCount(8);
+  });
+  await check(`${width} "8 pesagens" abre a folha com a próxima pesagem e exclusão por data`, async () => {
+    await button(page, "8 pesagens").click();
     await expect(page.getByRole("heading", { name: "Pesagens", exact: true })).toBeVisible();
     await expect(page.getByTestId("journey-next")).toBeVisible();
     await expect(page.getByRole("button", { name: /^Excluir medição \d{2}\/\d{2}\/\d{4}$/ })).toHaveCount(8);
-    await page.getByRole("button", { name: "Fechar", exact: true }).click();
+    await button(page, "Fechar").click();
     await expect(page.getByRole("heading", { name: "Pesagens", exact: true })).toHaveCount(0);
   });
-  await check(`${width} dias: "Últimos 7 dias", "Ver diário" e dois mini gráficos por linha`, async () => {
-    await expect(page.getByRole("heading", { name: "Últimos 7 dias", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Ver diário", exact: true })).toBeVisible();
-    const [food, water] = [await page.getByTestId("mini-food").boundingBox(), await page.getByTestId("mini-water").boundingBox()];
-    if (Math.abs(food.y - water.y) > 1 || food.width < 150) throw Error(`calorias ${JSON.stringify(food)} água ${JSON.stringify(water)}`);
-    // Conceito 09: só Calorias e Água; a proteína vai para "Mais da sua evolução".
-    const order = await page.getByTestId("mini-grid").evaluate((el) => [...el.children].map((c) => c.getAttribute("data-testid")));
-    if (order.join() !== "mini-food,mini-water") throw Error(order.join());
-    await expect(page.getByRole("button", { name: /^Proteína, / })).toBeVisible();
-  });
-  await check(`${width} dias: "Calorias: ver detalhes" abre a folha; 28 dias sem rolagem lateral`, async () => {
-    await page.getByRole("button", { name: "Calorias: ver detalhes", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Calorias", exact: true }).last()).toBeVisible();
-    await page.getByRole("tab", { name: "28 dias", exact: true }).click();
-    await expect(page.getByRole("img", { name: /^Calorias por dia nos últimos 28 dias/ })).toBeVisible();
+  await check(`${width} "+" registra o peso no anel: girar, passo de 0,1 kg e salvar`, async () => {
+    await button(page, "Registrar pesagem").click();
+    const dial = slider(page, "Girar para mudar o peso");
+    const weight = page.getByLabel("Peso em kg", { exact: true });
+    await expect(dial).toHaveAttribute("aria-valuetext", "72,4 quilos");
+    await drag(page, dial, { x: 60, y: 20 });
+    await expect(weight).not.toHaveValue("72,4");
+    await weight.fill("71,8");
+    await expect(dial).toHaveAttribute("aria-valuetext", "71,8 quilos");
+    await button(page, "Diminuir 0,1 kg").click();
+    await expect(weight).toHaveValue("71,7");
     await noSideScroll(page);
-    if (width === 390) await shoot(page, "390-detalhes-28.png");
-    await page.getByRole("button", { name: "Fechar", exact: true }).click();
-    await expect(page.getByRole("tab", { name: "28 dias", exact: true })).toHaveCount(0);
-  });
-  await check(`${width}: "+" abre "Registrar medidas"`, async () => {
-    await page.getByRole("button", { name: "Registrar medidas", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Registrar medidas", exact: true })).toBeVisible();
+    await button(page, "Salvar peso").click();
+    await expect(value).toHaveText("71,7");
   });
   await check(`${width}: sem erros de página`, async () => {
     if (errors.length) throw Error(errors.join(" | "));
@@ -288,21 +266,12 @@ for (const width of [390, 360]) {
 // Perfil sensível: só o valor do peso.
 {
   const { page, context, errors } = await open(richState({ eatingDisorder: "sim" }));
-  await check("sensível: peso atual à vista, sem selo, meta, caminho ou ritmo", async () => {
-    await expect(page.getByTestId("journey-weight")).toHaveText("72,4 kg");
-    await expect(page.getByTestId("journey-delta")).toHaveCount(0);
-    const content = await text(page.getByTestId("journey-card"));
-    if (/caminho|Meta|Ritmo|kg\/sem/.test(content)) throw Error(content);
-    if (/−\d/.test(content)) throw Error(`variação de medidas à vista: ${content}`);
-  });
-  await check("sensível: gráfico sem linha nem legenda de meta", async () => {
-    if ((await targetLines(page)) !== 0) throw Error("linha da meta à vista");
-    await expect(page.getByTestId("weight-card")).not.toContainText("Meta");
-  });
-  await check("sensível: sem Proteína (nem mini gráfico nem linha) e sem Medidas mais recentes (IMC)", async () => {
-    await expect(page.getByTestId("mini-grid")).not.toContainText("Proteína");
-    await expect(page.getByRole("button", { name: /^Proteína/ })).toHaveCount(0);
-    await expect(page.getByText("Medidas mais recentes", { exact: true })).toHaveCount(0);
+  await check("sensível: o peso de hoje, sem variação, meta, proteína nem medidas", async () => {
+    await expect(page.getByTestId("stage-value")).toHaveText("72,4");
+    await expect(page.getByTestId("stage-read")).not.toContainText("4,0");
+    await expect(slider(page, "Meta de peso")).toHaveCount(0);
+    await expect(page.getByTestId("stage-eta")).toHaveCount(0);
+    for (const name of ["Definir meta de peso", "Proteína", "Medidas", "Registrar medidas"]) await expect(button(page, name)).toHaveCount(0);
   });
   await shoot(page, "390-sensivel.png");
   await check("sensível: sem erros de página", async () => {
@@ -314,20 +283,17 @@ for (const width of [390, 360]) {
 // Primeira visita: uma pesagem só.
 {
   const { page, context, errors } = await open(richState({}, 1));
-  await check('primeira visita: "Sua linha de partida" com o início e o checklist', async () => {
-    await expect(page.getByRole("heading", { name: "Sua linha de partida", exact: true })).toBeVisible();
-    const content = await text(page.getByTestId("start-line"));
-    for (const part of ["Início 76,4 kg · ", "Com alguns registros, os gráficos ganham vida aqui.", "Registrar a segunda pesagem", "1 de 2", "0 de 3"])
-      if (!content.includes(part)) throw Error(`sem "${part}" em: ${content}`);
-    await expect(page.getByRole("button", { name: "Registrar medidas", exact: true })).toHaveCount(1);
+  const rings = page.getByRole("group", { name: "Sua linha de partida", exact: true });
+  await check("primeira visita: três anéis com o que falta; sem arco em 0 de 3", async () => {
+    await expect(rings.getByRole("button")).toHaveCount(3);
+    await expect(rings.getByRole("button").first()).toHaveAttribute("aria-label", /: 1 de 2$/);
+    const arcs = await rings.evaluate((el) => [...el.querySelectorAll('[data-testid="start-ring"]')].map((ring) => ring.querySelectorAll("path").length));
+    if (arcs.join() !== "2,1,1") throw Error(`caminhos por anel: ${arcs.join()}`);
   });
-  await check("primeira visita: sem jornada e sem gráfico de peso", async () => {
-    await expect(page.getByTestId("journey-card")).toHaveCount(0);
-    await expect(page.getByTestId("weight-chart")).toHaveCount(0);
-  });
-  await check("primeira visita: anel sem arco em 0 de 3", async () => {
-    const arcs = await page.getByTestId("start-line").evaluate((el) => [...el.querySelectorAll('[role="listitem"]')].map((item) => item.querySelectorAll("svg path").length));
-    if (arcs.join() !== "1,0,0") throw Error(`arcos por item: ${arcs.join()}`);
+  await check('primeira visita: o anel "Água" abre o registro de água', async () => {
+    await rings.getByRole("button").last().click();
+    await expect(button(page, "Salvar")).toBeVisible();
+    await button(page, "Fechar").first().click();
   });
   await shoot(page, "390-partida.png");
   await check("primeira visita: sem erros de página", async () => {
@@ -336,23 +302,10 @@ for (const width of [390, 360]) {
   await context.close();
 }
 
-// Calorias ocultas: "Refeições" por dia no lugar de calorias.
-{
-  const { page, context } = await open(richState({ hideCalories: true }));
-  await check('calorias ocultas: "Refeições" por dia, sem "kcal" nem "Calorias"', async () => {
-    const grid = page.getByTestId("mini-grid");
-    await expect(grid).toContainText("Refeições");
-    const content = await text(grid);
-    if (/kcal|Calorias/.test(content)) throw Error(content);
-    const body = await page.locator("body").innerText();
-    if (/kcal/i.test(body)) throw Error("kcal na tela");
-  });
-  await context.close();
-}
-
-// Com registros: 6 dos 7 dias com refeição e água (anteontem sem nada), para ver as barras.
-{
-  const state = richState();
+// Com registros: 6 dos 7 dias com refeição e água (anteontem sem nada), com e sem calorias à vista.
+for (const hideCalories of [false, true]) {
+  const label = hideCalories ? "calorias ocultas" : "com registros";
+  const state = richState({ hideCalories });
   const food = { id: "f-arroz", name: "Arroz", category: "Cereais", caloriesPer100g: 130, proteinPer100g: 2.5, carbsPer100g: 28, fatPer100g: 0.3, source: "TACO" };
   const entry = (date, type, extra) => ({
     id: uid(),
@@ -369,49 +322,40 @@ for (const width of [390, 360]) {
   const diary = [0, 1, 3, 4, 5, 6].flatMap((back, i) => {
     const date = shiftDate(today, -back);
     return [
-      entry(date, "refeicao", { calories: 1200 + i * 120, macros: { protein: 70 + i * 6, carbs: 150, fat: 40 }, items: [{ food, grams: 100 }] }),
+      entry(date, "refeicao", { categoryTag: "Almoço", calories: 1200 + i * 120, macros: { protein: 70 + i * 6, carbs: 150, fat: 40 }, items: [{ food, grams: 100 }] }),
       entry(date, "agua", { amountMl: 1500 + i * 150 }),
     ];
   });
   const { page, context, errors } = await open({ ...state, diary });
-  await check("com registros: média por dia e \"média/dia\" nos mini gráficos; destaques e referência nas folhas", async () => {
-    // Conceito 09: o mini gráfico mostra a média e "média/dia · meta …"; os destaques (EVOL-06) ficam na folha.
-    await expect(page.getByTestId("mini-food")).toContainText("kcal");
-    await expect(page.getByTestId("mini-food")).toContainText("média/dia");
-    await expect(page.getByTestId("mini-water")).toContainText("média/dia");
-    await page.getByRole("button", { name: "Calorias: ver detalhes", exact: true }).click();
-    await expect(page.getByRole("list", { name: "Destaques de Calorias", exact: true })).toContainText("6 de 7 dias");
-    await page.getByRole("button", { name: "Fechar", exact: true }).click();
-    await page.getByRole("button", { name: /^Proteína, / }).click();
-    await expect(page.getByText(/^Referência /).first()).toBeVisible();
-    await page.getByRole("button", { name: "Fechar", exact: true }).click();
-    const label = await page.getByTestId("mini-food").locator('[role="img"]').getAttribute("aria-label");
-    if (!/^Calorias por dia nos últimos 7 dias: .+ kcal; meta [\d.]+ kcal$/.test(label ?? "")) throw Error(label);
+  await check(`${label}: ${hideCalories ? '"Refeições" no lugar de "Calorias", sem "kcal"' : "sete barras, a média e o travessão no dia sem registro"}`, async () => {
+    const name = hideCalories ? "Refeições" : "Calorias";
+    await button(page, name).click();
+    await button(page, "Últimos 7 dias").click();
+    await expect(page.getByTestId("stage-bar")).toHaveCount(7);
+    await expect(page.getByTestId("stage-aside")).toHaveText(/^média /);
+    const chart = slider(page, `${name}: escolha o dia`);
+    await chart.focus();
+    await chart.press("ArrowLeft");
+    await chart.press("ArrowLeft");
+    await expect(page.getByTestId("stage-value")).toHaveText("—");
+    await chart.press("End");
+    if (hideCalories && /kcal|calorias/i.test(await page.locator("body").innerText())) throw Error("calorias na tela");
   });
-  await check("com registros: 6 barras e 1 dia sem registro por mini gráfico", async () => {
-    // Dia sem registro = cápsula tracejada; os demais têm barra preenchida.
-    const dashed = await page
-      .getByTestId("mini-food")
-      .locator('[role="img"]')
-      .evaluate((el) => [...el.querySelectorAll("div")].filter((d) => getComputedStyle(d).borderTopStyle === "dashed").length);
-    if (dashed !== 1) throw Error(`${dashed} cápsulas tracejadas`);
+  await check(`${label}: tocar no prato do almoço mostra o que teve; a seta abre o dia no Diário`, async () => {
+    const table = page.getByRole("region", { name: "Pratos de hoje", exact: true });
+    const lunch = table.getByRole("button", { name: /^Almoço/ });
+    await lunch.click();
+    await expect(lunch).toHaveAttribute("aria-pressed", "true");
+    const info = page.getByTestId("day-dish-info");
+    await expect(info).toContainText("Almoço");
+    if (hideCalories) await expect(info).not.toContainText("kcal");
+    else await expect(info).toContainText("1.200 kcal");
+    if (!hideCalories) await shoot(page, "390-pratos.png");
+    await button(page, "Abrir hoje no Diário").click();
+    await expect(page).toHaveURL(/\/diario/);
   });
-  await page.getByTestId("mini-grid").scrollIntoViewIfNeeded();
-  await page.waitForTimeout(300);
-  await page.getByTestId("mini-grid").screenshot({ path: path.join(shots, "390-mini-dados.png") });
-  await check("com registros: sem erros de página", async () => {
+  await check(`${label}: sem erros de página`, async () => {
     if (errors.length) throw Error(errors.join(" | "));
-  });
-  await context.close();
-}
-
-// Caneta (conceito 09: a persona do conceito usa caneta e vê só Calorias e Água; a proteína fica na lista).
-{
-  const { page, context } = await open(richState({ weightLossPen: "sim", weightLossPenName: "Mounjaro (tirzepatida)", weightLossPenDose: "5 mg", weightLossPenPerMonth: 4 }));
-  await check("caneta: mini gráficos Calorias e Água; Proteína em \"Mais da sua evolução\"", async () => {
-    const order = await page.getByTestId("mini-grid").evaluate((el) => [...el.children].map((c) => c.getAttribute("data-testid")));
-    if (order.join() !== "mini-food,mini-water") throw Error(order.join());
-    await expect(page.getByRole("button", { name: /^Proteína, / })).toBeVisible();
   });
   await context.close();
 }

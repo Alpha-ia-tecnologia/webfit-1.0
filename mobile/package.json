@@ -3,6 +3,7 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {
+    "@expo-google-fonts/alegreya-sans": "^0.4.2",
     "@expo-google-fonts/inter": "^0.4.2",
     "@expo-google-fonts/plus-jakarta-sans": "^0.4.2",
     "@expo/ui": "~57.0.18",
@@ -27,6 +28,7 @@
     "expo-router": "~57.0.21",
     "expo-secure-store": "~57.0.4",
     "expo-sharing": "~57.0.19",
+    "expo-speech": "~57.0.3",
     "expo-speech-recognition": "^57.0.0",
     "expo-splash-screen": "~57.0.9",
     "expo-sqlite": "~57.0.3",

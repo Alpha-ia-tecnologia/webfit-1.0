@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ChevronDown, MessageCircle, ShieldCheck } from "lucide-react";
+import { ChevronDown, MessageCircle, ShieldCheck } from "../icons";
 import { useApp } from "../../lib/context";
 import { renderDietText, sanitizeDietPlan, type DietPlanV2 } from "../../lib/diet-plan";
 import type { SwapMark } from "../../lib/diet-week";

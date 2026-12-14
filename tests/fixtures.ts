@@ -5,7 +5,7 @@ import {
   updateProfile,
 } from "../src/lib/domain";
 import { profileToDraft } from "../src/components/anamnese/condition-choice";
-import { profileSchema, type Draft, type Profile } from "../src/types";
+import { profileSchema, stateSchema, type AppState, type Draft, type Profile } from "../src/types";
 export function profileFixture() {
   return profileSchema.parse({
     ...emptyDraft(),
@@ -120,4 +120,41 @@ export function withGlobals<T>(
   }
   restore();
   return result;
+}
+
+/** Imagem PNG em data URL (conteúdo de mentira, válido para o esquema). */
+export const png = (seed: string) => `data:image/png;base64,${Buffer.from(`imagem-${seed}`.repeat(5000)).toString("base64")}`;
+
+/** Estado com duas fotos de refeição (uma repetida) e um exame, validado pelo esquema do app. */
+export function stateWithAttachments(): AppState {
+  const base = stateFixture();
+  const now = "2026-11-23T12:00:00.000Z";
+  const entry = (id: string, imageUrl?: string) => ({
+    id,
+    userId: base.userId,
+    date: "2026-11-23",
+    time: "12:00",
+    createdAt: now,
+    updatedAt: now,
+    type: "agua" as const,
+    title: "Água",
+    description: "",
+    amountMl: 250,
+    ...(imageUrl ? { imageUrl } : {}),
+  });
+  return stateSchema.parse({
+    ...base,
+    diary: [entry(crypto.randomUUID(), png("a")), entry(crypto.randomUUID(), png("a")), entry(crypto.randomUUID())],
+    exams: [
+      {
+        id: crypto.randomUUID(),
+        name: "Hemograma",
+        date: "2026-11-01",
+        fileName: "hemograma.png",
+        mimeType: "image/png",
+        data: png("exame"),
+        notes: "",
+      },
+    ],
+  });
 }

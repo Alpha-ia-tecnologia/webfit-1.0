@@ -244,7 +244,7 @@ try {
         const providers = page.getByRole("list", { name: "Provedores de IA" });
         await providers.evaluate((el) => el.scrollIntoView({ block: "center" }));
         await page.waitForTimeout(300);
-        check(await providers.getByText("DeepSeek", { exact: true }).isVisible(), `${width}: caminho dos dados da IA com provedores`);
+        check(await providers.getByText(/Anthropic/).isVisible(), `${width}: caminho dos dados da IA com provedores`);
         await page.screenshot({ path: path.join(shots, `${width}-step7-consent.png`) });
       }
       if (step === 8) {

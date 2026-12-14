@@ -1,4 +1,3 @@
-import { useId } from "react";
 import { SIDES, spotLabel } from "../../lib/injection";
 import { FACE_LABEL, SITE_FACE, type BodyFace, type RotationModel, type Spot } from "../../lib/rotation";
 import { INJECTION_SITES, type InjectionSide, type InjectionSite } from "../../types";
@@ -46,7 +45,6 @@ type Props = {
  * teclado e leitor de tela. O desenho é uma imagem com o texto alternativo completo. Nada bloqueia.
  */
 export function RotationMap({ site, side, model }: Props) {
-  const base = useId().replace(/[^a-zA-Z0-9]/g, "");
   const badges = badgeGroups(model.marks);
   const chosen: Spot = { site, side };
   return (
@@ -57,18 +55,11 @@ export function RotationMap({ site, side, model }: Props) {
       </span>
       <div className="rot-figures" role="img" aria-label={model.aria}>
         {FACES.map((face) => {
-          const halo = `${base}-${face}-halo`;
           const [leftSide, rightSide] = FACE_SIDE_ORDER[face];
           return (
             <figure className="rot-figure" key={face}>
               <div className="rot-canvas">
                 <svg viewBox={FIGURE_VIEWBOX} aria-hidden="true" focusable="false">
-                  <defs>
-                    <radialGradient id={halo} cx="50%" cy="50%" r="50%">
-                      <stop offset="0%" stopColor="var(--wf-green-500)" stopOpacity="0.55" />
-                      <stop offset="100%" stopColor="var(--wf-green-500)" stopOpacity="0" />
-                    </radialGradient>
-                  </defs>
                   {OUTLINE.map((shape, i) =>
                     shape.type === "path" ? <path key={i} className="rot-outline" d={shape.d} /> : null,
                   )}
@@ -81,7 +72,7 @@ export function RotationMap({ site, side, model }: Props) {
                       const isOn = covers(chosen, s, sd);
                       return (
                         <g key={`${s}-${sd}`} className={`rot-spot ${isOn ? "on" : ""}`}>
-                          <circle className="rot-halo" cx={p.cx} cy={p.cy} r={HALO_R} fill={`url(#${halo})`} opacity={isOn ? 1 : 0} />
+                          <circle className="rot-halo" cx={p.cx} cy={p.cy} r={HALO_R} opacity={isOn ? 0.16 : 0} />
                           {covers(model.suggested, s, sd) && (
                             <circle className="rot-suggest" cx={p.cx} cy={p.cy} r={SUGGEST_R} fill="none" />
                           )}

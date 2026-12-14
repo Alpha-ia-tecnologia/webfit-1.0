@@ -560,7 +560,7 @@ export function buildReport(
     sections: REPORT_SECTION_KEYS.filter(
       (k) => options.sections.includes(k) && available.has(k),
     ).map((k) => build[k]()),
-    footer: `Gerado em ${generatedOn} pelo WebFit, com dados registrados pela própria pessoa. Não é laudo nem diagnóstico. Valores de alimentos estimados pela Tabela TACO (NEPA/UNICAMP).`,
+    footer: `Gerado em ${generatedOn} pelo WebFit, com dados registrados pela própria pessoa. Não é laudo nem diagnóstico. Valores de alimentos estimados pelas tabelas TACO (NEPA/UNICAMP) e TBCA (USP/FoRC).`,
   };
   return maskStructured(model, p.hideCalories, { plain: true });
 }

@@ -5,27 +5,23 @@
 .inj-next {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 14px 16px;
-  border-radius: var(--wf-radius-lg);
-  border: 1px solid var(--wf-inverse-border);
-  background:
-    radial-gradient(70% 95% at 0% 100%, color-mix(in srgb, var(--wf-green-500) 32%, transparent), transparent 72%),
-    radial-gradient(65% 90% at 100% 0%, color-mix(in srgb, var(--wf-sky-500) 22%, transparent), transparent 70%),
-    var(--wf-navy);
-  color: var(--wf-white);
-  box-shadow: var(--wf-shadow-float);
+  gap: 18px;
+  padding: 8px 0 20px;
+  border-radius: 0;
+  border: 0;
+  background: none;
+  color: var(--wf-text);
 }
 .inj-next-icon {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 76px;
-  height: 76px;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--wf-white) 16%, transparent);
-  background: color-mix(in srgb, var(--wf-white) 8%, transparent);
-  color: var(--wf-on-fill-mint);
+  width: 64px;
+  height: 64px;
+  border-radius: 0;
+  border: 0;
+  background: none;
+  color: var(--wf-text);
 }
 .inj-next-body {
   display: flex;
@@ -36,21 +32,19 @@
 }
 .inj-next-kicker {
   margin: 0;
-  font-size: var(--wf-fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.03em;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   line-height: 1.3;
-  text-transform: uppercase;
-  color: var(--wf-green-500);
+  color: var(--wf-text-muted);
 }
 .inj-next-title {
   margin: 0;
   font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-2xl);
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-size: var(--wf-fs-3xl);
+  font-weight: 400;
+  letter-spacing: 0;
   line-height: 1.15;
-  color: var(--wf-white);
+  color: var(--wf-text);
 }
 .inj-next-line,
 .inj-next-hint {
@@ -58,39 +52,39 @@
   align-items: center;
   gap: 6px;
   margin: 0;
-  font-size: var(--wf-fs-sm);
-  color: var(--wf-on-fill-slate);
+  font-size: var(--wf-fs-md);
+  color: var(--wf-text-muted);
 }
 .inj-next-line svg {
   flex-shrink: 0;
-  color: var(--wf-green-500);
+  color: inherit;
 }
 .inj-next-hint {
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-base);
 }
 .inj-next-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 28px;
-  margin: 6px 0 0;
-  padding: 3px 12px 3px 9px;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--wf-white) 22%, transparent);
-  background: color-mix(in srgb, var(--wf-white) 8%, transparent);
-  font-size: var(--wf-fs-sm);
-  font-weight: 700;
-  color: var(--wf-white);
+  min-height: 0;
+  margin: 2px 0 0;
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  background: none;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
+  color: var(--wf-text);
 }
 .inj-next-chip svg {
   flex-shrink: 0;
-  color: var(--wf-green-500);
+  color: inherit;
 }
 
 /* ---------- Minha dose de sempre ---------- */
 .inj-card.inj-recipe {
-  gap: 10px;
-  padding: 16px 14px 6px;
+  gap: 12px;
+  padding: 18px 0 8px;
 }
 .inj-recipe-head {
   display: flex;
@@ -100,32 +94,30 @@
   gap: 8px;
 }
 .inj-card.inj-recipe h2.inj-recipe-kicker {
-  font-size: var(--wf-fs-xs);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--wf-green-700);
+  font-size: var(--wf-fs-2xl);
+  font-weight: 400;
+  color: var(--wf-text);
 }
 .inj-badge {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--wf-surface-2);
-  font-size: var(--wf-fs-xs);
-  font-weight: 700;
-  color: var(--wf-text-2);
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font-size: var(--wf-fs-base);
+  font-weight: 400;
+  color: var(--wf-text-muted);
 }
 .inj-badge svg {
   flex-shrink: 0;
-  color: var(--wf-text-2);
+  color: inherit;
 }
 .inj-recipe-main {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 14px;
 }
 .inj-recipe-dose {
   display: flex;
@@ -136,8 +128,8 @@
 .inj-recipe-dose strong {
   font-family: var(--wf-font-heading);
   font-size: var(--wf-fs-hero);
-  font-weight: 800;
-  letter-spacing: -0.05em;
+  font-weight: 400;
+  letter-spacing: -0.01em;
   line-height: 1;
   color: var(--wf-text);
   font-variant-numeric: tabular-nums;
@@ -145,18 +137,18 @@
 .inj-recipe-dose span {
   font-family: var(--wf-font-heading);
   font-size: var(--wf-fs-xl);
-  font-weight: 800;
-  color: var(--wf-accent-text-soft);
+  font-weight: 400;
+  color: var(--wf-text-muted);
 }
 .inj-recipe-divider {
   align-self: stretch;
   width: 1px;
   margin: 4px 0;
-  background: var(--wf-border);
+  background: var(--wf-border-soft);
 }
 .inj-recipe-vial {
   display: flex;
-  gap: 8px;
+  gap: 16px;
   margin: 0;
 }
 .inj-recipe-vial > div {
@@ -167,15 +159,15 @@
   margin: 0;
   font-family: var(--wf-font-heading);
   font-size: var(--wf-fs-xl);
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-weight: 400;
+  letter-spacing: 0;
   line-height: 1.15;
   white-space: nowrap;
   color: var(--wf-text);
   font-variant-numeric: tabular-nums;
 }
 .inj-recipe-vial dt {
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-base);
   color: var(--wf-text-muted);
 }
 .inj-recipe-art {
@@ -189,7 +181,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
   color: var(--wf-text-muted);
 }
 .inj-recipe-line li + li::before {
@@ -197,16 +189,16 @@
   margin: 0 6px;
 }
 .inj-recipe-line li:first-child {
-  font-weight: 800;
+  font-weight: 400;
   color: var(--wf-text);
 }
 /* Placa de papel como a calculadora (decisão 8.9): a seringa se lê igual nos dois temas. */
 .inj-recipe-syringe {
-  margin: 2px -8px 0;
-  padding: 8px 5px 8px;
-  border-radius: var(--wf-radius-md);
-  border: 1px solid var(--wf-border-soft);
-  background: linear-gradient(180deg, var(--wf-art-faint), var(--wf-art-paper) 45%, var(--wf-art-faint));
+  margin: 6px 0 0;
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  background: none;
 }
 .inj-recipe-syringe .inj-figure-frame {
   padding-bottom: 30px;
@@ -219,20 +211,20 @@
   height: 20px;
 }
 .inj-recipe-syringe .inj-scale span {
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
+  font-size: var(--wf-fs-sm);
+  font-weight: 400;
   line-height: 20px;
-  color: color-mix(in srgb, var(--wf-art-ink) 62%, var(--wf-art-paper));
+  color: var(--wf-text-muted);
 }
 .inj-recipe-syringe .inj-scale span.on {
-  font-size: var(--wf-fs-md);
-  font-weight: 800;
-  color: var(--wf-accent-fill);
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
+  color: var(--wf-text);
 }
 .inj-recipe-syringe .inj-pill {
   padding: 4px 12px;
-  font-size: var(--wf-fs-sm);
-  font-weight: 800;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   line-height: 20px;
 }
 .inj-recipe-caption {
@@ -241,8 +233,8 @@
   justify-content: center;
   gap: 6px;
   margin: 6px 0 0;
-  font-size: var(--wf-fs-xs);
-  color: color-mix(in srgb, var(--wf-art-ink) 62%, var(--wf-art-paper));
+  font-size: var(--wf-fs-sm);
+  color: var(--wf-text-muted);
 }
 .inj-recipe-caption svg {
   flex-shrink: 0;
@@ -250,21 +242,20 @@
 .inj-card.inj-recipe .inj-recipe-cta {
   gap: 10px;
   min-height: 54px;
-  margin-top: 2px;
-  border-radius: 20px;
+  margin-top: 8px;
+  border-radius: 16px;
   font-size: var(--wf-fs-lg);
-  font-weight: 800;
-  box-shadow: 0 14px 26px -12px color-mix(in srgb, var(--wf-green-600) 70%, transparent);
+  font-weight: 400;
 }
 .inj-card.inj-recipe .inj-recipe-other {
   align-self: center;
   gap: 8px;
   min-height: 44px;
-  margin-top: -6px;
+  margin-top: -4px;
   padding: 4px 12px;
   font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-base);
-  font-weight: 700;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   color: var(--wf-text);
 }
 .inj-card.inj-recipe .inj-recipe-other svg {
@@ -273,101 +264,113 @@
 
 /* ---------- Antes de aplicar ---------- */
 .inj-card.inj-safety {
-  gap: 12px;
-  padding: 16px 14px;
+  gap: 4px;
+  padding: 18px 0;
 }
 /* O .card > h2 global (8 px embaixo) vem depois no pacote: aqui o espaço é só o gap do cartão. */
 .inj-card.inj-safety h2 {
   margin: 0;
-  font-size: var(--wf-fs-lg);
+  font-size: var(--wf-fs-2xl);
 }
 .inj-safety-grid {
-  display: grid;
+  display: flex;
   grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
-  gap: 6px;
+  gap: 0;
+  flex-direction: column;
 }
 .inj-safety-tile {
   position: relative;
-  display: flex;
+  display: grid;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   min-width: 0;
-  min-height: 80px;
-  padding: 8px 8px 8px;
-  border-radius: 16px;
-  border: 1.5px solid var(--wf-border-soft);
-  background: var(--wf-surface-3);
+  min-height: 60px;
+  padding: 8px 0;
+  border-radius: 0;
+  border: 0;
+  background: none;
   color: var(--wf-text);
   text-align: left;
-  transition: background 0.16s, border-color 0.16s;
+  transition: background 0.16s;
+  grid-template-columns: 26px minmax(0, 1fr) 26px;
+  column-gap: 14px;
+  border-bottom: 1px solid var(--wf-border-soft);
 }
 .inj-safety-tile:hover {
-  border-color: var(--wf-border);
+  background: var(--wf-mesa-wash);
 }
 .inj-safety-tile.is-on {
-  border-color: var(--wf-mint-200);
-  background: var(--wf-mint-50);
+  background: none;
 }
 .inj-safety-icon {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   margin-bottom: 6px;
-  border-radius: 9px;
-  background: var(--wf-surface);
-  color: var(--wf-text-2);
-  box-shadow: var(--wf-shadow-card);
+  border-radius: 0;
+  background: none;
+  color: var(--wf-text);
+  grid-row: 1 / 3;
+  margin: 0;
 }
 .inj-safety-box {
-  position: absolute;
+  position: static;
   top: 8px;
   right: 8px;
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  border: 1.5px solid var(--wf-border);
-  background: var(--wf-surface);
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1.5px solid var(--wf-mesa-ink-off);
+  background: none;
   color: var(--wf-white);
+  grid-row: 1 / 3;
+  grid-column: 3;
 }
 .inj-safety-tile.is-on .inj-safety-box {
-  border-color: var(--wf-green-600);
-  background: var(--wf-green-600);
+  border-color: var(--wf-accent-fill);
+  background: var(--wf-accent-fill);
 }
 .inj-safety-tile strong {
   font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-base);
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
+  letter-spacing: 0;
   line-height: 1.25;
   overflow-wrap: anywhere;
+  grid-row: 1;
+  grid-column: 2;
 }
 .inj-safety-tile small {
   margin-top: 2px;
-  font-size: var(--wf-fs-xs);
-  letter-spacing: -0.01em;
+  font-size: var(--wf-fs-base);
+  letter-spacing: 0;
   line-height: 1.3;
   color: var(--wf-text-muted);
+  grid-row: 2;
+  grid-column: 2;
+  margin: 0;
 }
 .inj-safety-note {
   display: flex;
   align-items: center;
   gap: 6px;
   margin: 0;
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-base);
   color: var(--wf-text-muted);
+  padding-top: 10px;
 }
 .inj-safety-note svg {
   flex-shrink: 0;
-  color: var(--wf-tone-water-fg);
+  color: inherit;
 }
 
 /* ---------- Últimas aplicações (faixa) ---------- */
 .inj-card.inj-strip-card {
   gap: 10px;
-  padding: 16px 14px;
+  padding: 18px 0;
 }
 .inj-strip-head {
   display: flex;
@@ -376,11 +379,11 @@
   gap: 12px;
 }
 .inj-card.inj-strip-card h2 {
-  font-size: var(--wf-fs-lg);
+  font-size: var(--wf-fs-2xl);
 }
 .inj-strip-head p {
   margin: 2px 0 0;
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
   color: var(--wf-text-muted);
 }
 .inj-strip-all {
@@ -389,9 +392,9 @@
   margin-top: -8px;
   padding: 0 2px;
   font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-base);
-  font-weight: 700;
-  color: var(--wf-sky-700);
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
+  color: var(--wf-text-muted);
   white-space: nowrap;
 }
 .inj-strip-all:hover {
@@ -421,16 +424,17 @@
   left: calc(-50% + 32px);
   right: calc(50% + 32px);
   border-top: 1.5px dashed var(--wf-border);
+  display: none;
 }
 .inj-strip-date {
   font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-md);
-  font-weight: 800;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   line-height: 20px;
   color: var(--wf-text);
 }
 .inj-strip-ago {
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-sm);
   line-height: 16px;
   color: var(--wf-text-muted);
 }
@@ -439,20 +443,20 @@
   width: 52px;
   height: 58px;
   margin: 6px 0;
-  padding: 3px;
-  border-radius: 14px;
-  border: 1px solid var(--wf-border);
-  background: var(--wf-surface);
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  background: none;
 }
 .inj-strip li.is-next .inj-body-mini.is-framed {
-  border: 1.5px dashed var(--wf-mint-300);
+  border: 0;
 }
 .inj-strip li.is-next .inj-strip-date {
-  color: var(--wf-green-700);
+  color: var(--wf-text);
 }
 .inj-strip-site {
-  font-size: var(--wf-fs-sm);
-  font-weight: 700;
+  font-size: var(--wf-fs-base);
+  font-weight: 400;
   line-height: 1.25;
   color: var(--wf-text-2);
 }
@@ -462,15 +466,15 @@
   stroke-width: 2.4;
 }
 .inj-mini-dot {
-  fill: var(--wf-slate-500);
-  stroke: var(--wf-surface);
+  fill: var(--wf-mesa-ink-off);
+  stroke: var(--wf-bg);
   stroke-width: 2.4;
 }
 .inj-body-mini.tone-last .inj-mini-dot {
-  fill: var(--wf-amber-500);
+  fill: var(--wf-mesa-sun);
 }
 .inj-body-mini.tone-next .inj-mini-dot {
-  fill: var(--wf-green-600);
+  fill: var(--wf-mesa-ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

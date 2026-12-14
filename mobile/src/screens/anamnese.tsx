@@ -1,14 +1,14 @@
 import { AI_CONSENT_VERSION } from "@shared/lib/consent";
 import { ANAMNESE_FINISH_LABEL } from "@shared/lib/copy";
+import { KeyboardRoom } from "@/components/ui/keyboard-room";
 import { RestoreBackup } from "@/components/restore-backup";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
-import { ArrowRight, SlidersHorizontal } from "lucide-react-native";
-import { useEffect, useId, useRef, useState } from "react";
+import { ArrowRight, SlidersHorizontal } from "@/components/ui/icons";
+import { useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   BackHandler,
-  KeyboardAvoidingView,
   Platform,
   ScrollView,
   StyleSheet,
@@ -16,7 +16,6 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import {
   completion,
   groupStartOf,
@@ -52,7 +51,6 @@ import { onDevice } from "@/components/anamnese/device-copy";
 import { AdjustSheet } from "@/components/anamnese/adjust-sheet";
 import { acceptsAbout } from "@/components/anamnese/anamnese-field";
 import { KnownAnswers } from "@/components/anamnese/known-answers";
-import { QHelpLine } from "@/components/anamnese/q-block";
 import { QuestionGroup } from "@/components/anamnese/question-group";
 import { ReviewStep } from "@/components/anamnese/review-step";
 import { SECTION_PREVIEW_SPACE, SectionFooter } from "@/components/anamnese/section-footer";
@@ -72,7 +70,6 @@ const FIELD_SCROLL_OFFSET = 110;
 /** Altura reservada para o rodapé fixo (botão de 56 + respiros), como o padding do web no celular. */
 const FOOTER_SPACE = 112;
 /** Altura do brilho menta no alto da página (o ::before da .anamnese no celular). */
-const GLOW_HEIGHT = 440;
 /** Até esta largura, "Ajustar" e "Começar meu dia" perdem respiro para caber numa linha (como o web). */
 const NARROW_FOOTER_WIDTH = 400;
 const SAVED_TOAST = "Anamnese salva. Seu espaço está pronto.";
@@ -429,7 +426,7 @@ export function AnamneseScreen({
     setBusy(false);
   };
 
-  // "ⓘ Por quê?": na linha de ajuda da 1ª pergunta (escolhas) ou numa linha própria no topo.
+  // "Por quê?" (ícone): ao lado da 1ª pergunta (escolhas) ou numa linha própria no topo.
   const leadField = groups[0]?.fields[0];
   const about =
     step === lastStep
@@ -447,11 +444,7 @@ export function AnamneseScreen({
     sectionMode && state.profile ? goalChangePreview(state.profile, answers) : null;
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
-      <PageGlow />
-      <KeyboardAvoidingView
-        style={styles.fill}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
+      <KeyboardRoom style={styles.fill}>
         <ScrollView
           ref={scroller}
           testID="anamnese-scroll"
@@ -466,7 +459,7 @@ export function AnamneseScreen({
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          {/* .anamnese-bar-sticky: barra única em vidro no tom da página, fixa ao rolar */}
+          {/* .anamnese-bar-sticky: barra única no tom da página, fixa ao rolar */}
           <View
             style={styles.barSticky}
             onLayout={(event) => {
@@ -507,7 +500,12 @@ export function AnamneseScreen({
 
             {about && !isAboutInField && (
               <View style={styles.aboutLine}>
-                <QHelpLine text={section.summary} about={about.button} />
+                <View style={styles.aboutRow}>
+                  <AppText size={fontSize.md} color={colors.muted} style={styles.grow}>
+                    {section.summary}
+                  </AppText>
+                  {about.button}
+                </View>
                 {about.panel}
               </View>
             )}
@@ -545,12 +543,7 @@ export function AnamneseScreen({
 
             {step === 0 && !state.profile && (
               <View style={styles.restore}>
-                <AppText
-                  size={fontSize.xs}
-                  color={colors.muted}
-                  lineHeight={18}
-                  style={styles.restoreText}
-                >
+                <AppText size={fontSize.sm} color={colors.muted} style={styles.restoreText}>
                   Já usou o WebFit? Traga seu backup.
                 </AppText>
                 <RestoreBackup />
@@ -573,7 +566,7 @@ export function AnamneseScreen({
             )}
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardRoom>
 
       {/* .anamnese-form-footer: só o botão sobre o fundo que se apaga (sem barra nem fio) */}
       <View
@@ -605,7 +598,6 @@ export function AnamneseScreen({
                 onPress={() => setAdjustOpen(true)}
                 size="lg"
                 labelSize={fontSize.md}
-                labelWeight={800}
                 style={[styles.adjustButton, isNarrowFooter && styles.footerButtonNarrow]}
               />
             )}
@@ -621,7 +613,6 @@ export function AnamneseScreen({
               disabled={busy || examBusy}
               onPress={() => void submit()}
               size="lg"
-              labelWeight={700}
               style={[styles.footerButton, isNarrowFooter && styles.footerButtonNarrow]}
             />
           </View>
@@ -642,48 +633,23 @@ export function AnamneseScreen({
   );
 }
 
-/** Brilho menta no alto à direita da página (o ::before da .anamnese no celular), atrás do conteúdo. */
-function PageGlow() {
-  const styles = useStyles();
-  const colors = useThemeColors();
-  const id = useId().replace(/[^a-zA-Z0-9]/g, "");
-  return (
-    <View
-      style={styles.glow}
-      pointerEvents="none"
-      aria-hidden
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <Svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
-        <Defs>
-          <RadialGradient id={`${id}-mint`} cx="100" cy="0" rx="70" ry="90" fx="100" fy="0" gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor={colors.mint50} stopOpacity={1} />
-            <Stop offset="0.72" stopColor={colors.mint50} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Rect width="100" height="100" fill={`url(#${id}-mint)`} />
-      </Svg>
-    </View>
-  );
-}
-
 const useStyles = makeStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.bg },
   fill: { flex: 1 },
+  grow: { flex: 1, minWidth: 0 },
   // Página inteira sobre o fundo (conceito 07): sem cartão, 16 px nas laterais.
   content: { paddingHorizontal: 16 },
-  // .anamnese-bar-sticky: vidro no tom da página, de ponta a ponta.
+  // .anamnese-bar-sticky: no tom da página, de ponta a ponta.
   barSticky: {
     marginHorizontal: -16,
     paddingTop: 12,
     paddingBottom: 10,
     paddingHorizontal: 16,
-    backgroundColor: colors.glassPage,
+    backgroundColor: colors.bg,
   },
   formBody: { gap: 28, marginTop: 22 },
   aboutLine: { gap: 10 },
-  glow: { position: "absolute", top: 0, left: 0, right: 0, height: GLOW_HEIGHT },
+  aboutRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   // .anamnese-restore: restaurar backup no fim da primeira etapa
   restore: {
     flexDirection: "row",
@@ -693,11 +659,8 @@ const useStyles = makeStyles((colors) => ({
     columnGap: 14,
     rowGap: 10,
     paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: colors.border,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
   },
   restoreText: { flexShrink: 1 },
   // .anamnese-form-footer: fixo na base; o degradê do fundo fica por trás do botão.

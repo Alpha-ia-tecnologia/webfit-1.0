@@ -8,6 +8,7 @@ import * as Sharing from "expo-sharing";
 import Storage from "expo-sqlite/kv-store";
 import { Platform } from "react-native";
 import { stateSchema, type AppState } from "@shared/types";
+import { ATTACHMENT_PREFIX, attachmentRefs, joinAttachments, splitAttachments } from "@shared/lib/attachments";
 
 const KEY = "webfit-personal-v1";
 
@@ -17,16 +18,45 @@ export async function loadState(): Promise<AppState | null> {
   return raw === null ? null : reviewAiConsent(stateSchema.parse(raw));
 }
 
+/**
+ * O estado salvo, remontado com os anexos (attachments.ts): o registro guarda só referências e cada foto
+ * ou exame mora na própria chave. Registros antigos, com os anexos dentro, voltam iguais.
+ */
 export async function readRaw(): Promise<unknown> {
   const text = await Storage.getItemAsync(KEY);
-  return text === null ? null : JSON.parse(text);
+  if (text === null) return null;
+  const record: unknown = JSON.parse(text);
+  const files = new Map<string, string>();
+  for (const ref of attachmentRefs(record)) {
+    const dataUrl = await Storage.getItemAsync(ref);
+    if (dataUrl !== null) files.set(ref, dataUrl);
+  }
+  return joinAttachments(record, (ref) => files.get(ref));
+}
+
+/** Dono e revisão do registro salvo (sem os anexos: ler o registro deixou de custar o tamanho das fotos). */
+async function savedHead(): Promise<Pick<AppState, "userId" | "revision"> | null> {
+  const previous = await Storage.getItemAsync(KEY);
+  return previous === null ? null : (JSON.parse(previous) as AppState);
+}
+
+/**
+ * Grava o registro e só os anexos novos; depois apaga os que nenhum registro usa. A ordem garante que uma
+ * falha no meio deixe no máximo sobra (limpa na próxima gravação), nunca uma referência sem anexo.
+ */
+async function writeState(parsed: AppState) {
+  const { record, files } = splitAttachments(parsed);
+  const stored = new Set((await Storage.getAllKeysAsync()).filter((key) => key.startsWith(ATTACHMENT_PREFIX)));
+  for (const [key, dataUrl] of files) if (!stored.has(key)) await Storage.setItemAsync(key, dataUrl);
+  await Storage.setItemAsync(KEY, JSON.stringify(record));
+  for (const key of stored)
+    if (!files.has(key)) await Storage.removeItemAsync(key).catch(() => undefined);
 }
 
 /** Grava com verificação de revisão: uma gravação concorrente é recusada em vez de sobrescrita. */
 export async function saveState(state: AppState) {
   const parsed = stateSchema.parse(state);
-  const previous = await Storage.getItemAsync(KEY);
-  const old = previous === null ? null : (JSON.parse(previous) as AppState);
+  const old = await savedHead();
   const conflict = old
     ? old.userId !== parsed.userId || old.revision !== parsed.revision - 1
     : parsed.revision !== 1;
@@ -34,7 +64,7 @@ export async function saveState(state: AppState) {
     throw new Error(
       "Os dados foram alterados por outra gravação. Feche e abra o aplicativo antes de continuar.",
     );
-  await Storage.setItemAsync(KEY, JSON.stringify(parsed));
+  await writeState(parsed);
 }
 
 /**
@@ -43,15 +73,16 @@ export async function saveState(state: AppState) {
  */
 export async function replaceState(next: AppState, expected: Pick<AppState, "userId" | "revision">) {
   const parsed = stateSchema.parse(next);
-  const previous = await Storage.getItemAsync(KEY);
-  const old = previous === null ? null : (JSON.parse(previous) as AppState);
+  const old = await savedHead();
   if (old && (old.userId !== expected.userId || old.revision !== expected.revision))
     throw new Error("Os dados foram alterados por outra gravação. Feche e abra o aplicativo antes de continuar.");
-  await Storage.setItemAsync(KEY, JSON.stringify(parsed));
+  await writeState(parsed);
 }
 
 export async function clearState() {
   await Storage.removeItemAsync(KEY);
+  for (const key of await Storage.getAllKeysAsync())
+    if (key.startsWith(ATTACHMENT_PREFIX)) await Storage.removeItemAsync(key).catch(() => undefined);
 }
 
 /**

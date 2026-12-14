@@ -42,7 +42,7 @@ export interface RecipeSeal {
 const LEADING_MARK = /^(?:#+\s*|[-*•>]\s+|\d{1,3}[.)]\s+)/;
 const PARTIAL_MARKER = /\[[^\]]*$/;
 /** Sem "g": search() não guarda estado entre chamadas. */
-const CALORIE_MENTION = new RegExp(CALORIE_PATTERN.source, "i");
+const CALORIE_MENTION = new RegExp(CALORIE_PATTERN.source, "iu");
 // Cada code point sai sozinho (ZWJ, tecla U+20E3, VS15/VS16): nenhum caractere combinado na classe.
 // eslint-disable-next-line no-misleading-character-class -- remoção por code point, de propósito
 const EMOJI = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200D\u20E3\uFE0E\uFE0F]/gu;

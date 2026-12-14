@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check } from "../icons";
 import type { Question } from "../../data/questionnaire";
 import { CONSENT_DETAILS } from "../../data/anamneseOptions";
 import { TermsModal } from "./TermsModal";

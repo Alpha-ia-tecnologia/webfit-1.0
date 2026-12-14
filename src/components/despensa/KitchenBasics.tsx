@@ -6,6 +6,7 @@ import {
   KITCHEN_BASICS_NONE_HINT,
 } from "../../lib/kitchen-basics";
 import type { KitchenBasicKey } from "../../types";
+import { EmojiArt } from "../EmojiArt";
 
 /** Básicos da cozinha (IA-X4): só os marcados podem ser presumidos pelas receitas. */
 export function KitchenBasics({
@@ -37,7 +38,7 @@ export function KitchenBasics({
             disabled={isDisabled}
             onClick={() => onToggle(key)}
           >
-            <span aria-hidden="true">{emoji}</span>
+            <EmojiArt emoji={emoji} size={20} />
             {label}
           </button>
         ))}

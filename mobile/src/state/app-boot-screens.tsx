@@ -19,15 +19,14 @@ type LoadErrorProps = {
 /** Dados salvos ilegíveis: exportar uma cópia para recuperação ou apagar e recomeçar. */
 export function LoadErrorScreen({ message, onError, onCleared }: LoadErrorProps) {
   const styles = useStyles();
-  const colors = useThemeColors();
   return (
     <View style={styles.recovery}>
       <Logo />
       <Card>
-        <AppText heading size={fontSize.xl} weight={800} accessibilityRole="header">
+        <AppText heading size={fontSize.xl} accessibilityRole="header">
           Seus dados precisam de atenção
         </AppText>
-        <AppText color={colors.text2} accessibilityRole="alert">
+        <AppText accessibilityRole="alert">
           {message}
         </AppText>
         <Button
@@ -99,7 +98,7 @@ export function RestoringOverlay({ visible }: { visible: boolean }) {
         accessibilityState={{ busy: true }}
       >
         <Logo />
-        <ActivityIndicator size="large" color={colors.primary} />
+        <ActivityIndicator size="large" color={colors.text} />
         <AppText accessibilityLiveRegion="polite">
           Atualizando seus dados…
         </AppText>

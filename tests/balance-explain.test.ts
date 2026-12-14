@@ -17,6 +17,7 @@ const target = (changes: Partial<DailyTarget>): DailyTarget => ({
   strategy: "deficit",
   note: null,
   careNotes: [],
+  blockers: [],
   baseCalories: 1806,
   baseProtein: 110,
   baseCarbs: 200,

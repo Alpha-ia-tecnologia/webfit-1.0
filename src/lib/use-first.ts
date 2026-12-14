@@ -1,4 +1,4 @@
-import type { AppState, PantryItem } from "../types";
+import type { PantryItem } from "../types";
 import { shiftDate } from "./dates";
 import { fmtExpiry, plural } from "./format";
 import { visiblePlainText } from "./text";
@@ -18,7 +18,7 @@ export const USE_FIRST_REMINDER = {
   body: "Alguns alimentos vencem nos próximos dias. Confira antes de usar.",
 } as const;
 
-/** Id do aviso do dia (lembrete e cartão do Hoje): "2026-09-28:despensa".
+/** Id do aviso do dia: "2026-09-28:despensa".
  *  Sem o prefixo "use": o ESLint (react-hooks) trataria como hook. */
 export const firstUseId = (date: string) => `${date}:${USE_FIRST_KEY}`;
 
@@ -37,11 +37,7 @@ export function expiringSoon(
     .sort((a, b) => a.expiresOn!.localeCompare(b.expiresOn!) || byName(a, b));
 }
 
-/** O cartão do Hoje foi dispensado (ou o lembrete lido) neste dia. */
-export const isUseFirstDismissed = (state: Pick<AppState, "readNotifications">, date: string) =>
-  state.readNotifications.includes(firstUseId(date));
-
-// ---------- Cartão "Use primeiro" (Despensa e Hoje) ----------
+// ---------- Cartão "Use primeiro" da Despensa ----------
 
 export interface UseFirstChip {
   id: string;
@@ -65,10 +61,6 @@ export const USE_FIRST_COPY = {
   listLabel: "Vencem em breve",
   recipes: "Receitas com eles",
   create: "Criar receitas com eles",
-  dismiss: "Agora não",
-  dismissLabel: "Agora não: ocultar Use primeiro até amanhã",
-  dismissed: "Use primeiro oculto até amanhã.",
-  restored: "Use primeiro de volta.",
   note: "A validade é a que você informou.",
   /** Subtítulo do cartão da Despensa (conceito 06). */
   window: `Vencem em até ${USE_FIRST_DAYS} dias`,
@@ -114,18 +106,4 @@ export function firstUseModel(
   });
   const lead = `${plural(soon.length, "alimento vence", "alimentos vencem")} nos próximos ${USE_FIRST_DAYS} dias. Confira antes de usar.`;
   return { chips, more: soon.length - chips.length, total: soon.length, lead };
-}
-
-/** "Agora não": marca o aviso do dia como lido (o mesmo id do lembrete), sem repetir. */
-export function dismissUseFirst(state: AppState, today: string): AppState {
-  const id = firstUseId(today);
-  if (state.readNotifications.includes(id)) return state;
-  return { ...state, readNotifications: [...state.readNotifications, id] };
-}
-
-/** Desfazer do "Agora não": tira o id do dia. */
-export function restoreUseFirst(state: AppState, today: string): AppState {
-  const id = firstUseId(today);
-  if (!state.readNotifications.includes(id)) return state;
-  return { ...state, readNotifications: state.readNotifications.filter((read) => read !== id) };
 }

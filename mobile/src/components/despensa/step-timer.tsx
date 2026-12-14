@@ -1,4 +1,4 @@
-import { Pause, Play, RotateCcw } from "lucide-react-native";
+import { Pause, Play, RotateCcw } from "@/components/ui/icons";
 import { View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { arcDash } from "@shared/lib/charts";
@@ -9,10 +9,10 @@ import { fontSize } from "@/theme/tokens";
 
 export type TimerAction = "start" | "pause" | "reset";
 
-/** Anel de 120 px (raio 52), como o do web. */
-const SIZE = 120;
+/** Anel de 132 px, como o do web. */
+const SIZE = 132;
 const CENTER = SIZE / 2;
-const RADIUS = 52;
+const RADIUS = 58;
 const STROKE = 8;
 
 type Props = {
@@ -43,20 +43,22 @@ export function StepTimer({ minutes, timer, now, onAction }: Props) {
     <View testID="cook-timer" style={styles.root}>
       <View style={styles.ring}>
         <Svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} style={styles.svg} aria-hidden>
-          <Circle cx={CENTER} cy={CENTER} r={RADIUS} fill="none" stroke={colors.navySoft} strokeWidth={STROKE} />
-          <Circle
-            cx={CENTER}
-            cy={CENTER}
-            r={RADIUS}
-            fill="none"
-            stroke={colors.onFillMint}
-            strokeWidth={STROKE}
-            strokeLinecap="round"
-            strokeDasharray={arcDash(RADIUS, view.fraction * 100)}
-            transform={`rotate(-90 ${CENTER} ${CENTER})`}
-          />
+          <Circle cx={CENTER} cy={CENTER} r={RADIUS} fill="none" stroke={colors.borderSoft} strokeWidth={STROKE} />
+          {view.fraction > 0 ? (
+            <Circle
+              cx={CENTER}
+              cy={CENTER}
+              r={RADIUS}
+              fill="none"
+              stroke={colors.text}
+              strokeWidth={STROKE}
+              strokeLinecap="round"
+              strokeDasharray={arcDash(RADIUS, view.fraction * 100)}
+              transform={`rotate(-90 ${CENTER} ${CENTER})`}
+            />
+          ) : null}
         </Svg>
-        <AppText role="timer" heading size={fontSize["3xl"]} weight={800} color={colors.white} style={styles.clock}>
+        <AppText role="timer" heading size={fontSize["4xl"]} style={styles.clock}>
           {view.clock}
         </AppText>
       </View>
@@ -66,7 +68,6 @@ export function StepTimer({ minutes, timer, now, onAction }: Props) {
             label={primary.label}
             accessibilityLabel={primary.aria}
             icon={primary.icon}
-            size="sm"
             onPress={() => onAction(primary.action)}
           />
         ) : null}
@@ -76,7 +77,6 @@ export function StepTimer({ minutes, timer, now, onAction }: Props) {
             accessibilityLabel={COOK_COPY.resetLabel}
             icon={RotateCcw}
             variant="secondary"
-            size="sm"
             onPress={() => onAction("reset")}
           />
         ) : null}
@@ -86,9 +86,9 @@ export function StepTimer({ minutes, timer, now, onAction }: Props) {
 }
 
 const useStyles = makeStyles(() => ({
-  root: { alignItems: "center", gap: 12 },
+  root: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 20, rowGap: 16 },
   ring: { width: SIZE, height: SIZE, alignItems: "center", justifyContent: "center" },
   svg: { position: "absolute", top: 0, left: 0 },
   clock: { fontVariant: ["tabular-nums"] },
-  actions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10 },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 }));

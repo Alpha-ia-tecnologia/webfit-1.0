@@ -1,144 +1,123 @@
 import { useRouter } from "expo-router";
-import { Info } from "lucide-react-native";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { View } from "react-native";
-import { localDate } from "@shared/lib/domain";
-import {
-  dailySeries,
-  evolutionSubtitle,
-  journeyFor,
-  nextWeighIn,
-  proteinBand,
-  startChecklist,
-  type DailyKind,
-} from "@shared/lib/evolution";
 import { EVOLUCAO_TITLE } from "@shared/lib/copy";
-import { insightPrivacy, seriesInsight } from "@shared/lib/progress-insights";
+import { localDate } from "@shared/lib/domain";
+import { nextWeighIn, startChecklist, type StartItem } from "@shared/lib/evolution";
+import { dishDate, stageMetrics, stageWhen, type StageMetric } from "@shared/lib/evolution-stage";
+import { insightPrivacy } from "@shared/lib/progress-insights";
 import { bodyNumbers, isCalmProfile } from "@shared/lib/space";
-import { doseTimeline } from "@shared/lib/treatment";
-import { ConsistencyCard } from "@/components/evolucao/consistency-card";
-import { DayBarsCard } from "@/components/evolucao/day-bars-card";
-import { EvolMoreList } from "@/components/evolucao/evol-more-list";
+import { doseOn, doseTimeline } from "@shared/lib/treatment";
+import { DayTable } from "@/components/evolucao/day-table";
+import { EvolStage, type StageChoice } from "@/components/evolucao/evol-stage";
+import { EvolTools } from "@/components/evolucao/evol-tools";
+import { HiddenWeight } from "@/components/evolucao/hidden-weight";
 import { HowWeCalculate } from "@/components/evolucao/how-we-calculate";
-import { JourneyCard, StartLine } from "@/components/evolucao/journey-card";
-import { MeasurementSheet } from "@/components/evolucao/measurement-sheet";
-import { SERIES, SeriesSheet } from "@/components/evolucao/series-sheet";
-import { WeightCard } from "@/components/evolucao/weight-card";
+import { StartRings } from "@/components/evolucao/start-rings";
+import { WeighInsSheet } from "@/components/evolucao/weigh-ins-sheet";
 import { Screen } from "@/components/layout/screen";
-import { AppText, Button, IconButton } from "@/components/ui";
 import { ScreenInsightChips } from "@/components/signals/insight-chips";
+import { IconButton } from "@/components/ui";
+import { Plus } from "@/components/ui/icons";
 import { espacoHref } from "@/lib/espaco-link";
 import { useApp } from "@/state/app-context";
-import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize } from "@/theme/tokens";
+import { makeStyles } from "@/theme/theme";
 
-/** Pesagens a partir das quais a jornada substitui a linha de partida. */
-const JOURNEY_MIN_MEASUREMENTS = 2;
-/** Os mini gráficos da tela mostram a última semana; 28 dias ficam na folha de detalhes. */
-const MINI_DAYS = 7;
+/** Pesagens a partir das quais os anéis da primeira visita saem. */
+const STARTED_MEASUREMENTS = 2;
+/** O "+" registra o assunto que está na tela. */
+const QUICK_VIEW = { weight: "peso", water: "agua", sleep: "bem_estar" } as const;
+const ADD_LABEL: Record<StageMetric, string> = {
+  weight: "Registrar pesagem",
+  calories: "Registrar refeição",
+  meals: "Registrar refeição",
+  protein: "Registrar refeição",
+  water: "Registrar água",
+  sleep: "Registrar sono e humor",
+};
 
 /**
- * Evolução (conceito 09): "Sua jornada" (ou "Sua linha de partida" na primeira visita), peso com tendência e as
- * aplicações no mesmo gráfico (fora de perfil calmo), calorias (ou refeições, com calorias ocultas) e água lado a lado,
- * o calendário "Seus registros" das últimas 4 semanas e "Mais da sua evolução" com o resto a um toque. Perfil calmo
- * (sensível ou menor de 18, isCalmProfile) não vê meta, ritmo, variação, proteína, doses sobre o peso nem medidas.
+ * Evolução: um gráfico grande que muda de assunto e segue o dedo, o que foi comido no dia escolhido e, em ícones, as
+ * medidas, a caneta, o humor, a semana e o relatório. Perfil calmo (sensível ou menor de 18, isCalmProfile) não vê
+ * meta, variação, proteína, doses nem medidas; "Ocultar números do corpo" tira também o peso.
  */
 export function EvolucaoScreen() {
   const styles = useStyles();
-  const colors = useThemeColors();
-  const { state } = useApp();
+  const { state, openQuick, editMeal, setDate } = useApp();
   const router = useRouter();
-  const p = state.profile!;
-  const [isOpen, setOpen] = useState(false);
-  const [isHowOpen, setHowOpen] = useState(false);
-  const [series, setSeries] = useState<DailyKind | null>(null);
+  const profile = state.profile!;
   const today = localDate();
-  const journey = journeyFor(state, today);
-  const calm = isCalmProfile(p, today);
-  // Números do corpo (ESPACO-13): "hidden" tira pesos, medidas e a faixa de proteína (vem do peso).
-  const level = bodyNumbers(p, today);
+  const calm = isCalmProfile(profile, today);
+  const level = bodyNumbers(profile, today);
   const hidden = level === "hidden";
-  const hasJourney = journey !== null && journey.count >= JOURNEY_MIN_MEASUREMENTS;
-  const timeline = doseTimeline(state.injections, today, p.weightLossPenPerMonth);
-  const band = level === "full" ? proteinBand(journey?.current.weight ?? p.weight) : null;
-  // Mini gráficos (EVOL-06): a meta depois de "média/dia" sai de seriesInsight (regras de privacidade).
-  const privacy = insightPrivacy(p, today);
-  const week = dailySeries(state, today, MINI_DAYS);
-  const minis: DailyKind[] = [p.hideCalories ? "meals" : "calories", "water"];
+  const metrics = stageMetrics(profile, today);
+  const [choice, setChoice] = useState<StageChoice>({
+    metric: hidden ? metrics[1]! : "weight",
+    range: "tudo",
+    isCalendar: false,
+    date: today,
+    from: today,
+  });
+  const [sheet, setSheet] = useState<"weighins" | "how" | null>(null);
+  const timeline = useMemo(
+    () => doseTimeline(state.injections, today, profile.weightLossPenPerMonth),
+    [state.injections, today, profile.weightLossPenPerMonth],
+  );
+  const doses = calm ? null : timeline;
+  const metric = metrics.includes(choice.metric) ? choice.metric : "weight";
+  const day = dishDate(state, { from: choice.from, to: choice.date });
+
+  const register = (key: StageMetric) => {
+    if (key === "weight" || key === "water" || key === "sleep") openQuick(QUICK_VIEW[key], day);
+    else {
+      setDate(day);
+      editMeal(null);
+    }
+  };
+  const start = (key: StartItem["key"]) => register(key === "pesagem" ? "weight" : key === "agua" ? "water" : "calories");
+  const when = stageWhen({ from: day, to: day }, today);
+  const add = day === today ? ADD_LABEL[metric] : `${ADD_LABEL[metric]} em ${when}`;
   return (
-    <Screen header={{ variant: "large", title: EVOLUCAO_TITLE, subtitle: evolutionSubtitle(state, today) }} withTabBar>
-      {/* Sinais do app (descanso, tendência do peso em palavras) como chips, logo abaixo do cabeçalho. */}
-      <ScreenInsightChips screen="evolucao" />
-      {hasJourney ? (
-        <JourneyCard
-          journey={journey}
+    <Screen
+      header={{
+        variant: "large",
+        title: EVOLUCAO_TITLE,
+        actions: <IconButton icon={Plus} variant="header" iconSize={27} accessibilityLabel={add} onPress={() => register(metric)} />,
+      }}
+      withTabBar
+    >
+      <View style={styles.page}>
+        <EvolStage
+          choice={{ ...choice, metric }}
+          metrics={metrics}
+          onChange={(patch) => setChoice((current) => ({ ...current, ...patch }))}
           today={today}
-          next={nextWeighIn(state, today)}
-          onRegister={() => setOpen(true)}
+          calm={calm}
           hidden={hidden}
-          onAdjust={() => router.push(espacoHref("preferencias"))}
+          doses={doses?.applications.map((a) => a.date) ?? []}
+          doseAt={(date) => (doses ? doseOn(doses, date) : null)}
+          hiddenWeight={
+            <HiddenWeight
+              count={state.measurements.length}
+              next={nextWeighIn(state, today)}
+              onWeighIns={() => setSheet("weighins")}
+              onAdjust={() => router.push(espacoHref("preferencias"))}
+            />
+          }
+          onWeighIns={() => setSheet("weighins")}
+          onHow={() => setSheet("how")}
         />
-      ) : (
-        <StartLine journey={journey} items={startChecklist(state, today)} onRegister={() => setOpen(true)} hidden={hidden} />
-      )}
-      {hasJourney && <WeightCard target={journey.target} dose={calm || hidden ? null : timeline} isSensitive={calm} hidden={hidden} />}
-      <View style={styles.days}>
-        <View style={styles.daysHead}>
-          <View style={styles.daysTitle}>
-            <AppText size={fontSize.xs} weight={800} tracking={0.08} upper color={colors.muted} accessibilityRole="header">
-              Últimos {MINI_DAYS} dias
-            </AppText>
-            <IconButton icon={Info} variant="ghost" accessibilityLabel="Como calculamos" onPress={() => setHowOpen(true)} />
-          </View>
-          <Button label="Ver diário" variant="link" onPress={() => router.push("/diario")} style={styles.centered} />
-        </View>
-        <View style={styles.grid} testID="mini-grid">
-          {minis.map((kind) => {
-            const spec = SERIES[kind];
-            return (
-              <DayBarsCard
-                key={kind}
-                variant="compact"
-                title={spec.title}
-                icon={spec.icon}
-                tone={spec.tone}
-                points={week[kind]}
-                today={today}
-                unit={spec.unit}
-                format={spec.format}
-                unitLabel={spec.unitLabel}
-                insight={seriesInsight(kind, week[kind], privacy)}
-                emptyText={spec.emptyText}
-                onOpen={() => setSeries(kind)}
-                style={styles.mini}
-              />
-            );
-          })}
-        </View>
+        {state.measurements.length < STARTED_MEASUREMENTS && <StartRings items={startChecklist(state, today)} onOpen={start} />}
+        <DayTable date={day} today={today} />
+        <ScreenInsightChips screen="evolucao" />
+        <EvolTools today={today} timeline={timeline} measures={level === "full" ? "tape" : hidden ? "form" : null} />
       </View>
-      <ConsistencyCard today={today} />
-      <EvolMoreList
-        today={today}
-        journey={journey}
-        timeline={timeline}
-        calm={calm}
-        showMeasures={level === "full"}
-        proteinBand={band}
-        onRegisterMeasures={() => setOpen(true)}
-      />
-      <MeasurementSheet visible={isOpen} onClose={() => setOpen(false)} />
-      <HowWeCalculate visible={isHowOpen} privacy={privacy} hasDoses={!calm && timeline !== null} onClose={() => setHowOpen(false)} />
-      {series ? <SeriesSheet kind={series} today={today} band={band} onClose={() => setSeries(null)} /> : null}
+      <WeighInsSheet visible={sheet === "weighins"} calm={calm} hidden={hidden} onClose={() => setSheet(null)} />
+      <HowWeCalculate visible={sheet === "how"} privacy={insightPrivacy(profile, today)} hasDoses={doses !== null} onClose={() => setSheet(null)} />
     </Screen>
   );
 }
 
 const useStyles = makeStyles(() => ({
-  days: { gap: 10 },
-  daysHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 44 },
-  daysTitle: { flexDirection: "row", alignItems: "center", gap: 2, flexShrink: 1 },
-  centered: { alignSelf: "center" },
-  // Dois mini gráficos lado a lado até 320 pt (o repeat(2, 1fr) do web).
-  grid: { flexDirection: "row", gap: 12 },
-  mini: { flex: 1, minWidth: 0 },
+  page: { gap: 18 },
 }));

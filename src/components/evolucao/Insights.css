@@ -4,7 +4,7 @@
 .insight-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px 14px;
   margin: 6px 0 0;
   padding: 0;
   list-style: none;
@@ -14,14 +14,14 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
+  padding: 0;
+  border-radius: 0;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
-  color: var(--wf-text-2);
-  background: var(--wf-surface-2);
+  color: var(--wf-text-muted);
+  background: none;
 }
 .insight-chip::before {
   content: "";
@@ -30,54 +30,29 @@
   height: 6px;
   border-radius: 50%;
   background: var(--wf-border);
-}
-.insight-chip.tone-water::before {
-  background: var(--wf-tone-water-fg);
-}
-.insight-chip.tone-food::before {
-  background: var(--wf-tone-food-fg);
-}
-.insight-chip.tone-habit::before {
-  background: var(--wf-tone-habit-fg);
-}
-.insight-chip.tone-body::before {
-  background: var(--wf-tone-body-fg);
-}
-.insight-chip.tone-mind::before {
-  background: var(--wf-tone-mind-fg);
+  display: none;
 }
 
 /* ---------- Cabeçalho "Últimos N dias": Como calculamos + Ver diário ---------- */
-.evol-days-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px 14px;
-}
-.evol-days-actions .link-btn {
-  gap: 6px;
-  min-height: 44px;
-  font-size: var(--wf-fs-sm);
-}
 .evol-icon.mind {
   color: var(--wf-tone-mind-fg);
-  background: var(--wf-tone-mind-bg);
+  background: none;
 }
 .evol-icon.habit {
   color: var(--wf-tone-habit-fg);
-  background: var(--wf-tone-habit-bg);
+  background: none;
 }
 
 /* ---------- Como calculamos ---------- */
 .how-sheet section h3 {
   margin: 0 0 6px;
-  font-size: var(--wf-fs-md);
+  font-size: var(--wf-fs-lg);
   color: var(--wf-text);
 }
 .how-sheet section p {
   margin: 0;
-  font-size: var(--wf-fs-sm);
-  line-height: 1.6;
+  font-size: var(--wf-fs-md);
+  line-height: 1.45;
   color: var(--wf-text-2);
 }
 .how-sheet section p + p {
@@ -127,14 +102,16 @@
 }
 .wb-week li.is-today,
 .wb-heat li.is-today {
-  outline: 2px solid var(--wf-marker);
+  outline: 0;
   outline-offset: -2px;
+  border-radius: 12px;
+  background: var(--wf-surface-2);
 }
 .wb-weekday,
 .wb-hours,
 .wb-weekdays span {
-  font-size: var(--wf-fs-2xs);
-  font-weight: 700;
+  font-size: var(--wf-fs-sm);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--wf-text-2);
@@ -158,7 +135,7 @@
   box-sizing: border-box;
   width: 100%;
   height: 100%;
-  border: 2px dashed var(--wf-border);
+  border: 1px solid var(--wf-border);
   border-radius: 50%;
 }
 /* Cápsula de sono: a altura do preenchimento é proporcional às horas (até 12 h). */
@@ -168,15 +145,15 @@
   width: 12px;
   height: 44px;
   overflow: hidden;
-  border-radius: 999px;
-  background: var(--wf-indigo-50);
+  border-radius: 4px;
+  background: var(--wf-surface-2);
 }
 .wb-sleep i {
   position: absolute;
   right: 0;
   bottom: 0;
   left: 0;
-  border-radius: 999px;
+  border-radius: 4px;
   background: var(--wf-indigo-500);
 }
 .wb-heat li {
@@ -196,7 +173,7 @@
 }
 .wb-legend {
   margin: 0;
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-sm);
   color: var(--wf-text-muted);
 }
 .wb-cross {
@@ -210,12 +187,12 @@
   margin: 0;
 }
 .wb-cross-text {
-  font-size: var(--wf-fs-md);
-  font-weight: 700;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   color: var(--wf-text);
 }
 .wb-cross-detail {
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-sm);
   font-variant-numeric: tabular-nums;
   color: var(--wf-text-muted);
 }

@@ -1,10 +1,10 @@
-import { ChevronDown, Syringe } from "lucide-react-native";
+import { ChevronDown, Syringe } from "@/components/ui/icons";
 import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { PEN_DETAILS_EMPTY, PEN_DETAILS_TITLE } from "@shared/components/anamnese/pen-details";
 import { AppText } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, shadows } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { QuestionScaleProvider } from "./q-block";
 
 type Props = {
@@ -35,14 +35,12 @@ export function PenDetails({ summary, isComplete, hasError, isInitiallyOpen = fa
         onPress={() => setOpen(!open)}
         style={({ pressed }) => [styles.head, pressed && styles.pressed]}
       >
-        <View style={styles.icon}>
-          <Syringe size={20} color={colors.green700} />
-        </View>
+        <Syringe size={26} color={colors.text} />
         <View style={styles.text}>
-          <AppText heading size={fontSize.md} weight={800} lineHeight={20}>
+          <AppText heading size={fontSize.lg}>
             {PEN_DETAILS_TITLE}
           </AppText>
-          <AppText size={fontSize.sm} color={colors.muted} numberOfLines={1}>
+          <AppText size={fontSize.base} color={colors.muted} numberOfLines={1}>
             {summary ?? PEN_DETAILS_EMPTY}
           </AppText>
         </View>
@@ -60,12 +58,11 @@ export function PenDetails({ summary, isComplete, hasError, isInitiallyOpen = fa
 }
 
 const useStyles = makeStyles((colors) => ({
-  // .pen-details: superfície com fio suave e sombra leve, cantos de 20 px.
-  card: { borderRadius: 20, backgroundColor: colors.surface, boxShadow: `inset 0px 0px 0px 1px ${colors.borderSoft}, ${shadows.card}` },
-  head: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20 },
+  // .pen-details: um fio em cima e outro embaixo.
+  card: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.borderSoft },
+  head: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 64, paddingVertical: 12 },
   pressed: { opacity: 0.8 },
-  icon: { width: 40, height: 40, borderRadius: radius.sm, alignItems: "center", justifyContent: "center", backgroundColor: colors.mint100 },
   text: { flex: 1, minWidth: 0 },
   chevronOpen: { transform: [{ rotate: "180deg" }] },
-  body: { gap: 24, paddingTop: 4, paddingHorizontal: 14, paddingBottom: 18 },
+  body: { gap: 24, paddingTop: 4, paddingBottom: 18 },
 }));

@@ -1,4 +1,4 @@
-import { Moon } from "lucide-react";
+import { Moon } from "../icons";
 import { REMINDER_COPY, type ReminderPreview } from "../../lib/reminder-center";
 import { EmptyArt } from "../EmptyArt";
 import { REMINDER_ICON } from "./ReminderCard";

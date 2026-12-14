@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, Switch, View } from "react-native";
-import { Paperclip } from "lucide-react-native";
+import { Pressable, View } from "react-native";
+import { Paperclip } from "@/components/ui/icons";
 import {
   addExam,
   createExam,
@@ -16,6 +16,7 @@ import {
   Field,
   Notice,
   TextField,
+  Switch,
 } from "@/components/ui";
 import { srOnly } from "@/components/refeicao/web-a11y";
 import { pickDocument, type PickedFile } from "@/lib/storage";
@@ -144,20 +145,15 @@ export function ExamAttachments({
         <View style={styles.pickIcon}>
           <Paperclip size={18} color={colors.muted} />
         </View>
-        <AppText
-          size={fontSize.md}
-          weight={700}
-          numberOfLines={1}
-          style={styles.pickTitle}
-        >
+        <AppText size={fontSize.lg} numberOfLines={1} style={styles.pickTitle}>
           {file ? file.name : "Adicionar exame"}
         </AppText>
-        <AppText size={fontSize.xs} color={colors.muted} style={styles.pickMeta}>
+        <AppText size={fontSize.sm} color={colors.muted} style={styles.pickMeta}>
           {file ? "Trocar arquivo" : "Opcional"}
         </AppText>
       </Pressable>
-      <AppText size={fontSize.xs} color={colors.muted} lineHeight={20}>
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={20}>
+      <AppText size={fontSize.sm} color={colors.muted}>
+        <AppText size={fontSize.sm} color={colors.muted}>
           Os laudos ficam neste aparelho. A IA só lê os que você marcar.
         </AppText>
         {" PDF, JPG, PNG ou WebP, até 5 MB."}
@@ -206,34 +202,32 @@ export function ExamAttachments({
               }}
             />
           </View>
-          <AppText size={fontSize.xs} color={colors.muted}>
+          <AppText size={fontSize.sm} color={colors.muted}>
             Salve o anexo ou descarte a seleção antes de concluir.
           </AppText>
         </View>
       )}
       {!!error && <Notice tone="error">{error}</Notice>}
       {isFull && (
-        <AppText size={fontSize.xs} color={colors.muted}>
+        <AppText size={fontSize.sm} color={colors.muted}>
           Limite de {EXAM_LIMIT} exames atingido.
         </AppText>
       )}
       {state.exams.map((exam) => (
         <View key={exam.id} style={styles.exam}>
-          <AppText weight={700}>{exam.name}</AppText>
-          <AppText size={fontSize.xs} color={colors.muted}>
+          <AppText>{exam.name}</AppText>
+          <AppText size={fontSize.sm} color={colors.muted}>
             {formatDate(exam.date)} · {exam.fileName}
             {exam.analysis ? " · Análise salva" : " · Aguardando análise"}
           </AppText>
           <View style={styles.row}>
-            <AppText size={fontSize.sm} style={styles.grow}>
+            <AppText size={fontSize.md} style={styles.grow}>
               Analisar {exam.name} ao concluir
             </AppText>
             <Switch
               accessibilityLabel={"Analisar " + exam.name + " ao concluir"}
               value={selected.includes(exam.id) && consentAi && aiReady}
               disabled={locked || !consentAi || !aiReady}
-              trackColor={{ false: colors.border, true: colors.green500 }}
-              thumbColor={colors.white}
               onValueChange={(value) =>
                 onSelect(
                   value
@@ -281,7 +275,7 @@ export function ExamAttachments({
         </View>
       ))}
       {state.exams.length > 0 && (
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={19}>
+        <AppText size={fontSize.sm} color={colors.muted}>
           {!consentAi
             ? "Para analisar, autorize a IA na etapa Metas e preferências."
             : !aiReady
@@ -305,11 +299,11 @@ const useStyles = makeStyles((colors) => ({
     borderRadius: radius.md,
     borderWidth: 1.5,
     borderStyle: "dashed",
-    borderColor: colors.slate300,
+    borderColor: colors.border,
   },
   pickPressed: {
-    borderColor: colors.green500,
-    backgroundColor: colors.mint50,
+    borderColor: colors.text,
+    backgroundColor: colors.wash,
   },
   pickDisabled: { opacity: 0.6 },
   pickIcon: { flexShrink: 0 },

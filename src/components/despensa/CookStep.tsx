@@ -1,5 +1,5 @@
 import type { RefObject } from "react";
-import { PackageMinus, Sun } from "lucide-react";
+import { PackageMinus, Sun } from "../icons";
 import { COOK_COPY, type TimerView } from "../../lib/cook-timer";
 import { visiblePlainText } from "../../lib/text";
 import type { RecipeCard } from "../../types";

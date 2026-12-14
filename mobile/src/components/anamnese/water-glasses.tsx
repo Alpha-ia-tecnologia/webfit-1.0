@@ -1,11 +1,11 @@
-import { GlassWater, Minus, Plus, type LucideIcon } from "lucide-react-native";
+import { GlassWater, Minus, Plus, type AppIcon } from "@/components/ui/icons";
 import { Pressable, View } from "react-native";
 import { toNumber } from "@shared/components/anamnese/inputs";
 import { stepWater, waterModel } from "@shared/lib/goal-editor";
 import type { Draft } from "@shared/types";
 import { AppText, Button } from "@/components/ui";
-import { makeStyles, useTheme, useThemeColors } from "@/theme/theme";
-import { fontSize, themeDomainTone } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize } from "@/theme/tokens";
 import { QHelp } from "./q-block";
 
 /** Copos desenhados; o que passar vira "+N". */
@@ -25,8 +25,7 @@ type Props = {
  */
 export function WaterGlasses({ answers, error, set }: Props) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const domainTone = themeDomainTone(scheme);
+  const colors = useThemeColors();
   const model = waterModel(answers);
   const manual = toNumber(answers.manualWater);
   const shown = model.glasses ?? (model.suggestion ? Math.round(model.suggestion.ml / 250) : 0);
@@ -36,20 +35,20 @@ export function WaterGlasses({ answers, error, set }: Props) {
   return (
     <View testID="water-glasses" style={styles.root}>
       <View style={styles.head}>
-        <AppText heading size={fontSize.md} weight={700} color={colors.text}>
+        <AppText heading size={fontSize["2xl"]}>
           Meta de água
         </AppText>
-        <AppText heading size={fontSize.md} weight={700} color={manual === null ? colors.muted : colors.sky700}>
+        <AppText heading size={fontSize.lg} color={manual === null ? colors.muted : colors.text}>
           {model.value}
         </AppText>
       </View>
       <View style={[styles.glasses, isSuggested && styles.dimmed]} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {Array.from({ length: Math.min(shown, MAX_GLASSES) }, (_, i) => (
-          <GlassWater key={i} size={22} color={domainTone.water.fg} />
+          <GlassWater key={i} size={22} color={colors.waterDeep} />
         ))}
-        {shown === 0 ? <GlassWater size={22} color={domainTone.water.border} /> : null}
+        {shown === 0 ? <GlassWater size={22} color={colors.border} /> : null}
         {shown > MAX_GLASSES ? (
-          <AppText size={fontSize.sm} weight={700} color={colors.sky700}>
+          <AppText size={fontSize.md}>
             {`+${shown - MAX_GLASSES}`}
           </AppText>
         ) : null}
@@ -62,13 +61,13 @@ export function WaterGlasses({ answers, error, set }: Props) {
       {model.suggestion ? (
         <View style={styles.suggestion}>
           <Button label={model.suggestion.label} variant="secondary" size="sm" onPress={() => set("manualWater", String(model.suggestion!.ml))} />
-          <AppText size={fontSize.xs} lineHeight={18} color={colors.muted}>
+          <AppText size={fontSize.sm} color={colors.muted}>
             {model.suggestion.hint}
           </AppText>
         </View>
       ) : null}
       {model.note ? (
-        <AppText size={fontSize.xs} lineHeight={18} color={colors.text2}>
+        <AppText size={fontSize.sm}>
           {model.note}
         </AppText>
       ) : null}
@@ -77,12 +76,12 @@ export function WaterGlasses({ answers, error, set }: Props) {
   );
 }
 
-function RoundButton({ icon: Icon, label, onPress }: { icon: LucideIcon; label: string; onPress: () => void }) {
+function RoundButton({ icon: Icon, label, onPress }: { icon: AppIcon; label: string; onPress: () => void }) {
   const styles = useStyles();
   const colors = useThemeColors();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [styles.round, pressed && styles.pressed]}>
-      <Icon size={18} color={colors.text2} />
+      <Icon size={18} color={colors.text} />
     </Pressable>
   );
 }
@@ -93,7 +92,7 @@ const useStyles = makeStyles((colors) => ({
   glasses: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4, minHeight: 24 },
   dimmed: { opacity: DIMMED },
   buttons: { flexDirection: "row", alignItems: "center", gap: 12 },
-  round: { width: TARGET, height: TARGET, borderRadius: TARGET / 2, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  round: { width: TARGET, height: TARGET, borderRadius: 12, alignItems: "center", justifyContent: "center", backgroundColor: colors.surface2 },
   pressed: { transform: [{ scale: 0.95 }] },
   suggestion: { gap: 4, alignItems: "flex-start" },
 }));

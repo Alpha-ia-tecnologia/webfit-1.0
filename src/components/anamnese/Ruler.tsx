@@ -6,12 +6,15 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from "react";
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "../icons";
 import {
   formatValue,
+  nudgeRuler,
   offsetFromValue,
+  readTyped,
+  RULER_EMPTY_HELPER,
+  rulerLimits,
   rulerTicks,
-  snapToStep,
   toNumber,
   valueFromOffset,
   type RulerConfig,
@@ -37,7 +40,8 @@ type Props = {
 const SNAP_DELAY_MS = 120;
 
 /**
- * Régua horizontal arrastável com marcador central e −/+ ao lado do número.
+ * Régua horizontal arrastável com marcador central e −/+ ao lado do número, que também aceita
+ * digitação ("172,5"). O valor sobe a cada tecla; texto incompleto conta como sem resposta.
  * Opcional sem valor fica recolhida numa linha com "Informar".
  */
 export function Ruler({
@@ -57,6 +61,11 @@ export function Ruler({
   const current = numeric ?? config.initial;
   const isEmpty = numeric === null;
   const [isOpen, setOpen] = useState(false);
+  // Texto em digitação; null quando o número gravado prevalece.
+  const [typed, setTyped] = useState<string | null>(null);
+  const [typedError, setTypedError] = useState<string | null>(null);
+  const isTyping = typed !== null;
+  const message = typedError ?? error;
   const isCollapsed = !!optional && isEmpty && !isOpen;
   const scroller = useRef<HTMLDivElement>(null);
   const slider = useRef<HTMLDivElement>(null);
@@ -69,7 +78,7 @@ export function Ruler({
   const snapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const drag = useRef<{ x: number; left: number } | null>(null);
   const ticks = useMemo(() => rulerTicks(config), [config]);
-  const helpId = hint || error ? `${id}-help` : undefined;
+  const helpId = hint || message ? `${id}-help` : undefined;
 
   const moveTo = (target: number) => {
     const el = scroller.current;
@@ -83,8 +92,10 @@ export function Ruler({
   // Posiciona a régua quando o valor muda por botões, teclado ou preenchimento externo.
   useEffect(() => {
     if (fromScroll.current === current) return;
+    // Entre uma tecla e outra ("1", "17", "172") a régua espera onde está.
+    if (isTyping && isEmpty) return;
     moveTo(offsetFromValue(current, config));
-  }, [current, config, isCollapsed]);
+  }, [current, config, isCollapsed, isTyping, isEmpty]);
   // Ao abrir ou recolher pela ação da pessoa, o foco segue para o controle que apareceu.
   useEffect(() => {
     if (pendingFocus.current === "slider") slider.current?.focus();
@@ -102,12 +113,34 @@ export function Ruler({
   const arm = () => {
     isArmed.current = true;
   };
+  const stopTyping = () => {
+    setTyped(null);
+    setTypedError(null);
+  };
   const commit = (next: number) => {
     arm();
+    stopTyping();
     fromScroll.current = null;
-    onChange(String(snapToStep(next, config)));
+    onChange(String(next));
+  };
+  const nudge = (delta: number) => commit(nudgeRuler(current, delta, config));
+  const type = (text: string) => {
+    const next = readTyped(text, config);
+    fromScroll.current = null;
+    // Um opcional que ficou vazio no meio da digitação não pode recolher sob o cursor.
+    setOpen(true);
+    setTyped(text);
+    setTypedError(null);
+    onChange(next.value === null ? "" : String(next.value));
+  };
+  const endTyping = () => {
+    if (typed === null) return;
+    const { message: problem } = readTyped(typed, config);
+    if (problem) setTypedError(problem);
+    else stopTyping();
   };
   const clear = () => {
+    stopTyping();
     fromScroll.current = null;
     isArmed.current = false;
     pendingFocus.current = optional ? "add" : null;
@@ -122,6 +155,7 @@ export function Ruler({
       if (!el) return;
       const next = valueFromOffset(el.scrollLeft, config);
       if (next !== numeric) {
+        stopTyping();
         fromScroll.current = next;
         onChange(String(next));
       }
@@ -159,7 +193,7 @@ export function Ruler({
     };
     if (e.key in steps) {
       e.preventDefault();
-      commit(current + steps[e.key]);
+      nudge(steps[e.key]);
     } else if (e.key === "Home") {
       e.preventDefault();
       commit(config.min);
@@ -168,7 +202,9 @@ export function Ruler({
       commit(config.max);
     }
   };
-  const shown = isEmpty ? "—" : formatValue(numeric, config.decimals);
+  const shown = isEmpty ? "" : formatValue(numeric, config.decimals);
+  const text = typed ?? shown;
+  const limits = rulerLimits(config);
   const fine = formatValue(config.fineStep, config.fineStep % 1 ? 1 : 0);
   // Rótulos inteiros quando o espaçamento entre traços maiores é inteiro (ex.: 0,2 × 5 = 1).
   const labelDecimals =
@@ -178,13 +214,14 @@ export function Ruler({
       className="q-mirror"
       name={name}
       type="number"
-      min={config.min}
-      max={config.max}
-      step={config.step}
+      min={limits.min}
+      max={limits.max}
+      step="any"
       tabIndex={-1}
       aria-hidden="true"
       value={value ?? ""}
       onChange={(e) => {
+        stopTyping();
         fromScroll.current = null;
         onChange(e.target.value);
       }}
@@ -193,10 +230,10 @@ export function Ruler({
   const help = helpId && (
     <p
       id={helpId}
-      className={error ? "field-error" : "hint"}
-      role={error ? "alert" : undefined}
+      className={message ? "field-error" : "hint"}
+      role={message ? "alert" : undefined}
     >
-      {error || hint}
+      {message || hint}
     </p>
   );
   if (isCollapsed)
@@ -207,7 +244,7 @@ export function Ruler({
         role="group"
         aria-labelledby={`${id}-label`}
         aria-describedby={helpId}
-        aria-invalid={!!error}
+        aria-invalid={!!message}
         data-field={name}
         tabIndex={-1}
       >
@@ -239,7 +276,7 @@ export function Ruler({
       role="group"
       aria-labelledby={`${id}-label`}
       aria-describedby={helpId}
-      aria-invalid={!!error}
+      aria-invalid={!!message}
       data-field={name}
       tabIndex={-1}
     >
@@ -260,32 +297,54 @@ export function Ruler({
             type="button"
             className="fine-btn"
             aria-label={`Diminuir ${fine} ${config.unit}`}
-            onClick={() => commit(current - config.fineStep)}
+            onClick={() => nudge(-config.fineStep)}
           >
             <Minus size={18} aria-hidden="true" />
           </button>
-          <div className="ruler-value">
-            <strong>{shown}</strong>
-            <span>{config.unit}</span>
-          </div>
+          <label className="ruler-value">
+            <input
+              className="ruler-number"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              enterKeyHint="done"
+              aria-label={`Digitar ${label}`}
+              placeholder="—"
+              // A largura acompanha o texto para o número e a unidade ficarem juntos e centrados.
+              style={{ width: `${Math.max(2, text.length)}ch` }}
+              value={text}
+              // Tudo selecionado: digitar substitui o valor de uma vez.
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => type(e.target.value)}
+              onBlur={endTyping}
+              onKeyDown={(e) => {
+                if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+                e.preventDefault();
+                nudge(e.key === "ArrowUp" ? config.fineStep : -config.fineStep);
+              }}
+            />
+            <span aria-hidden="true">{config.unit}</span>
+          </label>
           <button
             type="button"
             className="fine-btn"
             aria-label={`Aumentar ${fine} ${config.unit}`}
-            onClick={() => commit(current + config.fineStep)}
+            onClick={() => nudge(config.fineStep)}
           >
             <Plus size={18} aria-hidden="true" />
           </button>
         </div>
-        {helper && <p className="ruler-helper">{helper}</p>}
+        {(helper || isEmpty) && (
+          <p className="ruler-helper">{helper || RULER_EMPTY_HELPER}</p>
+        )}
         <div
           ref={slider}
           className="ruler"
           role="slider"
           tabIndex={0}
           aria-label={label}
-          aria-valuemin={config.min}
-          aria-valuemax={config.max}
+          aria-valuemin={Math.min(config.min, current)}
+          aria-valuemax={Math.max(config.max, current)}
           aria-valuenow={numeric ?? undefined}
           aria-valuetext={
             isEmpty

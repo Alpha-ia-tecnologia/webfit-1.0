@@ -4,6 +4,7 @@ import { goalsFor, localDate } from "../../lib/domain";
 import { localTime } from "../../lib/dates";
 import { PEN_KEYS, penLastPreview } from "../../lib/pen-setup";
 import { planIntro, planVariant } from "../../lib/plan-reveal";
+import { canCelebrate } from "../../lib/wellbeing";
 import { profileSchema, type Draft } from "../../types";
 import { REVIEW_DISCLAIMER } from "./AdjustSheet";
 import { ExamAttachments } from "./ExamAttachments";
@@ -66,7 +67,7 @@ export function ReviewStep({
         return {
           profile: result.data,
           goals,
-          variant: planVariant(result.data, goals, today),
+          variant: planVariant(result.data, goals),
         };
       })()
     : null;
@@ -80,8 +81,8 @@ export function ReviewStep({
           variant={plan.variant}
           today={today}
           animate={animateReveal}
-          // Confete só no plano completo (nunca no de hábitos).
-          celebrate={overallPercent === 100 && plan.variant === "completo"}
+          // Confete só no plano completo e fora dos perfis calmos.
+          celebrate={overallPercent === 100 && plan.variant === "completo" && canCelebrate(plan.profile, today)}
           pending={pending}
           reducedMotion={reducedMotion}
           bodyHidden={bodyHidden}

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, Sparkles } from "lucide-react";
+import { AlertTriangle, Sparkles } from "../icons";
 import { useApp } from "../../lib/context";
 import { MEAL_TEXT_COPY, MEAL_TEXT_MAX_CHARS, type MealText } from "../../lib/meal-text";
 import { maskStructured } from "../../lib/structured";

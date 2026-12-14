@@ -5,10 +5,10 @@ import {
   ReceiptText,
   Refrigerator,
   Sparkles,
-  type LucideIcon,
-} from "lucide-react-native";
+  type AppIcon,
+} from "@/components/ui/icons";
 import { useEffect } from "react";
-import { Image, Pressable, StyleSheet, View } from "react-native";
+import { Image, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, {
   cancelAnimation,
   useAnimatedStyle,
@@ -18,16 +18,17 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { webAttrs } from "@/components/refeicao/web-a11y";
-import { AppText, Button, IconTile, Notice } from "@/components/ui";
+import { AppText, Button, Notice } from "@/components/ui";
 import { selectionHaptic } from "@/lib/haptics";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, shadows, type Domain } from "@/theme/tokens";
+import { fontSize, radius } from "@/theme/tokens";
 import { AreaAlert, AreaStatus } from "./area-status";
 import { ToggleRow } from "./toggle-row";
 import { BUSY_TEXT, LOCATION_OPTIONS, type PantryBusy, type PantryLocation, type PhotoMode } from "./types";
 
-/** Altura mínima dos blocos de captura e da prévia da foto. */
-const TILE_MIN_HEIGHT = 104;
+/** Abaixo desta largura (@media 359px do web), "Digitar" desce para uma linha só dele. */
+const NARROW = 360;
+/** Altura da prévia da foto. */
 const PHOTO_HEIGHT = 240;
 /** Linha do "escaneando": desce e sobe em 1,6 s; com movimento reduzido, só um véu parado. */
 const SCAN_MS = 1600;
@@ -38,9 +39,9 @@ const HIDDEN = {
   importantForAccessibility: "no-hide-descendants",
 } as const;
 
-const MODES: { key: PhotoMode; icon: LucideIcon; tone: Domain; title: string; sub: string }[] = [
-  { key: "pantry_photo", icon: Refrigerator, tone: "water", title: "Geladeira ou despensa", sub: "foto dos alimentos" },
-  { key: "shopping_photo", icon: ReceiptText, tone: "food", title: "Nota de compras", sub: "lista de compras realizadas" },
+const MODES: { key: PhotoMode; icon: AppIcon; title: string; sub: string }[] = [
+  { key: "pantry_photo", icon: Refrigerator, title: "Geladeira ou despensa", sub: "foto dos alimentos" },
+  { key: "shopping_photo", icon: ReceiptText, title: "Nota de compras", sub: "lista de compras realizadas" },
 ];
 
 type Props = {
@@ -63,7 +64,7 @@ type Props = {
 };
 
 /**
- * Adicionar alimentos (AGENTE-10), dentro da folha de mesmo nome (conceito 06): o que está na foto, "Digitar",
+ * Adicionar alimentos (AGENTE-10), dentro da folha de mesmo nome: o que está na foto, "Digitar",
  * câmera/galeria e reconhecimento.
  */
 export function AddPantry(props: Props) {
@@ -74,7 +75,7 @@ export function AddPantry(props: Props) {
   const status = busy === "photo" || busy === "scan" ? busy : null;
   return (
     <View style={styles.root}>
-      <AppText size={fontSize.sm} color={colors.muted}>
+      <AppText size={fontSize.base} color={colors.muted}>
         Fotografe ou digite. Você revisa tudo antes de salvar.
       </AppText>
       <Notices {...props} />
@@ -88,8 +89,8 @@ export function AddPantry(props: Props) {
       />
       <CaptureTiles {...props} />
       <View style={styles.actions}>
-        <Button label="Tirar foto" icon={Camera} variant="secondary" disabled={isBusy} onPress={() => props.onAttach("camera")} />
-        <Button label="Galeria" icon={Images} variant="secondary" disabled={isBusy} onPress={() => props.onAttach("library")} />
+        <Button label="Tirar foto" icon={Camera} variant="secondary" disabled={isBusy} onPress={() => props.onAttach("camera")} style={styles.action} />
+        <Button label="Galeria" icon={Images} variant="secondary" disabled={isBusy} onPress={() => props.onAttach("library")} style={styles.action} />
       </View>
       {!!photo && (
         <View style={styles.scan}>
@@ -122,15 +123,15 @@ function Notices({ consentAi, aiReady, error, onOpenEspaco }: Props) {
 /** "O que está na foto?" (rádios) e o bloco "Digitar", na mesma linha. */
 function CaptureTiles({ busy, photoMode, onPhotoMode, onManual }: Props) {
   const styles = useStyles();
-  const colors = useThemeColors();
+  const isNarrow = useWindowDimensions().width < NARROW;
   const isBusy = !!busy;
   return (
     <View style={styles.field}>
-      <AppText size={fontSize.sm} weight={600} color={colors.text2}>
+      <AppText size={fontSize.md}>
         O que está na foto?
       </AppText>
-      <View style={styles.tiles}>
-        <View role="radiogroup" accessibilityLabel="O que está na foto?" style={styles.radios}>
+      <View style={[styles.tiles, isNarrow && styles.tilesNarrow]}>
+        <View role="radiogroup" accessibilityLabel="O que está na foto?" style={[styles.radios, !isNarrow && styles.radiosWide]}>
           {MODES.map((mode) => {
             const isOn = photoMode === mode.key;
             return (
@@ -146,9 +147,9 @@ function CaptureTiles({ busy, photoMode, onPhotoMode, onManual }: Props) {
                   selectionHaptic();
                   onPhotoMode(mode.key);
                 }}
-                style={({ pressed }) => [styles.tile, isOn && styles.tileOn, pressed && styles.pressed, isBusy && styles.disabled]}
+                style={({ pressed }) => [styles.tile, styles.tileFlex, isOn && styles.tileOn, pressed && styles.pressed, isBusy && styles.disabled]}
               >
-                <TileBody icon={mode.icon} tone={mode.tone} title={mode.title} sub={mode.sub} />
+                <TileBody icon={mode.icon} title={mode.title} sub={mode.sub} isOn={isOn} />
               </Pressable>
             );
           })}
@@ -159,26 +160,28 @@ function CaptureTiles({ busy, photoMode, onPhotoMode, onManual }: Props) {
           accessibilityState={{ disabled: isBusy }}
           disabled={isBusy}
           onPress={onManual}
-          style={({ pressed }) => [styles.tile, styles.typeTile, pressed && styles.pressed, isBusy && styles.disabled]}
+          style={({ pressed }) => [styles.tile, isNarrow ? styles.typeNarrow : styles.tileFlex, pressed && styles.pressed, isBusy && styles.disabled]}
         >
-          <TileBody icon={Keyboard} tone="neutral" title="Digitar" sub="cadastrar item manualmente" />
+          <TileBody icon={Keyboard} title="Digitar" sub="cadastrar item manualmente" />
         </Pressable>
       </View>
     </View>
   );
 }
 
-function TileBody({ icon, tone, title, sub }: { icon: LucideIcon; tone: Domain; title: string; sub: string }) {
+function TileBody({ icon: Icon, title, sub, isOn = false }: { icon: AppIcon; title: string; sub: string; isOn?: boolean }) {
   const colors = useThemeColors();
   return (
     <>
-      <IconTile icon={icon} tone={tone} size="md" />
-      <AppText heading size={fontSize.sm} weight={700} color={colors.text} lineHeight={17}>
-        {title}
-      </AppText>
-      <AppText size={fontSize.xs} color={colors.muted} lineHeight={16}>
-        {sub}
-      </AppText>
+      <Icon size={24} color={isOn ? colors.white : colors.text} />
+      <View>
+        <AppText heading size={fontSize.md} lineHeight={fontSize.md * 1.3} color={isOn ? colors.white : colors.text}>
+          {title}
+        </AppText>
+        <AppText size={fontSize.sm} lineHeight={fontSize.sm * 1.35} color={isOn ? colors.onFillSoft : colors.muted}>
+          {sub}
+        </AppText>
+      </View>
     </>
   );
 }
@@ -208,23 +211,25 @@ const useStyles = makeStyles((colors) => ({
   root: { gap: 12 },
   field: { gap: 7 },
   tiles: { flexDirection: "row", gap: 8 },
-  radios: { flex: 2, flexDirection: "row", gap: 8 },
+  tilesNarrow: { flexDirection: "column" },
+  radios: { flexDirection: "row", gap: 8 },
+  radiosWide: { flex: 2 },
+  tileFlex: { flex: 1 },
   tile: {
-    flex: 1,
     minWidth: 0,
-    minHeight: TILE_MIN_HEIGHT,
-    gap: 6,
-    padding: 10,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    minHeight: 96,
+    gap: 10,
+    padding: 12,
+    borderRadius: 16,
+    backgroundColor: colors.surface2,
+    justifyContent: "space-between",
   },
-  typeTile: { flex: 1 },
-  tileOn: { borderColor: colors.green600, backgroundColor: colors.mint50 },
+  typeNarrow: { minHeight: 0 },
+  tileOn: { backgroundColor: colors.fill },
   pressed: { opacity: 0.85 },
   disabled: { opacity: 0.5 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  action: { flexGrow: 1 },
   scan: { height: PHOTO_HEIGHT, borderRadius: radius.md, overflow: "hidden", backgroundColor: colors.surface2 },
   photo: { width: "100%", height: PHOTO_HEIGHT },
   line: {
@@ -233,8 +238,7 @@ const useStyles = makeStyles((colors) => ({
     left: 0,
     right: 0,
     height: SCAN_LINE,
-    backgroundColor: colors.green500,
-    boxShadow: shadows.scanGlow,
+    backgroundColor: colors.text,
   },
-  veil: { backgroundColor: colors.mint200, opacity: 0.35 },
+  veil: { backgroundColor: colors.border, opacity: 0.35 },
 }));

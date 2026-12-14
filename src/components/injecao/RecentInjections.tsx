@@ -1,5 +1,5 @@
 import type { CSSProperties, RefObject } from "react";
-import { Info } from "lucide-react";
+import { Info } from "../icons";
 import { fmtDayMonth } from "../../lib/format";
 import { recentInjectionText, recentSummary, shortSpotLabel, type RecentInjection } from "../../lib/injection";
 import type { Spot } from "../../lib/rotation";

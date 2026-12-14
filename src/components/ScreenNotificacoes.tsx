@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
-import { Info, Moon } from "lucide-react";
+import { Moon } from "./icons";
 import { useApp } from "../lib/context";
 import {
   completeHabitOn,
@@ -32,6 +32,7 @@ const OPEN_SCREEN: Record<Exclude<ReminderType, "injecao">, ScreenType> = {
   habito: "hoje",
   medicao: "evolucao",
   despensa: "despensa",
+  conversa: "agente",
 };
 
 function SectionFrame({
@@ -192,13 +193,6 @@ export function ScreenNotificacoes() {
         ) : undefined
       }
     >
-      <p className="reminders-notice">
-        <Info size={16} aria-hidden="true" />
-        <span>{reminderNotice("web")}</span>
-        <button type="button" className="text-btn" onClick={() => openEspaco("preferencias")}>
-          {REMINDER_COPY.adjustPrefs}
-        </button>
-      </p>
       {center.quietUntil && (
         <p className="reminders-quiet" role="status" data-testid="reminders-quiet">
           <Moon size={18} aria-hidden="true" />
@@ -246,6 +240,12 @@ export function ScreenNotificacoes() {
           </ul>
         </SectionFrame>
       )}
+      <p className="reminders-notice">
+        <span>{reminderNotice("web")}</span>
+        <button type="button" className="text-btn" onClick={() => openEspaco("preferencias")}>
+          {REMINDER_COPY.adjustPrefs}
+        </button>
+      </p>
     </Page>
   );
 }

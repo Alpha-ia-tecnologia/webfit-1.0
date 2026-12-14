@@ -182,8 +182,23 @@ async function readState(page, name) {
       .prepare("SELECT value FROM storage WHERE key=?")
       .get("webfit-personal-v1").value,
   );
+  // Anexos (src/lib/attachments.ts): cada arquivo na própria chave; o registro guarda a referência.
+  const files = Object.fromEntries(
+    db
+      .prepare("SELECT key, value FROM storage WHERE key LIKE 'webfit-anexo:%'")
+      .all()
+      .map((row) => [row.key, row.value]),
+  );
   db.close();
-  return state;
+  return { state, files };
+}
+/** O exame fica fora do registro (referência) e o arquivo inteiro na chave dele, sem sobras. */
+function expectExamAttachment({ state, files }) {
+  expect(state.exams[0].data).toMatch(/^webfit-anexo:/);
+  expect(files[state.exams[0].data]).toMatch(
+    /^data:application\/pdf;base64,[A-Za-z0-9+/=]+$/,
+  );
+  expect(Object.keys(files)).toEqual([state.exams[0].data]);
 }
 try {
   {
@@ -224,9 +239,11 @@ try {
     );
     expect(requests[1].context.examAnalyses[0].analysis).toBe(examReply.text);
     expect(requests[1].file).toBeUndefined();
-    const saved = await readState(page, "success");
+    const stored = await readState(page, "success");
+    const saved = stored.state;
     expect(saved.exams[0].analysis).toBe(examReply.text);
     expect(saved.dietPlan.text).toBe(dietReply.text);
+    expectExamAttachment(stored);
     await context.close();
     console.log(
       "PASS: anexo, recarga, seleção, análise antes da dieta e SQLite persistente",
@@ -281,8 +298,10 @@ try {
         { exact: true },
       ),
     ).toBeVisible();
-    const saved = await readState(page, "cancelled");
+    const stored = await readState(page, "cancelled");
+    const saved = stored.state;
     expect(saved.exams).toHaveLength(1);
+    expectExamAttachment(stored);
     expect(saved.exams[0].analysis).toBeUndefined();
     expect(saved.dietPlan).toBeNull();
     expect(requests.every((r) => r.mode === "exam")).toBe(true);

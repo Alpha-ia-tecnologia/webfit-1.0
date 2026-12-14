@@ -1,5 +1,5 @@
 import type { Ref } from "react";
-import { Search, X } from "lucide-react";
+import { Search, X } from "./icons";
 import "./Controls.css";
 
 /**

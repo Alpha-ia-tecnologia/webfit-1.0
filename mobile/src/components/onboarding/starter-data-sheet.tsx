@@ -1,4 +1,4 @@
-import { Download, ShieldCheck } from "lucide-react-native";
+import { Download, ShieldCheck } from "@/components/ui/icons";
 import { View } from "react-native";
 import { localDate } from "@shared/lib/domain";
 import { backupStatus } from "@shared/lib/space";
@@ -7,8 +7,8 @@ import { AppText, Button, Sheet } from "@/components/ui";
 import { confirmAsync } from "@/lib/confirm";
 import { exportBackup, useLastBackup } from "@/lib/last-backup";
 import { useApp } from "@/state/app-context";
-import { makeStyles, useTheme } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize } from "@/theme/tokens";
 
 /**
  * "Backup e dados" do primeiro acesso: situação do backup, exportar, restaurar e o recomeço
@@ -16,15 +16,10 @@ import { fontSize, radius, themeDomainTone } from "@/theme/tokens";
  */
 export function StarterDataSheet({ onClose, onReset }: { onClose: () => void; onReset: () => void }) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const domainTone = themeDomainTone(scheme);
+  const colors = useThemeColors();
   const { state, notify, reset } = useApp();
   const lastBackup = useLastBackup();
   const backup = lastBackup === undefined ? null : backupStatus(lastBackup);
-  const backupTone = {
-    ok: { fg: colors.green800, bg: colors.mint50 },
-    attention: { fg: domainTone.attention.fg, bg: domainTone.attention.bg },
-  } as const;
   const startOver = async () => {
     if (
       !(await confirmAsync(
@@ -46,11 +41,9 @@ export function StarterDataSheet({ onClose, onReset }: { onClose: () => void; on
   return (
     <Sheet visible title="Backup e dados" onClose={onClose}>
       {backup ? (
-        <View style={[styles.backup, { backgroundColor: backupTone[backup.tone].bg }]} accessible accessibilityLabel={backup.label}>
-          <ShieldCheck size={16} color={backupTone[backup.tone].fg} />
-          <AppText size={fontSize.sm} weight={600} color={backupTone[backup.tone].fg}>
-            {backup.label}
-          </AppText>
+        <View style={[styles.backup, backup.tone === "attention" && styles.attention]} accessible accessibilityLabel={backup.label}>
+          <ShieldCheck size={18} color={colors.text} />
+          <AppText size={fontSize.md}>{backup.label}</AppText>
         </View>
       ) : null}
       <View style={styles.actions}>
@@ -69,15 +62,8 @@ export function StarterDataSheet({ onClose, onReset }: { onClose: () => void; on
   );
 }
 
-const useStyles = makeStyles(() => ({
-  backup: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: radius.pill,
-  },
+const useStyles = makeStyles((colors) => ({
+  backup: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 6 },
+  attention: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 10, backgroundColor: colors.sunWash },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
 }));

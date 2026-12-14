@@ -8,8 +8,8 @@ import {
   Stethoscope,
   Syringe,
   TestTube,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "./icons";
 import { useState } from "react";
 import {
   CARE_BUTTON_LABEL,
@@ -23,7 +23,7 @@ import { Modal } from "./UI";
 import "./CareChips.css";
 
 /** Ícones dos cuidados (os nomes vêm de lib/conditions, compartilhados com o app nativo). */
-export const CARE_ICON: Record<CareIconKey, LucideIcon> = {
+export const CARE_ICON: Record<CareIconKey, AppIcon> = {
   heartPulse: HeartPulse,
   droplet: Droplet,
   testTube: TestTube,
@@ -38,10 +38,10 @@ export const CARE_ICON: Record<CareIconKey, LucideIcon> = {
 const keyOf = (item: CareItem) => (item.key === "outro" ? item.text : item.key);
 
 /**
- * Cuidados do perfil junto das metas (GoalsCard, "Como calculamos", PlanReveal): um chip neutro por
+ * Cuidados do perfil junto das metas ("Como calculamos", PlanReveal): um chip neutro por
  * cuidado ("Pressão alta", "Glicose", "Caneta"…) e o botão-texto "Cuidados"; qualquer um abre a folha
  * "Cuidados do seu perfil". Só texto: sem números, dados do corpo ou dose; aparece também com
- * "Ocultar calorias" e fica vazio quando as respostas pedem avaliação individual.
+ * "Ocultar calorias". O de transtorno alimentar diz só "Sem corte".
  */
 export function CareChips({
   notes,
@@ -91,7 +91,7 @@ export function CareChips({
 }
 
 /** Folha "Cuidados do seu perfil": ícone, rótulo e frase curta por cuidado; o fechamento como rodapé. */
-function CareSheet({
+export function CareSheet({
   items,
   onClose,
 }: {

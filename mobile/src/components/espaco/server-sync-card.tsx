@@ -1,4 +1,4 @@
-import { Database, RefreshCw } from "lucide-react-native";
+import { Database, RefreshCw } from "@/components/ui/icons";
 import { useState } from "react";
 import { View } from "react-native";
 import { SERVER_SYNC_COPY, syncStatusLabel } from "@shared/lib/server-sync";
@@ -6,7 +6,7 @@ import { AppText, Button, Card, Field, Sheet, TextField } from "@/components/ui"
 import { confirmAsync } from "@/lib/confirm";
 import { useApp } from "@/state/app-context";
 import { makeStyles, useTheme } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone } from "@/theme/tokens";
+import { fontSize, radius } from "@/theme/tokens";
 import { SettingGroup, StatusRow, SwitchRow } from "./setting-row";
 
 /** "Cópia no servidor" em Ajustes: online, a da conta; local, opcional e desligada por padrão. Igual ao web. */
@@ -18,28 +18,27 @@ export function ServerSyncCard() {
 /** Online: a cópia é da conta e fica sempre ligada; aqui só a situação e a escolha num conflito. */
 function AccountSyncCard({ accountId }: { accountId: string }) {
   const styles = useStyles();
-  const { colors } = useTheme();
   const { sync } = useApp();
   const badge = syncStatusLabel(sync.status);
   return (
     <Card style={styles.card}>
-      <AppText heading size={fontSize.lg} weight={700} accessibilityRole="header">
+      <AppText heading size={fontSize["2xl"]} accessibilityRole="header">
         Cópia na sua conta
       </AppText>
       <SettingGroup>
         <StatusRow icon={RefreshCw} label="Situação" status={badge.label} tone={badge.tone || "neutral"} />
       </SettingGroup>
-      <AppText size={fontSize.sm} color={colors.text2} lineHeight={20}>
+      <AppText size={fontSize.md}>
         Cada mudança sobe para a sua conta alguns segundos depois. Sem internet, sobe quando a conexão voltar.
       </AppText>
       {sync.status.kind === "error" && (
-        <AppText size={fontSize.sm} color={colors.text2} lineHeight={20}>
+        <AppText size={fontSize.md}>
           {sync.status.message}
         </AppText>
       )}
       {sync.status.kind === "conflict" && (
         <View style={styles.conflict} accessibilityRole="alert">
-          <AppText size={fontSize.sm} weight={600} style={styles.conflictText}>
+          <AppText size={fontSize.md}>
             A sua conta tem uma versão mais nova que a deste aparelho (de outro aparelho, por exemplo).
           </AppText>
           <View style={styles.actions}>
@@ -85,7 +84,7 @@ function LocalSyncCard() {
   };
   return (
     <Card style={styles.card}>
-      <AppText heading size={fontSize.lg} weight={700} accessibilityRole="header">
+      <AppText heading size={fontSize["2xl"]} accessibilityRole="header">
         {SERVER_SYNC_COPY.title}
       </AppText>
       <SettingGroup>
@@ -98,17 +97,17 @@ function LocalSyncCard() {
         />
         <StatusRow icon={RefreshCw} label="Situação" status={badge.label} tone={badge.tone || "neutral"} />
       </SettingGroup>
-      <AppText size={fontSize.sm} color={colors.text2} lineHeight={20}>
+      <AppText size={fontSize.md}>
         {sync.available ? SERVER_SYNC_COPY.hint : SERVER_SYNC_COPY.unavailable}
       </AppText>
       {sync.status.kind === "error" && (
-        <AppText size={fontSize.sm} color={colors.text2} lineHeight={20}>
+        <AppText size={fontSize.md}>
           {sync.status.message}
         </AppText>
       )}
       {sync.status.kind === "conflict" && (
         <View style={styles.conflict} accessibilityRole="alert">
-          <AppText size={fontSize.sm} weight={600} style={styles.conflictText}>
+          <AppText size={fontSize.md}>
             {SERVER_SYNC_COPY.conflict}
           </AppText>
           <View style={styles.actions}>
@@ -119,13 +118,13 @@ function LocalSyncCard() {
       )}
       {state.serverSync && (
         <View style={styles.code}>
-          <AppText size={fontSize.xs} weight={700} color={colors.text2}>
+          <AppText size={fontSize.sm}>
             {SERVER_SYNC_COPY.codeLabel}
           </AppText>
-          <AppText selectable size={fontSize.xs} style={styles.codeValue} testID="sync-code">
+          <AppText selectable size={fontSize.sm} style={styles.codeValue} testID="sync-code">
             {state.userId}
           </AppText>
-          <AppText size={fontSize.xs} color={colors.muted} lineHeight={18}>
+          <AppText size={fontSize.sm} color={colors.muted}>
             {SERVER_SYNC_COPY.codeHint} Toque e segure o código para copiar.
           </AppText>
         </View>
@@ -142,7 +141,6 @@ function LocalSyncCard() {
 
 /** Pede o código, confere a cópia (as mesmas regras do backup em arquivo) e substitui os dados. */
 function RestoreFromServer({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const { colors } = useTheme();
   const styles = useStyles();
   const { state, sync } = useApp();
   const [code, setCode] = useState(state.userId);
@@ -195,10 +193,10 @@ function RestoreFromServer({ visible, onClose }: { visible: boolean; onClose: ()
           accessibilityLabel={SERVER_SYNC_COPY.codeLabel}
         />
       </Field>
-      <AppText size={fontSize.sm} color={colors.text2} lineHeight={20}>
+      <AppText size={fontSize.md}>
         {SERVER_SYNC_COPY.codeHint}
       </AppText>
-      <AppText color={colors.text2} lineHeight={21}>
+      <AppText lineHeight={21}>
         Restaurar substitui os dados deste aparelho pela cópia do servidor. Exporte um backup antes se quiser
         mantê-los. A autorização de IA e os lembretes ficam desativados após a restauração.
       </AppText>
@@ -206,17 +204,10 @@ function RestoreFromServer({ visible, onClose }: { visible: boolean; onClose: ()
   );
 }
 
-const useStyles = makeStyles((colors, scheme) => ({
+const useStyles = makeStyles((colors) => ({
   card: { gap: 12 },
-  conflict: {
-    gap: 10,
-    padding: 12,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: themeDomainTone(scheme).attention.border,
-    backgroundColor: themeDomainTone(scheme).attention.bg,
-  },
-  conflictText: { color: themeDomainTone(scheme).attention.fg },
+  conflict: { gap: 10, padding: 14, borderRadius: 14, backgroundColor: colors.sunWash },
+
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   code: { gap: 6 },
   codeValue: {

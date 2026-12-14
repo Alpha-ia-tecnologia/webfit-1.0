@@ -282,6 +282,6 @@ test("cabeçalho e rodapé", () => {
   assert.equal(model.generatedOn, "28/09/2026");
   assert.equal(
     model.footer,
-    "Gerado em 28/09/2026 pelo WebFit, com dados registrados pela própria pessoa. Não é laudo nem diagnóstico. Valores de alimentos estimados pela Tabela TACO (NEPA/UNICAMP).",
+    "Gerado em 28/09/2026 pelo WebFit, com dados registrados pela própria pessoa. Não é laudo nem diagnóstico. Valores de alimentos estimados pelas tabelas TACO (NEPA/UNICAMP) e TBCA (USP/FoRC).",
   );
 });

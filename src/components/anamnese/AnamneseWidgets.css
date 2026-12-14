@@ -20,15 +20,16 @@
 /* ---------- O que você já contou ---------- */
 .known-answers {
   display: grid;
-  gap: 12px;
-  padding: 18px 20px;
-  border-radius: 18px;
-  border: 1px solid var(--wf-mint-200);
-  background: var(--wf-mint-50);
+  gap: 0;
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  background: none;
 }
 .known-answers h3 {
-  font-size: var(--wf-fs-sm);
-  color: var(--wf-green-800);
+  font-size: var(--wf-fs-md);
+  color: var(--wf-text-muted);
+  margin-bottom: 4px;
 }
 .known-item {
   display: grid;
@@ -40,6 +41,9 @@
   flex-wrap: wrap;
   gap: 4px 12px;
   color: var(--wf-green-700);
+  min-height: 60px;
+  padding: 8px 0;
+  border-top: 1px solid var(--wf-border-soft);
 }
 .known-row svg {
   flex-shrink: 0;
@@ -50,35 +54,34 @@
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
   line-height: 1.35;
   color: var(--wf-text);
 }
 .known-row p span {
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
+  font-size: var(--wf-fs-sm);
+  font-weight: 400;
   color: var(--wf-text-muted);
 }
 .known-change {
   min-width: 44px;
   min-height: 44px;
   padding: 0 16px;
-  border-radius: 999px;
-  border: 1px solid var(--wf-mint-300);
-  background: var(--wf-surface);
-  font-size: var(--wf-fs-sm);
-  font-weight: 700;
+  border-radius: 12px;
+  border: 0;
+  background: var(--wf-surface-2);
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   color: var(--wf-green-700);
 }
 .known-change[aria-expanded="true"] {
   background: var(--wf-accent-fill);
-  border-color: var(--wf-accent-fill);
   color: var(--wf-white);
 }
 .known-panel {
-  padding: 14px;
-  border-radius: 14px;
-  background: var(--wf-surface);
+  padding: 0 0 14px;
+  border-radius: 0;
+  background: none;
 }
 
 /* ---------- Rostos (sono e estresse) e etiqueta "Sugerido" ---------- */
@@ -96,9 +99,10 @@
   flex-direction: column;
   justify-content: center;
   gap: 6px;
-  min-height: 72px;
+  min-height: 84px;
   padding: 12px 8px;
   text-align: center;
+  border-radius: 16px;
 }
 .choice-chip.is-face .choice-check {
   position: absolute;
@@ -114,18 +118,20 @@
   align-items: center;
 }
 .choice-face {
-  color: var(--wf-text-2);
+  color: inherit;
+  width: 30px;
+  height: 30px;
 }
 .choice-tag {
   align-self: flex-start;
   margin-top: 6px;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: 8px;
   font-size: var(--wf-fs-xs);
-  font-weight: 700;
-  color: var(--wf-tone-body-fg);
-  background: var(--wf-tone-body-bg);
-  border: 1px solid var(--wf-tone-body-border);
+  font-weight: 400;
+  color: var(--wf-mesa-ink);
+  background: var(--wf-mesa-sun-wash);
+  border: 0;
 }
 
 /* ---------- Aviso de coerência (neutro, não bloqueia) ---------- */
@@ -135,10 +141,10 @@
   align-items: center;
   gap: 4px 10px;
   margin-top: 10px;
-  padding: 10px 14px;
+  padding: 12px 14px;
   border-radius: 14px;
-  border: 1px solid var(--wf-tone-neutral-border);
-  background: var(--wf-tone-neutral-bg);
+  border: 0;
+  background: var(--wf-mesa-wash);
   color: var(--wf-tone-neutral-fg);
 }
 .coherence-chip svg {
@@ -147,7 +153,7 @@
 .coherence-chip p {
   flex: 1 1 180px;
   margin: 0;
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
   line-height: 1.45;
   color: var(--wf-text-2);
 }
@@ -157,24 +163,24 @@
   display: grid;
   gap: 10px;
   margin: 0;
-  padding: 16px;
-  border-radius: 16px;
-  border: 1px solid var(--wf-border);
-  background: var(--wf-surface);
+  padding: 4px 0;
+  border-radius: 0;
+  border: 0;
+  background: none;
 }
 .bmi-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   color: var(--wf-text-2);
 }
 .bmi-head strong {
   font-family: var(--wf-font-heading);
   font-size: var(--wf-fs-2xl);
-  font-weight: 800;
+  font-weight: 400;
   color: var(--wf-text);
   font-variant-numeric: tabular-nums;
 }
@@ -183,7 +189,7 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 3px;
-  height: 12px;
+  height: 8px;
   margin-bottom: 8px;
 }
 .bmi-band {
@@ -191,8 +197,8 @@
   background: var(--wf-slate-200);
 }
 .bmi-band.is-reference {
-  background: var(--wf-tone-body-bg);
-  box-shadow: inset 0 0 0 1px var(--wf-tone-body-border);
+  background: var(--wf-mesa-wash);
+  box-shadow: inset 0 0 0 1px var(--wf-mesa-ink-off);
 }
 .bmi-band.is-last {
   background: var(--wf-slate-300);
@@ -218,11 +224,11 @@
   color: var(--wf-text-muted);
 }
 .bmi-labels .is-current {
-  font-weight: 700;
+  font-weight: 400;
   color: var(--wf-text);
 }
 .bmi-gauge figcaption {
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-sm);
   line-height: 1.45;
   color: var(--wf-text-muted);
 }
@@ -232,9 +238,9 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 8px 16px;
-  border-radius: 16px;
-  background: var(--wf-surface-2);
+  padding: 0;
+  border-radius: 0;
+  background: none;
 }
 .body-measure svg {
   flex-shrink: 0;
@@ -257,12 +263,12 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   color: var(--wf-text);
 }
 .body-measure-labels .is-empty {
-  font-weight: 500;
+  font-weight: 400;
   color: var(--wf-text-muted);
 }
 
@@ -271,16 +277,17 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid var(--wf-tone-body-border);
-  background: var(--wf-tone-body-bg);
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  background: none;
   color: var(--wf-tone-body-fg);
 }
 .weight-projection.is-caution {
-  border-color: var(--wf-tone-neutral-border);
-  background: var(--wf-tone-neutral-bg);
+  background: var(--wf-mesa-sun-wash);
   color: var(--wf-tone-neutral-fg);
+  padding: 12px 14px;
+  border-radius: 14px;
 }
 .weight-projection svg {
   flex-shrink: 0;
@@ -303,25 +310,26 @@
 .goals-widget {
   position: relative;
   display: grid;
-  gap: 12px;
-  padding: 18px;
-  border-radius: 18px;
-  border: 1px solid var(--wf-mint-200);
-  background: var(--wf-mint-50);
+  gap: 14px;
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  background: none;
   outline: none;
 }
 .goals-widget[aria-invalid="true"] {
-  border-color: var(--wf-rose-400);
+  padding-left: 12px;
+  border-left: 3px solid var(--wf-rose-400);
 }
 .goals-origin {
   justify-self: start;
-  padding: 3px 10px;
+  padding: 0;
   border-radius: 999px;
-  font-size: var(--wf-fs-xs);
-  font-weight: 700;
-  color: var(--wf-tone-neutral-fg);
-  background: var(--wf-surface);
-  border: 1px solid var(--wf-tone-neutral-border);
+  font-size: var(--wf-fs-sm);
+  font-weight: 400;
+  color: var(--wf-text-muted);
+  background: none;
+  border: 0;
 }
 .goals-kcal {
   display: flex;
@@ -333,8 +341,8 @@
 }
 .goals-kcal strong {
   font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-4xl);
-  font-weight: 900;
+  font-size: var(--wf-fs-6xl);
+  font-weight: 400;
   letter-spacing: -0.03em;
   line-height: 1;
   color: var(--wf-text);
@@ -343,7 +351,7 @@
 .goals-macros {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 6px 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -352,11 +360,11 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
+  padding: 0;
   border-radius: 999px;
-  background: var(--wf-surface);
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
+  background: none;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   color: var(--wf-text);
 }
 .goals-macros i,
@@ -384,7 +392,7 @@
 .goals-water,
 .goals-reason {
   margin: 0;
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
   line-height: 1.5;
   color: var(--wf-text-2);
 }
@@ -395,9 +403,9 @@
 .goals-panel {
   display: grid;
   gap: 18px;
-  padding: 16px;
-  border-radius: 16px;
-  background: var(--wf-surface);
+  padding: 0;
+  border-radius: 0;
+  background: none;
 }
 .goals-panel[hidden] {
   display: none;
@@ -418,7 +426,7 @@
   align-items: center;
   gap: 2px;
 }
-.goals-panel .ruler-value strong {
+.goals-panel .ruler-value .ruler-number {
   font-size: var(--wf-fs-3xl);
 }
 .goals-panel .ruler-value span {
@@ -482,12 +490,11 @@
   width: 20px;
   height: 28px;
   border-radius: 8px;
-  border: 2px solid var(--wf-text-2);
+  border: 1.5px solid var(--wf-mesa-plate-ink);
   background: var(--wf-white);
-  box-shadow: var(--wf-shadow-card);
 }
 .mse-handle:focus-visible .mse-grip {
-  outline: 3px solid var(--wf-mint-300);
+  outline: 3px solid var(--wf-focus-ring);
   outline-offset: 2px;
 }
 .mse-handle[aria-disabled="true"] {
@@ -515,7 +522,7 @@
   gap: 12px;
 }
 .wg-head strong {
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-lg);
   font-variant-numeric: tabular-nums;
   color: var(--wf-tone-water-fg);
 }
@@ -526,14 +533,14 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 10px;
-  border-radius: 18px;
-  border: 1px solid var(--wf-tone-water-border);
-  background: var(--wf-tone-water-bg);
+  padding: 10px 0;
+  border-radius: 0;
+  border: 0;
+  background: none;
 }
 .wg-body .stepper-btn {
   flex-shrink: 0;
-  background: var(--wf-surface);
+  background: var(--wf-surface-2);
 }
 .wg-row {
   display: flex;
@@ -543,14 +550,14 @@
   justify-content: center;
   gap: 4px;
   min-width: 0;
-  color: var(--wf-tone-water-fg);
+  color: var(--wf-mesa-water-deep);
 }
 .wg-row.is-suggested {
   opacity: 0.45;
 }
 .wg-more {
   font-size: var(--wf-fs-sm);
-  font-weight: 700;
+  font-weight: 400;
 }
 .wg-suggestion {
   display: grid;
@@ -576,10 +583,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 10px;
-  padding: 8px 8px 8px 14px;
-  border-radius: 14px;
-  background: var(--wf-surface-2);
+  padding: 6px 0;
+  border-radius: 0;
+  background: none;
   color: var(--wf-text-2);
+  border-top: 1px solid var(--wf-border-soft);
 }
 .quiet-row svg {
   flex-shrink: 0;
@@ -587,7 +595,7 @@
 .quiet-row p {
   flex: 1 1 180px;
   margin: 0;
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
   color: var(--wf-text);
 }
 .quiet-row .text-btn {
@@ -602,18 +610,6 @@
 }
 
 @media (max-width: 480px) {
-  .known-answers {
-    padding: 14px;
-  }
-  .goals-widget {
-    padding: 14px 10px;
-  }
-  .goals-panel {
-    padding: 12px 8px;
-  }
-  .body-measure {
-    padding: 8px 12px;
-  }
   .choice-chip.is-face {
     padding: 12px 4px;
   }

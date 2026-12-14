@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent } from "react";
-import { ListPlus, PackageCheck, Share2, Trash2, X } from "lucide-react";
+import { ListPlus, PackageCheck, Share2, Trash2, X } from "../icons";
 import { useApp } from "../../lib/context";
 import { tapFeedback } from "../../lib/haptics";
 import {

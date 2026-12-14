@@ -11,7 +11,7 @@ import {
   needsIndividualCare,
   type CareInput,
 } from "./domain";
-import { sleepDurationHours, toMinutes } from "./day-timeline";
+import { sleepDurationHours, SNACK_POINTS, toMinutes } from "./day-timeline";
 import { isWeeklyDraft, PEN_ENTRY_KEYS, PEN_KEYS, weekdayOf } from "./pen-setup";
 
 /** Rascunhos gravados por este fluxo levam a marca; os antigos não. */
@@ -65,7 +65,7 @@ export function draftAge(a: DraftLike, today: string): number | null {
 /** IMC e peso desejado: adulto (≥ 18) e perfil não sensível. */
 export const canShowBodyNumbers = (a: DraftLike, today: string) =>
   !isSensitiveDraft(a) && (draftAge(a, today) ?? 0) >= ADULT_AGE;
-/** Projeção: objetivo perder/ganhar e nenhum motivo de avaliação individual (inclui condições e sexo não informado). */
+/** Projeção: objetivo perder/ganhar e nenhuma resposta que peça acompanhamento (inclui condições e sexo não informado). */
 export const canShowProjection = (a: Draft, today: string) =>
   (a.goal === "perder" || a.goal === "ganhar") &&
   !needsIndividualCare(careInput(a), today);
@@ -146,6 +146,16 @@ export function applyAnswer(
     toMinutes(next.wakeTime) !== null
   )
     next = { ...next, quietStart: next.sleepTime, quietEnd: next.wakeTime };
+  // Ligar ou desligar um lanche acerta as refeições por dia de quem ainda não o tinha contado.
+  if (SNACK_KEYS.has(key) && isEmpty(a[key]) !== isEmpty(value)) {
+    const meals = Number(a.mealsPerDay) || MAIN_MEALS;
+    const before = MAIN_MEALS + snackCount(a);
+    const after = MAIN_MEALS + snackCount(next);
+    next = {
+      ...next,
+      mealsPerDay: String(after > before ? Math.max(meals, after) : meals === before ? after : meals),
+    };
+  }
   if (PEN_ENTRY.has(key)) next = { ...next, [PEN_KEYS.confirmed]: false };
   // Dia da aplicação sugerido pela data da última aplicação: visível e editável, nunca sobrescreve.
   if (
@@ -161,7 +171,9 @@ export function applyAnswer(
 const isEmpty = (value: Draft[string] | undefined) =>
   String(value ?? "").trim() === "";
 /** As três refeições principais da linha do dia. */
-const DEFAULT_MEALS = "3";
+const MAIN_MEALS = 3;
+const SNACK_KEYS: ReadonlySet<string> = new Set(SNACK_POINTS.map((p) => p.key));
+const snackCount = (a: Draft) => SNACK_POINTS.filter((p) => !isEmpty(a[p.key])).length;
 
 /** No "Salvar e continuar": preenche o que a linha do dia deriva e ainda está vazio, só para chaves da etapa enviada. */
 export function withDerivedDefaults(
@@ -170,7 +182,7 @@ export function withDerivedDefaults(
 ): Draft {
   let next = a;
   if (stepKeys.includes("mealsPerDay") && isEmpty(a.mealsPerDay))
-    next = { ...next, mealsPerDay: DEFAULT_MEALS };
+    next = { ...next, mealsPerDay: String(MAIN_MEALS + snackCount(a)) };
   const hours = sleepDurationHours(a.sleepTime, a.wakeTime);
   if (stepKeys.includes("sleepHours") && isEmpty(a.sleepHours) && hours !== null)
     next = { ...next, sleepHours: String(hours) };

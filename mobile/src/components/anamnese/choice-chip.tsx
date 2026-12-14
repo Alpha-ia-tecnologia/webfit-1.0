@@ -1,10 +1,11 @@
-import { Check, ChevronDown, Plus, type LucideIcon } from "lucide-react-native";
+import { Check, ChevronDown, Plus, type AppIcon } from "@/components/ui/icons";
 import { useId, type Ref } from "react";
 import { Pressable, View, useWindowDimensions } from "react-native";
 import { spaceKey } from "@/components/refeicao/web-a11y";
 import { AppText } from "@/components/ui";
+import { EmojiArt } from "@/components/ui/emoji-art";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, shadows } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { useQuestionScale } from "./q-block";
 
 // Até esta largura o web (.choice-grid) usa uma coluna só.
@@ -30,13 +31,11 @@ type Props = {
   /** Decorativo, antes do texto (comida, alergias e atividade física); fora do nome acessível. */
   emoji?: string;
   /** Ícone da opção (condições, excludentes); marcada, a pílula troca o ícone pelo ✓. */
-  icon?: LucideIcon;
+  icon?: AppIcon;
   isOn: boolean;
-  /** "Prefiro não informar", "Nenhuma"...: selecionado em cinza, não em verde. */
-  isNone?: boolean;
   /** Excludentes lado a lado no topo: crescem e centralizam o texto. */
   isExclusive?: boolean;
-  /** "Outros": borda tracejada e sinal de mais. */
+  /** "Outros": sinal de mais no lugar da marca. */
   isOther?: boolean;
   /** Pílula compacta (listas sem descrição) em vez de cartão. */
   isPill?: boolean;
@@ -53,10 +52,9 @@ type Props = {
 };
 
 /**
- * Escolha (.choice-chip) em dois formatos: cartão com indicador à esquerda e dica opcional (listas
- * com descrição) ou pílula compacta de 44 px com ícone (conceito 07), que troca o ícone pelo ✓ num
- * círculo claro quando escolhida. Na página da anamnese (escala diferente de "base") ganha o visual do
- * conceito: sombra leve, 12 px de respiro e "Outra" tracejada sobre o fundo.
+ * Escolha (.choice-chip) em dois formatos: linha com indicador à esquerda e dica opcional (listas com descrição) ou
+ * pílula compacta de 44 px com ícone, que troca o ícone pelo ✓ quando escolhida. Escolhida, as duas ficam cheias, com
+ * texto branco. Na página da anamnese (escala diferente de "base") as linhas são separadas só por um fio.
  */
 export function ChoiceChip({
   text,
@@ -65,7 +63,6 @@ export function ChoiceChip({
   emoji,
   icon: Icon,
   isOn,
-  isNone = false,
   isExclusive = false,
   isOther = false,
   isPill = false,
@@ -83,19 +80,7 @@ export function ChoiceChip({
   const showIcon = isPill && !!Icon && !isOn;
   // Pílula sem marca quando não escolhida (exceto "Outros", que mostra o sinal de mais).
   const showCheck = !showIcon && (!isPill || isOn || isOther);
-  const textColor = isPill
-    ? isOn
-      ? isOther
-        ? colors.green800
-        : isNone
-          ? colors.surface
-          : colors.white
-      : isOther && isPage
-        ? colors.muted
-        : colors.text2
-    : isOn
-      ? colors.text
-      : colors.text2;
+  const textColor = isOn ? colors.white : colors.text;
   const label = name ?? text;
   // A dica também descreve a opção no export web (o accessibilityHint só existe no aparelho).
   const hintId = `choice-hint-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
@@ -111,45 +96,39 @@ export function ChoiceChip({
       {...(isRadio ? spaceKey(onPress) : webAria({ "aria-pressed": isOn }))}
       onPress={onPress}
       style={({ pressed }) => [
-        ...(isPill ? pillStyles(styles, isOn, isNone, isOther, isPage) : cardStyles(styles, isOn, isNone, isOther, isNarrow, isPage)),
+        isPill ? styles.pill : styles.chip,
+        !isPill && isNarrow && styles.chipNarrow,
+        !isPill && isPage && styles.chipPage,
+        isOn && styles.on,
+        isOn && !isPill && isPage && styles.chipPageOn,
         isExclusive && styles.exclusive,
         pressed && styles.pressed,
       ]}
     >
-      {showIcon && Icon ? <Icon size={17} color={colors.text2} /> : null}
+      {showIcon && Icon ? <Icon size={20} color={colors.text} /> : null}
       {showCheck ? (
-        <View style={[...checkStyles(styles, isPill, isOn, isNone, isOther, isPage), isMulti && !isOther && !isPill && styles.checkSquare]}>
+        <View style={[styles.check, isPill && styles.checkPill, isOn && styles.checkOn, isMulti && !isOther && !isPill && styles.checkSquare]}>
           {isOther ? (
-            <Plus size={isPill ? 16 : 12} color={isOn ? colors.white : colors.muted} strokeWidth={isPill ? 2.25 : 3} />
+            <Plus size={isPill ? 16 : 12} color={isOn ? colors.plateInk : colors.muted} />
           ) : isOn ? (
-            <Check size={12} color={isPill && isNone ? colors.surface : colors.white} strokeWidth={3} />
+            <Check size={12} color={colors.plateInk} strokeWidth={3} />
           ) : null}
         </View>
       ) : null}
-      {emoji ? (
-        <AppText
-          size={fontSize.md}
-          lineHeight={18}
-          aria-hidden
-          accessibilityElementsHidden
-          importantForAccessibility="no"
-        >
-          {emoji}
-        </AppText>
-      ) : null}
+      {emoji ? <EmojiArt emoji={emoji} size={22} /> : null}
       <View style={isPill ? styles.pillText : styles.text}>
-        <AppText size={isPill ? fontSize.base : fontSize.sm} weight={600} lineHeight={isPill ? 18 : 17} color={textColor}>
+        <AppText size={fontSize.md} lineHeight={20} color={textColor}>
           {text}
         </AppText>
         {tag ? (
           <View style={styles.tag}>
-            <AppText size={fontSize.xs} weight={700} lineHeight={15} color={colors.green800}>
+            <AppText size={fontSize.sm} color={isOn ? colors.white : colors.text}>
               {tag.text}
             </AppText>
           </View>
         ) : null}
         {hint ? (
-          <AppText nativeID={hintId} size={fontSize.xs} color={colors.muted} lineHeight={16} style={styles.hint}>
+          <AppText nativeID={hintId} size={fontSize.sm} color={isOn ? colors.onFillSoft : colors.muted} style={styles.hint}>
             {hint}
           </AppText>
         ) : null}
@@ -170,7 +149,7 @@ export function MorePill({ label, onPress }: { label: string; onPress: () => voi
       onPress={onPress}
       style={({ pressed }) => [styles.pill, styles.more, pressed && styles.pressed]}
     >
-      <AppText size={fontSize.base} weight={600} lineHeight={18} color={colors.text}>
+      <AppText size={fontSize.md}>
         {label}
       </AppText>
       <ChevronDown size={18} color={colors.text} />
@@ -178,41 +157,16 @@ export function MorePill({ label, onPress }: { label: string; onPress: () => voi
   );
 }
 
-type Styles = ReturnType<typeof useStyles>;
-
-function cardStyles(styles: Styles, isOn: boolean, isNone: boolean, isOther: boolean, isNarrow: boolean, isPage: boolean) {
-  return [
-    styles.chip,
-    isNarrow && styles.chipNarrow,
-    isPage && styles.chipPage,
-    isOther && styles.chipOther,
-    isOn && (isNone ? styles.chipNoneOn : isPage ? styles.chipOnPage : styles.chipOn),
-  ];
-}
-
-function pillStyles(styles: Styles, isOn: boolean, isNone: boolean, isOther: boolean, isPage: boolean) {
-  return [
-    styles.pill,
-    isPage && styles.pillPage,
-    isPage && !isOn && !isOther && styles.pillRaised,
-    isOther && (isPage ? styles.pillOtherPage : styles.pillOther),
-    isOn && (isOther ? styles.pillOtherOn : isNone ? styles.pillNoneOn : styles.pillOn),
-  ];
-}
-
-function checkStyles(styles: Styles, isPill: boolean, isOn: boolean, isNone: boolean, isOther: boolean, isPage: boolean) {
-  if (!isPill) return [styles.check, isOn && (isNone ? styles.checkNoneOn : styles.checkOn)];
-  return [styles.pillCheck, isPage && styles.pillCheckPage, isOn && (isOther ? styles.pillCheckOtherOn : styles.pillCheckOn)];
-}
-
-/** Grade das escolhas (.choice-grid), compartilhada pelas listas de opções. */
-export function useChoiceGrid() {
-  return useGridStyles().grid;
+/** Grade das escolhas (.choice-grid), compartilhada pelas listas de opções; as linhas da página ficam rentes. */
+export function useChoiceGrid(isRows = false) {
+  const styles = useGridStyles();
+  return isRows ? styles.rows : styles.grid;
 }
 
 // Espelha .choice-grid / .choice-pill-row / .choice-chip / .choice-check de AnamneseInputs.css (≤ 800 px).
 const useGridStyles = makeStyles(() => ({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  rows: { flexDirection: "row", flexWrap: "wrap" },
 }));
 
 const useStyles = makeStyles((colors) => ({
@@ -226,26 +180,13 @@ const useStyles = makeStyles((colors) => ({
     minHeight: 52,
     paddingVertical: 10,
     paddingHorizontal: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderRadius: 12,
+    backgroundColor: colors.surface2,
   },
   chipNarrow: { minWidth: "100%", flexBasis: "100%", minHeight: 48 },
-  // Página da anamnese: cartão sobre o fundo, com fio suave e sombra leve (conceito 07).
-  chipPage: {
-    minHeight: 60,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 18,
-    borderColor: "transparent",
-    boxShadow: `inset 0px 0px 0px 1px ${colors.borderSoft}, ${shadows.card}`,
-  },
-  chipOther: { borderStyle: "dashed", borderColor: colors.border },
-  chipOn: { borderColor: colors.green500, backgroundColor: colors.chipOnWash, boxShadow: "inset 0px 0px 0px 1px " + colors.green500 + ", " + shadows.choiceOn },
-  // Marcado na página: anel verde de 2 px e halo menta.
-  chipOnPage: { backgroundColor: colors.chipOnWash, boxShadow: `inset 0px 0px 0px 2px ${colors.green500}, 0px 0px 0px 4px ${colors.mint50}` },
-  chipNoneOn: { borderColor: colors.muted, backgroundColor: colors.surface2, boxShadow: "inset 0px 0px 0px 1px " + colors.muted },
+  // Página da anamnese: linhas rentes, separadas por um fio.
+  chipPage: { minHeight: 58, borderRadius: 0, borderTopWidth: 1, borderTopColor: colors.borderSoft, backgroundColor: "transparent" },
+  chipPageOn: { borderRadius: 14, borderTopColor: "transparent" },
   pill: {
     flexDirection: "row",
     alignItems: "center",
@@ -254,37 +195,28 @@ const useStyles = makeStyles((colors) => ({
     minHeight: 44,
     paddingVertical: 8,
     paddingHorizontal: 14,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderRadius: 12,
+    backgroundColor: colors.surface2,
   },
-  // Pílula na página da anamnese: 12 px de respiro, ícone de 17 px e sombra leve.
-  pillPage: { gap: 6, paddingHorizontal: 12 },
-  pillRaised: { boxShadow: shadows.card },
-  // Marcada: pílula verde escura com texto branco (5,5:1).
-  pillOn: { borderColor: colors.accentFill, backgroundColor: colors.accentFill, boxShadow: shadows.pillOn },
-  // Excludentes ("Nenhuma", "Prefiro não informar"): neutras, também quando marcadas.
-  pillNoneOn: { borderColor: colors.text2, backgroundColor: colors.text2 },
-  pillOther: { borderStyle: "dashed" },
-  // "Outra" na página: tracejado sobre o fundo, sem superfície.
-  pillOtherPage: { borderWidth: 1.5, borderStyle: "dashed", borderColor: colors.slate300, backgroundColor: "transparent" },
-  pillOtherOn: { borderColor: colors.green500, backgroundColor: colors.mint50 },
-  exclusive: { flexGrow: 1, flexBasis: "auto", justifyContent: "center" },
-  more: { paddingLeft: 16, paddingRight: 12, borderColor: "transparent", backgroundColor: colors.surface2 },
+  on: { backgroundColor: colors.fill },
+  exclusive: { justifyContent: "center" },
+  more: { paddingHorizontal: 8, backgroundColor: "transparent" },
   pressed: { transform: [{ scale: 0.98 }] },
-  check: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.slate300, alignItems: "center", justifyContent: "center" },
-  checkOn: { borderColor: colors.green500, backgroundColor: colors.green500 },
-  checkNoneOn: { borderColor: colors.muted, backgroundColor: colors.muted },
-  pillCheck: { width: 18, height: 18, borderRadius: 9, alignItems: "center", justifyContent: "center" },
-  pillCheckPage: { width: 20, height: 20, borderRadius: 10 },
-  // Fundo translúcido da marca dentro da pílula verde.
-  pillCheckOn: { backgroundColor: colors.onFillOverlayStrong },
-  pillCheckOtherOn: { backgroundColor: colors.green600 },
+  check: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: colors.inkOff,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  checkPill: { width: 18, height: 18, borderWidth: 0 },
+  checkOn: { borderColor: colors.plate, backgroundColor: colors.plate },
   checkSquare: { borderRadius: 6 },
   text: { flex: 1, minWidth: 0 },
   pillText: { flexShrink: 1, minWidth: 0 },
   hint: { marginTop: 2 },
-  // .choice-tag: "Sugerido" em pílula verde-clara (sugestão, nunca marcação automática).
-  tag: { alignSelf: "flex-start", marginTop: 4, paddingVertical: 1, paddingHorizontal: 8, borderRadius: 999, backgroundColor: colors.mint100 },
+  // .choice-tag: "Sugerido" (sugestão, nunca marcação automática).
+  tag: { alignSelf: "flex-start", marginTop: 4 },
 }));

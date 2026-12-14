@@ -27,3 +27,7 @@ export const WEEKDAYS = [
 /** Dia da semana (0–6) de uma data AAAA-MM-DD, ao meio-dia local para não trocar de dia no fuso. */
 export const weekdayOf = (date: string) =>
   new Date(`${date}T12:00:00`).getDay();
+
+const DAY_MS = 86_400_000;
+/** Número do dia no calendário, para contar a distância entre duas datas. */
+export const dayNumber = (date: string): number => Math.round(Date.parse(`${date}T12:00:00Z`) / DAY_MS);

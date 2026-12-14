@@ -1,9 +1,8 @@
-import { LinearGradient } from "expo-linear-gradient";
-import { ChevronLeft, CloudAlert, CloudCheck } from "lucide-react-native";
+import { ChevronLeft, CloudAlert, CloudCheck } from "@/components/ui/icons";
 import { Platform, Pressable, View, useWindowDimensions } from "react-native";
 import { AppText } from "@/components/ui";
-import { makeStyles, useTheme, useThemeColors } from "@/theme/theme";
-import { fontSize, horizontal, radius, shadows, themeDomainTone } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize, radius } from "@/theme/tokens";
 
 export type SaveStatus = "" | "saved" | "failed";
 
@@ -68,12 +67,12 @@ export function StepBar({
           <ChevronLeft size={22} color={colors.text} />
         </Pressable>
         <View style={styles.center}>
-          <AppText heading size={fontSize.base} weight={800} color={colors.text} style={styles.strong} testID="anamnese-bar-text">
+          <AppText heading size={fontSize.lg} style={styles.strong} testID="anamnese-bar-text">
             {label ?? `Etapa ${step + 1} de ${total}`}
           </AppText>
           {/* O nome da etapa já é o título da página: aqui só se desenha, sem repetir para o leitor de tela. */}
           <AppText
-            size={fontSize.base}
+            size={fontSize.md}
             color={colors.muted}
             numberOfLines={1}
             style={styles.title}
@@ -103,14 +102,7 @@ export function StepBar({
             const width = `${Math.round(fill * 100)}%` as const;
             return (
               <View key={index} style={styles.segment}>
-                {fill <= 0 ? null : index === step ? (
-                  <LinearGradient
-                    colors={[colors.green500, colors.sky500]}
-                    start={horizontal.start}
-                    end={horizontal.end}
-                    style={[styles.segmentFill, { width }]}
-                  />
-                ) : (
+                {fill <= 0 ? null : (
                   <View style={[styles.segmentFill, styles.segmentDone, { width }]} />
                 )}
               </View>
@@ -125,10 +117,10 @@ export function StepBar({
 /** Selo do rascunho: "Salvo" (nuvem com check) ou "Não salvo" em tom de atenção. */
 function SavedChip({ failed }: { failed: boolean }) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
+  const colors = useThemeColors();
   const isTiny = useWindowDimensions().width <= TINY_MAX_WIDTH;
   const Icon = failed ? CloudAlert : CloudCheck;
-  const tone = failed ? themeDomainTone(scheme).attention.fg : colors.green800;
+  const tone = failed ? colors.text : colors.muted;
   return (
     <View
       accessible
@@ -137,9 +129,9 @@ function SavedChip({ failed }: { failed: boolean }) {
       accessibilityLabel={failed ? "Não salvo" : "Salvo neste aparelho"}
       style={[styles.saved, failed && styles.savedFailed, isTiny && styles.savedTiny]}
     >
-      <Icon size={16} color={tone} />
+      <Icon size={18} color={tone} />
       {isTiny ? null : (
-        <AppText heading size={fontSize.sm} weight={800} color={tone}>
+        <AppText size={fontSize.base} color={tone}>
           {failed ? "Não salvo" : "Salvo"}
         </AppText>
       )}
@@ -147,7 +139,7 @@ function SavedChip({ failed }: { failed: boolean }) {
   );
 }
 
-const useStyles = makeStyles((colors, scheme) => ({
+const useStyles = makeStyles((colors) => ({
   // .anamnese-bar: voltar de 44, texto que cede espaço e o selo.
   bar: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
   back: {
@@ -156,8 +148,7 @@ const useStyles = makeStyles((colors, scheme) => ({
     borderRadius: radius.md,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.surface,
-    boxShadow: shadows.card,
+    marginLeft: -12,
   },
   pressed: { transform: [{ scale: 0.96 }] },
   disabled: { opacity: 0.45 },
@@ -165,26 +156,12 @@ const useStyles = makeStyles((colors, scheme) => ({
   strong: { flexShrink: 0 },
   title: { flexShrink: 1, minWidth: 0 },
   // .anamnese-saved
-  saved: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    minHeight: 34,
-    paddingHorizontal: 12,
-    borderRadius: 999,
-    backgroundColor: colors.mint50,
-  },
-  savedFailed: { backgroundColor: themeDomainTone(scheme).attention.bg },
-  savedTiny: { paddingHorizontal: 9 },
-  // .anamnese-step-progress: 8 segmentos de 6 px.
+  saved: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 34 },
+  savedFailed: { backgroundColor: colors.sunWash, paddingHorizontal: 10, borderRadius: 9 },
+  savedTiny: {},
+  // .anamnese-step-progress: 8 segmentos de 4 px.
   steps: { flexDirection: "row", gap: 5, marginTop: 14 },
-  segment: {
-    flex: 1,
-    height: 6,
-    borderRadius: 999,
-    overflow: "hidden",
-    backgroundColor: colors.border,
-  },
-  segmentFill: { height: "100%", borderRadius: 999 },
-  segmentDone: { backgroundColor: colors.green500 },
+  segment: { flex: 1, height: 4, borderRadius: 2, overflow: "hidden", backgroundColor: colors.border },
+  segmentFill: { height: "100%", borderRadius: 2 },
+  segmentDone: { backgroundColor: colors.text },
 }));

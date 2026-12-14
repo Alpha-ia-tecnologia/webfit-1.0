@@ -1,11 +1,10 @@
-import { LinearGradient } from "expo-linear-gradient";
-import { CircleCheck } from "lucide-react-native";
+import { CircleCheck } from "@/components/ui/icons";
 import { useRef } from "react";
-import { Pressable, StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import { Pressable, View, type LayoutChangeEvent } from "react-native";
 import { fmtMg, fmtMl, volumeMl } from "@shared/lib/injection";
 import { AppText } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, gradients, horizontal, radius, shadows } from "@/theme/tokens";
+import { fontSize, shadows } from "@/theme/tokens";
 import { useWebAriaDisabled } from "./use-web-aria-disabled";
 
 /** Motivo de um toque no botão ainda indisponível (vira o aviso correspondente). */
@@ -48,11 +47,11 @@ export function InjectionBar(props: Props) {
   return (
     <View style={styles.bar} testID="injection-bar" onLayout={props.onLayout}>
       <View style={styles.summary}>
-        <AppText heading size={fontSize["2xl"]} weight={800} style={styles.tabular} numberOfLines={1}>
+        <AppText heading size={fontSize["2xl"]} style={styles.tabular} numberOfLines={1}>
           {doseValue === null ? "—" : fmtMg(doseValue)}
         </AppText>
         {detail && (
-          <AppText size={fontSize.xs} weight={600} color={colors.muted} numberOfLines={1}>
+          <AppText color={colors.muted} numberOfLines={1}>
             {detail}
           </AppText>
         )}
@@ -70,11 +69,8 @@ export function InjectionBar(props: Props) {
         }}
         style={({ pressed }) => [styles.button, pressed && !blocked && styles.pressed, (blocked || isBusy) && styles.inactive]}
       >
-        <LinearGradient colors={gradients.button} start={horizontal.start} end={horizontal.end} style={[StyleSheet.absoluteFill, styles.gradient]} />
-        <View>
-          <CircleCheck size={18} color={colors.white} />
-        </View>
-        <AppText heading size={fontSize.md} weight={700} color={colors.white}>
+        <CircleCheck size={18} color={colors.onAction} />
+        <AppText size={fontSize.lg} color={colors.onAction}>
           {isBusy ? "Salvando…" : isEditing ? "Salvar" : "Registrar"}
         </AppText>
       </Pressable>
@@ -90,13 +86,11 @@ const useStyles = makeStyles((colors) => ({
     marginHorizontal: 12,
     marginBottom: 8,
     paddingVertical: 10,
-    paddingLeft: 16,
+    paddingLeft: 18,
     paddingRight: 10,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.glassBar,
-    boxShadow: shadows.floatingBar,
+    borderRadius: 20,
+    backgroundColor: colors.bg,
+    boxShadow: shadows.bar,
   },
   summary: { flex: 1, minWidth: 0 },
   tabular: { fontVariant: ["tabular-nums"] },
@@ -105,13 +99,11 @@ const useStyles = makeStyles((colors) => ({
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    minHeight: 48,
-    paddingHorizontal: 20,
-    borderRadius: radius.pill,
-    overflow: "hidden",
-    boxShadow: shadows.button,
+    minHeight: 50,
+    paddingHorizontal: 18,
+    borderRadius: 14,
+    backgroundColor: colors.action,
   },
-  gradient: { borderRadius: radius.pill },
   pressed: { transform: [{ scale: 0.97 }] },
   inactive: { opacity: 0.55 },
 }));

@@ -21,24 +21,24 @@
   border-top: 1px solid var(--wf-border);
 }
 .rich-section.card-like {
-  padding: 16px;
-  border: 1px solid var(--wf-border);
-  border-radius: var(--wf-radius-md);
-  background: var(--wf-surface-3);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
 }
 .rich-section.card-like + .rich-section.card-like {
   padding-top: 16px;
 }
 .rich-title {
   font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-lg);
-  font-weight: 700;
-  color: var(--wf-primary);
+  font-size: var(--wf-fs-xl);
+  font-weight: 400;
+  color: var(--wf-text);
 }
 .rich-heading {
   font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-base);
-  font-weight: 700;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   color: var(--wf-text);
   margin-top: 4px;
 }
@@ -55,12 +55,12 @@
 .rich-list li::before {
   content: "";
   position: absolute;
-  left: 4px;
+  left: 2px;
   top: 0.62em;
-  width: 6px;
-  height: 6px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
-  background: var(--wf-emerald);
+  background: var(--wf-mesa-ink-off);
 }
 .rich-steps {
   display: grid;
@@ -77,20 +77,21 @@
 .rich-steps li::before {
   content: attr(data-step);
   display: grid;
-  place-items: center;
+  place-items: start;
   width: 24px;
   height: 24px;
-  border-radius: 50%;
-  background: var(--wf-mint-100);
-  color: var(--wf-green-800);
-  font-size: var(--wf-fs-xs);
-  font-weight: 700;
+  border-radius: 0;
+  background: none;
+  color: var(--wf-text-muted);
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
+  line-height: 1.4;
 }
 .rich-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px 16px;
   padding: 0;
   list-style: none;
 }
@@ -100,11 +101,11 @@
   align-items: baseline;
   max-width: 100%;
   gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--wf-surface-2);
+  padding: 0;
+  border-radius: 0;
+  background: none;
   color: var(--wf-text-2);
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
 }
 .rich-meta-label {
   flex: none;
@@ -116,17 +117,11 @@
   align-items: center;
   gap: 4px;
   padding: 0 8px;
-  border-radius: 999px;
+  border-radius: 7px;
   background: var(--wf-surface-2);
   color: var(--wf-text-muted);
   font-size: 0.85em;
-  font-weight: 600;
+  font-weight: 400;
   white-space: nowrap;
   vertical-align: baseline;
-}
-/* Dentro da bolha do usuário (fundo escuro) os realces herdam a cor clara. */
-.chat-row.user .rich-hidden,
-.chat-row.user .rich-meta li {
-  background: rgb(255 255 255 / 0.14);
-  color: inherit;
 }

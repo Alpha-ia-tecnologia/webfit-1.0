@@ -3,21 +3,15 @@ import {
   ExternalLink,
   Plus,
   Trash2,
-} from "lucide-react";
-import {
-  appointmentIcs,
-  appointmentSpeech,
-  appointmentWhen,
-  icsFileName,
-  splitAppointments,
-} from "../../lib/appointments";
+} from "../icons";
+import { appointmentSpeech, appointmentWhen, splitAppointments } from "../../lib/appointments";
 import { useApp } from "../../lib/context";
 import { localDate, localTime } from "../../lib/domain";
-import { downloadBlob } from "../../lib/storage";
 import type { Appointment } from "../../types";
 import { OverflowMenu, type MenuItem } from "../OverflowMenu";
 import { Card, Empty } from "../UI";
 import { DateBlock } from "./DateBlock";
+import { NextAppointment, useAppointmentReminder } from "./NextAppointment";
 
 /**
  * "Minhas consultas" como agenda (ESPACO-11): a próxima em destaque, as seguintes em linhas e as
@@ -25,7 +19,7 @@ import { DateBlock } from "./DateBlock";
  * calendário do aparelho. Registrar aqui não agenda nada.
  */
 export function AppointmentsCard({ onAdd }: { onAdd: () => void }) {
-  const { state, commit, notify } = useApp();
+  const { state, commit } = useApp();
   const today = localDate();
   const { next, upcoming, past } = splitAppointments(
     state.appointments,
@@ -51,15 +45,7 @@ export function AppointmentsCard({ onAdd }: { onAdd: () => void }) {
           ),
       },
     );
-  const remind = (appointment: Appointment) => {
-    downloadBlob(
-      new Blob([appointmentIcs(appointment, new Date().toISOString())], {
-        type: "text/calendar;charset=utf-8",
-      }),
-      icsFileName(appointment),
-    );
-    notify("Arquivo de agenda baixado. Abra-o para salvar o lembrete.", "info");
-  };
+  const remind = useAppointmentReminder();
   const openLink = (appointment: Appointment) =>
     window.open(appointment.url, "_blank", "noopener,noreferrer");
   const menuLabel = (a: Appointment) => `Mais ações: consulta com ${a.professional}`;
@@ -95,42 +81,12 @@ export function AppointmentsCard({ onAdd }: { onAdd: () => void }) {
         <Empty art="calendar">Nenhuma consulta registrada.</Empty>
       )}
       {next && (
-        <article className="next-appointment" aria-labelledby="next-appointment-name">
-          <p className="eyebrow">Próxima consulta</p>
-          <div className="next-appointment-main">
-            <DateBlock date={next.date} size="lg" />
-            <div className="next-appointment-text">
-              <h3 id="next-appointment-name">{next.professional}</h3>
-              <p className="next-appointment-when">
-                {appointmentWhen(next, today)}
-              </p>
-              {next.registration && <p className="hint">{next.registration}</p>}
-              <p className="sr-only">{appointmentSpeech(next)}</p>
-            </div>
-            <OverflowMenu label={menuLabel(next)} items={[removeItem(next)]} />
-          </div>
-          {next.notes && <p className="next-appointment-notes">{next.notes}</p>}
-          <div className="next-appointment-actions">
-            <a
-              className="btn btn-sm"
-              href={next.url}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <ExternalLink size={16} aria-hidden="true" />
-              Abrir link da consulta
-            </a>
-            <button
-              type="button"
-              className="btn-secondary btn-sm"
-              aria-label={`Lembrar-me: salvar a consulta com ${next.professional} na agenda`}
-              onClick={() => remind(next)}
-            >
-              <BellRing size={16} aria-hidden="true" />
-              Lembrar-me
-            </button>
-          </div>
-        </article>
+        <NextAppointment
+          appointment={next}
+          today={today}
+          kicker="Próxima consulta"
+          menu={<OverflowMenu label={menuLabel(next)} items={[removeItem(next)]} />}
+        />
       )}
       {upcoming.length > 0 && (
         <ul className="appointment-list" aria-label="Consultas seguintes">

@@ -97,7 +97,7 @@ export const questionnaire: {
     title: "Cuidados importantes",
     summary: "Antes das medidas, o que pede um cuidado especial.",
     description:
-      "Estas respostas vêm antes das medidas para o app saber o que mostrar e o que evitar. Algumas condições de saúde ajustam as metas com cuidados na alimentação; outras pedem avaliação individual antes de qualquer meta automática. Você pode preferir não informar; uma resposta omitida não é interpretada como ausência de condição.",
+      "Estas respostas vêm antes das medidas para o app saber o que mostrar e o que evitar. Com algumas condições de saúde, a meta sai mais cautelosa e vale confirmar com quem acompanha você. Você pode preferir não informar; uma resposta omitida não é interpretada como ausência de condição.",
     fields: [
       {
         key: "pregnancy",
@@ -373,9 +373,23 @@ export const questionnaire: {
         widget: "dayTimeline",
       },
       {
+        key: "morningSnackTime",
+        label: "Horário do lanche da manhã",
+        type: "time",
+        optional: true,
+        widget: "dayTimeline",
+      },
+      {
         key: "lunchTime",
         label: "Horário do almoço",
         type: "time",
+        widget: "dayTimeline",
+      },
+      {
+        key: "afternoonSnackTime",
+        label: "Horário do lanche da tarde",
+        type: "time",
+        optional: true,
         widget: "dayTimeline",
       },
       {
@@ -585,9 +599,9 @@ export const questionnaire: {
       {
         key: "consentAi",
         label:
-          "Permitir o envio de contexto à DeepSeek e/ou à OpenAI quando eu usar recursos de IA",
+          "Permitir o envio de contexto à Anthropic (Claude) quando eu usar recursos de IA",
         type: "checkbox",
-        hint: "Ao solicitar recursos de IA, suas mensagens, respostas de saúde e rotina, registros recentes e arquivos selecionados podem ser enviados à DeepSeek e/ou à OpenAI, conforme a configuração do serviço. Quando ambos estiverem configurados, a OpenAI poderá receber o mesmo conteúdo como alternativa se a DeepSeek falhar ou não aceitar o arquivo. Nome e data de nascimento são removidos do contexto estruturado; evite identificadores nos textos e arquivos. Você pode revogar esta escolha em Meu espaço.",
+        hint: "Ao solicitar recursos de IA, suas mensagens, respostas de saúde e rotina, registros recentes e arquivos selecionados podem ser enviados à Anthropic, que opera o Claude. Se o servidor ainda não estiver ligado a ela, quem recebe é a DeepSeek e/ou a OpenAI, conforme a configuração. A fala é transformada em texto pelo aparelho ou navegador; só o texto é enviado. Nome e data de nascimento são removidos do contexto estruturado; evite identificadores nos textos e arquivos. Você pode revogar esta escolha em Meu espaço.",
       },
     ],
   },

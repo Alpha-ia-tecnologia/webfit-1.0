@@ -10,28 +10,27 @@ import {
 } from "@shared/lib/treatment-stock";
 import type { InjectionMethod } from "@shared/types";
 import { AppText, Button } from "@/components/ui";
-import { makeStyles, useTheme, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize } from "@/theme/tokens";
 
-/** Opacidade do líquido e do preenchimento da caneta (o tom da medicação, suave). */
-const FILL_OPACITY = 0.35;
+/** Opacidade do líquido e do preenchimento da caneta. */
+const FILL_OPACITY = 0.6;
 const PEN_WIDTH_FACTOR = 2;
 
 /** Frasco (48 × 96) ou caneta deitada (120 × 28), parados; sem nível (canetas em gestação), só o contorno. */
 export function StockArt({ method, level, aria, size }: { method: InjectionMethod; level: number | null; aria: string; size: number }) {
-  const { scheme, colors } = useTheme();
-  const tone = themeDomainTone(scheme).medication;
+  const colors = useThemeColors();
   if (method === "frasco") {
     const liquid = vialLiquid(level ?? 0);
     const width = (size * VIAL_VIEW.width) / VIAL_VIEW.height;
     return (
       <View accessibilityRole="image" accessibilityLabel={aria} testID="stock-art">
         <Svg width={width} height={size} viewBox={`0 0 ${VIAL_VIEW.width} ${VIAL_VIEW.height}`}>
-          <Rect x={13} y={2} width={22} height={10} rx={2} fill={colors.slate400} />
-          <Rect x={17} y={12} width={14} height={8} fill={colors.slate300} />
-          <Rect x={6} y={20} width={36} height={70} rx={8} fill={colors.surface} stroke={colors.slate300} strokeWidth={2} />
+          <Rect x={13} y={2} width={22} height={10} rx={2} fill={colors.inkOff} />
+          <Rect x={17} y={12} width={14} height={8} fill={colors.border} />
+          <Rect x={6} y={20} width={36} height={70} rx={8} fill={colors.surface} stroke={colors.border} strokeWidth={2} />
           {level !== null && liquid.height > 0 ? (
-            <Rect x={9} y={liquid.y} width={30} height={liquid.height} rx={4} fill={tone.fg} fillOpacity={FILL_OPACITY} />
+            <Rect x={9} y={liquid.y} width={30} height={liquid.height} rx={4} fill={colors.waterDeep} fillOpacity={FILL_OPACITY} />
           ) : null}
         </Svg>
       </View>
@@ -44,40 +43,36 @@ export function StockArt({ method, level, aria, size }: { method: InjectionMetho
   return (
     <View accessibilityRole="image" accessibilityLabel={aria} testID="stock-art">
       <Svg width={width} height={height} viewBox={`0 0 ${PEN_STOCK_VIEW.width} ${PEN_STOCK_VIEW.height}`}>
-        <Rect x={2} y={5} width={96} height={18} rx={9} fill={colors.surface} stroke={colors.slate300} strokeWidth={2} />
+        <Rect x={2} y={5} width={96} height={18} rx={9} fill={colors.surface} stroke={colors.border} strokeWidth={2} />
         {fill > 0 ? (
-          <Rect x={PEN_STOCK_VIEW.fillX} y={9} width={fill} height={10} rx={5} fill={tone.fg} fillOpacity={FILL_OPACITY} />
+          <Rect x={PEN_STOCK_VIEW.fillX} y={9} width={fill} height={10} rx={5} fill={colors.waterDeep} fillOpacity={FILL_OPACITY} />
         ) : null}
-        <Rect x={98} y={8} width={20} height={12} rx={3} fill={colors.slate300} />
+        <Rect x={98} y={8} width={20} height={12} rx={3} fill={colors.border} />
       </Svg>
     </View>
   );
 }
 
-/** Chip neutro; a data de uso vencida é o único em âmbar (a única cor de atenção aqui). */
+/** Etiqueta neutra; a data de uso vencida é a única em amarelo. */
 function StockChip({ label, isAttention = false }: { label: string; isAttention?: boolean }) {
   const styles = useStyles();
-  const colors = useThemeColors();
   return (
     <View style={[styles.chip, isAttention && styles.chipAttention]}>
-      <AppText size={fontSize.xs} weight={700} color={isAttention ? colors.amber700 : colors.text2}>
-        {label}
-      </AppText>
+      <AppText>{label}</AppText>
     </View>
   );
 }
 
-/** Avisos do estoque (role note): neutros, com o de "usar até" vencido em âmbar. */
+/** Avisos do estoque (role note): neutros, com o de "usar até" vencido em amarelo. */
 export function StockNotices({ notices }: { notices: readonly string[] }) {
   const styles = useStyles();
-  const colors = useThemeColors();
   return (
     <>
       {notices.map((notice) => {
         const isAttention = notice === NOTICE_USE_BY_PAST;
         return (
           <View key={notice} role="note" style={[styles.note, isAttention && styles.noteAttention]}>
-            <AppText size={fontSize.sm} lineHeight={20} color={isAttention ? colors.amber700 : colors.text2}>
+            <AppText size={fontSize.md}>
               {notice}
             </AppText>
           </View>
@@ -109,10 +104,10 @@ export function StockSummary({ model, onEdit, onNew }: { model: StockModel; onEd
       <View style={styles.summaryRow}>
         <StockArt method={model.method} level={model.level} aria={model.aria} size={64} />
         <View style={styles.grow}>
-          <AppText size={fontSize.xs} weight={700} color={colors.muted}>
+          <AppText color={colors.muted}>
             {model.title}
           </AppText>
-          <AppText heading size={fontSize.md} weight={800}>
+          <AppText size={fontSize.xl}>
             {model.amount}
           </AppText>
           <StockChips model={model} />
@@ -129,7 +124,7 @@ export function StockSummary({ model, onEdit, onNew }: { model: StockModel; onEd
   );
 }
 
-/** Linha compacta da Seringa (56 px): desenho de 32 px, quantidade, o primeiro chip e "Atualizar". */
+/** Linha da Seringa: desenho de 32 px, quantidade, o primeiro chip e "Atualizar". */
 export function StockRow({ model, onEdit }: { model: StockModel; onEdit: () => void }) {
   const styles = useStyles();
   const colors = useThemeColors();
@@ -138,10 +133,10 @@ export function StockRow({ model, onEdit }: { model: StockModel; onEdit: () => v
     <View style={styles.row} testID="stock-row">
       <StockArt method={model.method} level={model.level} aria={model.aria} size={32} />
       <View style={styles.grow}>
-        <AppText size={fontSize.xs} weight={700} color={colors.muted}>
+        <AppText color={colors.muted}>
           Estoque
         </AppText>
-        <AppText size={fontSize.sm} weight={700}>
+        <AppText size={fontSize.lg}>
           {model.amount}
         </AppText>
       </View>
@@ -154,36 +149,12 @@ export function StockRow({ model, onEdit }: { model: StockModel; onEdit: () => v
 const useStyles = makeStyles((colors) => ({
   grow: { flex: 1, minWidth: 0, gap: 2 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
-  chip: {
-    paddingVertical: 3,
-    paddingHorizontal: 10,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface2,
-  },
-  chipAttention: { borderColor: colors.amberBorder, backgroundColor: colors.amber50 },
-  note: {
-    padding: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface3,
-  },
-  noteAttention: { borderColor: colors.amberBorder, backgroundColor: colors.amber50 },
-  summary: { gap: 10 },
-  summaryRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  chip: { alignSelf: "center", paddingVertical: 1, paddingHorizontal: 9, borderRadius: 8, backgroundColor: colors.surface2 },
+  chipAttention: { backgroundColor: colors.sunWash },
+  note: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.surface2 },
+  noteAttention: { backgroundColor: colors.sunWash },
+  summary: { gap: 12 },
+  summaryRow: { flexDirection: "row", alignItems: "center", gap: 14 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  row: {
-    minHeight: 56,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    backgroundColor: colors.surface,
-  },
+  row: { minHeight: 56, flexDirection: "row", alignItems: "center", flexWrap: "wrap", columnGap: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.borderSoft },
 }));

@@ -1,5 +1,5 @@
 import { useId, type ChangeEvent } from "react";
-import { Camera, Images, Keyboard, ReceiptText, Refrigerator, Sparkles } from "lucide-react";
+import { Camera, Images, Keyboard, ReceiptText, Refrigerator, Sparkles } from "../icons";
 import type { Domain } from "../../design/tokens";
 import type { PantryDraft } from "../../types";
 import { IconTile } from "../IconTile";

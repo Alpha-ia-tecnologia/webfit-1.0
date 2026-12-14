@@ -58,9 +58,12 @@ export function allergenTokens(details: string): string[] {
   return [...new Set([...words, ...singulars])];
 }
 
-/** Menções de alerta ("evite", "sem", "contém"…): o texto apenas avisa sobre o alergênico. */
+/**
+ * Menções de alerta ("evite", "sem", "contém", "traços de"…): o texto apenas avisa sobre o alergênico.
+ * "Rótulo" sozinho não entra: "inclua pasta de amendoim e leia o rótulo" ainda é sugestão.
+ */
 export const NEGATION_SOURCE =
-  "(evit|sem |em vez de|substitu|troque|n[aã]o |nunca |cont[eé]m|cuidado|aten[cç][aã]o|risco|alerg)";
+  "(evit|sem |em vez de|substitu|troque|n[aã]o |nunca |cont[eé]m|cuidado|aten[cç][aã]o|risco|alerg|presen[cç]a de|tra[cç]os de|de fora|exclu[ií]|nenhum|podem? conter)";
 const NEGATION = new RegExp(NEGATION_SOURCE, "i");
 /** Em nomes de prato, "sem amendoim" ou "livre de leite" não sugerem o alergênico. */
 const NAME_NEGATION = /(?:\bsem|\bzero|\blivre de)\s+$/;

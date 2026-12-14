@@ -11,7 +11,7 @@ import { parseChoices } from "./inputs";
  */
 type Echo = (answers: Draft) => string | null;
 
-const CAREFUL = "Tudo bem. Por cuidado, o app não vai estimar metas automáticas.";
+const CAREFUL = "Tudo bem. Por cuidado, sua meta não corta calorias.";
 /** Acima disso, a lista de alergias vira "suas alergias" para caber em uma ou duas linhas. */
 const MAX_LIST_CHARS = 60;
 const NOT_DETAILED = "Prefiro não detalhar";
@@ -67,7 +67,7 @@ function goalEcho(answers: Draft): string | null {
 const ECHOES: Record<string, Echo> = {
   sex: (a) =>
     a.sex === "nao_informado"
-      ? "Tudo bem. Metas de energia podem ser informadas por você ou por um profissional."
+      ? "Tudo bem. Sua meta sai da média entre as duas contas."
       : null,
   weightLossPen: (a) =>
     a.weightLossPen === "sim"
@@ -77,7 +77,7 @@ const ECHOES: Record<string, Echo> = {
         : null,
   pregnancy: (a) =>
     a.pregnancy === "gestacao" || a.pregnancy === "amamentacao"
-      ? "Anotado. Nesta fase o app não estima metas: vale a orientação de quem acompanha você."
+      ? "Anotado. Nesta fase sua meta não corta calorias. Confirme com quem acompanha você."
       : a.pregnancy === "nao_informado"
         ? CAREFUL
         : null,
@@ -87,7 +87,7 @@ const ECHOES: Record<string, Echo> = {
       : null,
   eatingDisorder: (a) =>
     a.eatingDisorder === "sim"
-      ? "Obrigado por confiar. Sem metas automáticas de calorias: o foco fica no seu bem-estar."
+      ? "Obrigado por confiar. Sua meta não corta calorias. Confirme com quem acompanha você."
       : a.eatingDisorder === "nao_informado"
         ? CAREFUL
         : null,

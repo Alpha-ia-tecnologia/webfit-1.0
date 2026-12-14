@@ -1,0 +1,106 @@
+/* A semana do agente: sete barras que se tocam e os ícones que trocam o assunto. */
+.week-bars {
+  --tone: var(--wf-mesa-tomato);
+  min-width: 0;
+}
+.week-bars[data-metric="water"] {
+  --tone: var(--wf-mesa-water-deep);
+}
+.week-bars[data-metric="protein"] {
+  --tone: var(--wf-mesa-protein);
+}
+.week-bars[data-metric="sleep"] {
+  --tone: var(--wf-mesa-ink);
+}
+.week-bars h4 {
+  margin: 0;
+  font-family: inherit;
+  font-size: var(--wf-fs-xl);
+  font-weight: 400;
+  line-height: 1.3;
+}
+.week-bars-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.week-bars-days button {
+  display: grid;
+  justify-items: stretch;
+  gap: 6px;
+  padding: 0;
+  font-size: var(--wf-fs-md);
+  color: var(--wf-mesa-ink-2);
+}
+.week-bars-days i {
+  display: block;
+  height: 104px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--wf-mesa-panel-2);
+}
+/* A barra cresce do chão; o dia escolhido fica cheio e os outros recuam. */
+.week-bars-days b {
+  display: block;
+  height: 100%;
+  background: var(--tone);
+  opacity: 0.42;
+  transform-origin: bottom;
+  transition:
+    transform 0.5s var(--wf-ease),
+    opacity 0.2s,
+    background-color 0.3s;
+}
+.week-bars-days [aria-pressed="true"] {
+  color: var(--wf-mesa-ink);
+}
+.week-bars-days [aria-pressed="true"] b {
+  opacity: 1;
+}
+.week-bars-days button:focus-visible {
+  outline: none;
+}
+.week-bars-days button:focus-visible i {
+  outline: 3px solid var(--wf-focus-ring);
+  outline-offset: 2px;
+}
+.week-bars-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 6px;
+}
+.week-bars-foot > div {
+  display: flex;
+  gap: 2px;
+}
+.week-bars-foot button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 11px;
+  color: var(--wf-mesa-ink-2);
+}
+.week-bars-foot button[aria-pressed="true"] {
+  background: var(--wf-mesa-panel-2);
+  color: var(--wf-mesa-ink);
+}
+.week-bars-foot p {
+  margin: 0 0 0 auto;
+  font-size: var(--wf-fs-3xl);
+  line-height: 1.1;
+  text-align: right;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.week-bars-foot small {
+  font-size: var(--wf-fs-md);
+  color: var(--wf-mesa-ink-2);
+}
+.week-bars-when {
+  display: block;
+}

@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { test, expect, type Page, type Route } from "@playwright/test";
+import { test, expect, type Locator, type Page, type Route } from "@playwright/test";
 import { stateFixture } from "../fixtures";
 import {
   EXAM_REPLY,
@@ -8,12 +8,14 @@ import {
 } from "../structured-fixtures";
 import { questionnaire } from "../../src/data/questionnaire";
 import { HABIT_SUGGESTIONS } from "../../src/data/habit-suggestions";
-import { domainTone, palette } from "../../src/design/tokens";
+import { domainTone, mesa, palette } from "../../src/design/tokens";
 import { renderExamText, type ExamResult } from "../../src/lib/exam-result";
 import { goalsFor, localDate, shiftDate, uid } from "../../src/lib/domain";
-import { fmtDayMonth, fmtNumber } from "../../src/lib/format";
+import { dateBlock } from "../../src/lib/appointments";
+import { fmtNumber } from "../../src/lib/format";
 import type { AppState, Appointment, Exam, Profile } from "../../src/types";
 import { EVOLUCAO_TITLE, SETTINGS_TAB } from "../../src/lib/copy";
+import { goTab } from "./home-nav";
 
 /**
  * Onda 3 · Lote 2 "Meu espaço": hub do perfil de saúde com editor de uma seção (ANAMNESE-X1),
@@ -69,8 +71,12 @@ async function mockAgent(page: Page, reply: unknown) {
 async function putState(page: Page, state: AppState) {
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open("webfit-personal-v1", 1);
-      req.onupgradeneeded = () => req.result.createObjectStore("state");
+      const req = indexedDB.open("webfit-personal-v1", 2);
+      req.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!req.result.objectStoreNames.contains("state")) req.result.createObjectStore("state");
+        if (!req.result.objectStoreNames.contains("files")) req.result.createObjectStore("files");
+      };
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const db = req.result;
@@ -109,10 +115,7 @@ async function seed(
 }
 
 async function openEspaco(page: Page, tab?: string) {
-  await page
-    .getByRole("navigation")
-    .getByRole("button", { name: "Meu espaço", exact: true })
-    .click();
+  await goTab(page, "Meu espaço");
   if (tab) await page.getByRole("button", { name: tab, exact: true }).click();
 }
 
@@ -120,7 +123,7 @@ async function savedState(page: Page): Promise<AppState> {
   return page.evaluate(
     () =>
       new Promise<AppState>((resolve, reject) => {
-        const req = indexedDB.open("webfit-personal-v1", 1);
+        const req = indexedDB.open("webfit-personal-v1", 2);
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
           const db = req.result;
@@ -144,17 +147,14 @@ function withProfile(change: Partial<Profile>): AppState {
   return { ...state, profile: { ...state.profile!, ...change } };
 }
 
-const hub = (page: Page) =>
-  page.getByRole("region", { name: "Perfil de saúde" });
+const hub = (page: Page) => page.getByRole("dialog", { name: "Suas respostas" });
 const hubCard = (page: Page, title: string) =>
   hub(page).getByRole("button", { name: title, exact: true });
 
-/** As 7 etapas ficam atrás da linha "Anamnese completa · 7 seções" do mosaico (conceito 11). */
+/** As 7 etapas abrem numa folha pela linha da pessoa. */
 async function openHub(page: Page) {
-  const toggle = hub(page).getByRole("button", { name: "Anamnese completa · 7 seções", exact: true });
-  await expect(toggle).toBeVisible();
-  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await page.getByRole("button", { name: /^Suas respostas/ }).click();
+  await expect(hub(page)).toBeVisible();
 }
 
 test("hub do perfil: 7 seções, respostas da etapa e editor de uma seção com prévia da meta", async ({
@@ -315,9 +315,9 @@ test("precisa de atenção: alergias como 'não sei' e medição antiga, nunca e
 }) => {
   const change = { allergies: "nao_sei", measurementDate: shiftDate(today, -90) } as const;
   await seed(page, withProfile(change));
-  const attention = hub(page).getByRole("group", { name: "Precisa de atenção" });
-  await expect(attention).toContainText("Alergias estão como “não sei”.");
-  await expect(attention).toContainText("Última medição há 90 dias.");
+  const attention = page.getByRole("list", { name: "Precisa de atenção" });
+  await expect(attention).toContainText("Confirme suas alergias");
+  await expect(attention).toContainText("Última medição há 90 dias");
   await attention.getByRole("button", { name: "Revisar alergias" }).click();
   await expect(
     page.getByRole("heading", { name: "Sua alimentação", exact: true }),
@@ -329,7 +329,7 @@ test("precisa de atenção: alergias como 'não sei' e medição antiga, nunca e
   await expect(
     page.getByRole("heading", { name: "Meu espaço", exact: true }),
   ).toBeVisible();
-  await hub(page)
+  await attention
     .getByRole("button", { name: "Registrar medidas na Evolução" })
     .click();
   await expect(
@@ -339,8 +339,8 @@ test("precisa de atenção: alergias como 'não sei' e medição antiga, nunca e
   await putState(page, withProfile({ ...change, eatingDisorder: "sim" }));
   await page.reload();
   await openEspaco(page);
-  await expect(hub(page)).toContainText("Alergias estão como “não sei”.");
-  await expect(hub(page)).not.toContainText("Última medição");
+  await expect(attention).toContainText("Confirme suas alergias");
+  await expect(attention).not.toContainText("Última medição");
 });
 
 /** Oito pesagens semanais de 76,4 a 72,4 kg terminando hoje (como em evolucao.spec). */
@@ -358,33 +358,139 @@ function withJourney(change: Partial<Profile> = {}): AppState {
   };
 }
 
-test("cartão Corpo: peso, variação neutra com linha, IMC sem categoria; menor de idade vê só o peso", async ({
-  page,
-}) => {
+test("Medidas abre a silhueta com o IMC sem categoria; menor de idade não tem medidas nem IMC", async ({ page }) => {
   await seed(page, withJourney());
-  await expect(page.getByTestId("body-weight")).toHaveText("72,4 kg");
-  // Chip neutro "−4,0 kg" (conceito 11); o "desde" segue no texto para leitor de tela.
-  await expect(page.getByTestId("body-trend")).toHaveText("−4,0 kg");
-  await expect(
-    page
-      .getByTestId("body-card")
-      .getByText(`Variação de −4 kg desde ${fmtDayMonth(shiftDate(today, -49))}, em 8 pesagens.`, {
-        exact: true,
-      }),
-  ).toBeAttached();
-  await expect(page.getByTestId("body-sparkline")).toBeVisible();
-  await expect(page.getByTestId("body-bmi")).toContainText("IMC 26,6");
-  await expect(page.getByTestId("body-height")).toHaveText("165 cm");
+  await expect(page.locator(".person")).toContainText("165 cm");
+  await page.getByRole("button", { name: "Medidas", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Medidas" });
+  await expect(sheet.getByText("IMC 26,6", { exact: true })).toBeVisible();
+  await expect(sheet).not.toContainText(/sobrepeso|obesidade|normal/i);
+  await page.keyboard.press("Escape");
 
   const minor = `${Number(today.slice(0, 4)) - 16}-01-01`;
   await putState(page, withJourney({ birthDate: minor }));
   await page.reload();
   await openEspaco(page);
-  await expect(page.getByTestId("body-weight")).toHaveText("72,4 kg");
-  await expect(page.getByTestId("body-trend")).toHaveCount(0);
-  await expect(page.getByTestId("body-sparkline")).toHaveCount(0);
-  await expect(page.getByTestId("body-bmi")).toHaveCount(0);
-  await expect(page.getByTestId("body-card")).not.toContainText("IMC");
+  await expect(page.locator(".person")).toBeVisible();
+  await expect(page.locator('[data-tool="medidas"]')).toHaveCount(0);
+  await expect(page.getByRole("main")).not.toContainText("IMC");
+});
+
+const appointment = (professional: string, days: number, time: string): Appointment => ({
+  id: uid(),
+  professional,
+  registration: "",
+  date: shiftDate(today, days),
+  time,
+  url: "https://consulta.example.com/sala",
+  notes: "",
+});
+const center = async (target: Locator) => {
+  const box = (await target.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+};
+
+test("anel das metas: puxar a alça passa energia de um macro para o outro, com Desfazer; + e as setas também salvam", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  const state = withProfile({ manualCalories: 1800, manualProtein: 135, manualCarbs: 180, manualFat: 60 });
+  await seed(page, state);
+  const goals = page.getByRole("region", { name: "Suas metas" });
+  const knob = goals.getByRole("slider", { name: "Entre proteína e carboidratos" });
+  await expect(knob).toHaveAttribute("aria-valuetext", "proteína 30%, carboidratos 40%");
+  await expect(goals.getByRole("listitem")).toHaveText([/135 g30%/, /180 g40%/, /60 g30%/]);
+
+  // Da posição de 30% para a de 40% da volta (a alça anda com o dedo, em volta do centro do anel).
+  const from = await center(knob);
+  const ring = (await goals.locator(".goal-ring > svg").boundingBox())!;
+  const middle = { x: ring.x + ring.width / 2, y: ring.y + ring.height / 2 };
+  const radius = Math.hypot(from.x - middle.x, from.y - middle.y);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (const turn of [0.33, 0.36, 0.4]) {
+    const angle = turn * 2 * Math.PI;
+    await page.mouse.move(middle.x + radius * Math.sin(angle), middle.y - radius * Math.cos(angle));
+  }
+  await expect(knob).toHaveAttribute("aria-valuetext", "proteína 40%, carboidratos 30%");
+  expect((await savedState(page)).profile?.manualProtein).toBe(135);
+  await page.mouse.up();
+  await expect.poll(async () => (await savedState(page)).profile?.manualProtein).toBe(180);
+  expect((await savedState(page)).profile).toMatchObject({ manualCalories: 1800, manualCarbs: 135, manualFat: 60 });
+  await page.getByRole("button", { name: "Desfazer", exact: true }).click();
+  await expect.poll(async () => (await savedState(page)).profile?.manualProtein).toBe(135);
+  await expect(knob).toHaveAttribute("aria-valuetext", "proteína 30%, carboidratos 40%");
+
+  // Cinco toques em + viram uma gravação só, com os macros na mesma proporção.
+  const plus = goals.getByRole("button", { name: "Mais 25 kcal" });
+  for (let i = 0; i < 4; i++) await plus.click();
+  await expect(goals.getByRole("status")).toHaveText("1.900");
+  await expect.poll(async () => (await savedState(page)).profile?.manualCalories).toBe(1900);
+  // 1 g de folga: se a máquina demora entre os toques, a conta sai em duas gravações arredondadas.
+  const scaled = (await savedState(page)).profile!;
+  expect(Math.abs(scaled.manualProtein! - 143)).toBeLessThanOrEqual(1);
+  expect(Math.abs(scaled.manualCarbs! - 190)).toBeLessThanOrEqual(1);
+  expect(Math.abs(scaled.manualFat! - 63)).toBeLessThanOrEqual(1);
+
+  // A alça entre gorduras e proteína, pelo teclado; nenhuma fatia passa do mínimo.
+  const last = goals.getByRole("slider", { name: "Entre gorduras e proteína" });
+  await last.focus();
+  await page.keyboard.press("Home");
+  await expect(last).toHaveAttribute("aria-valuenow", "10");
+  await expect.poll(async () => (await savedState(page)).profile?.manualFat).toBe(21);
+
+  // Voltar ao automático limpa tudo.
+  await goals.getByRole("button", { name: "Como calculamos?" }).click();
+  await page.getByRole("button", { name: "Voltar ao automático", exact: true }).click();
+  await expect.poll(async () => (await savedState(page)).profile?.manualCalories).toBeNull();
+});
+
+test("meta de água: deslizar nos copos salva ao soltar; com restrição de líquidos os copos não mudam", async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await seed(page, withProfile({ manualWater: 2000 }));
+  const cups = page.getByRole("slider", { name: "Meta de água" });
+  await expect(cups).toHaveAttribute("aria-valuetext", "2 L, 8 copos");
+  const box = (await cups.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.48, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, y, { steps: 3 });
+  await page.mouse.move(box.x + box.width * 0.74, y, { steps: 3 });
+  await expect(cups).toHaveAttribute("aria-valuetext", "3 L, 12 copos");
+  await page.mouse.up();
+  await expect.poll(async () => (await savedState(page)).profile?.manualWater).toBe(3000);
+  await cups.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect.poll(async () => (await savedState(page)).profile?.manualWater).toBe(2750);
+
+  await putState(page, withProfile({ manualWater: 1500, fluidRestriction: "sim" }));
+  await page.reload();
+  await openEspaco(page);
+  await expect(page.getByRole("img", { name: "Meta de água: 1,5 L, 6 copos" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: "Meta de água" })).toHaveCount(0);
+  await putState(page, withProfile({ manualWater: null, fluidRestriction: "sim" }));
+  await page.reload();
+  await openEspaco(page);
+  await expect(page.locator(".person")).toBeVisible();
+  await expect(page.locator(".water-goal")).toHaveCount(0);
+});
+
+test("o ícone da consulta mostra a data e abre a próxima; voltar dos exames devolve o foco ao atalho", async ({ page }) => {
+  const next = appointment("Dra. Próxima", 2, "10:00");
+  await seed(page, { ...stateFixture(), appointments: [next] });
+  const tool = page.locator('[data-tool="consulta"]');
+  const { day, month } = dateBlock(next.date);
+  await expect(tool).toHaveText(`${day} ${month}`);
+  await tool.click();
+  const sheet = page.getByRole("dialog", { name: "Próxima consulta" });
+  await expect(sheet).toContainText("Em 2 dias · 10:00");
+  await sheet.getByRole("button", { name: "Todas as consultas" }).click();
+  await expect(page.getByRole("heading", { name: "Exames e consultas", level: 1 })).toBeVisible();
+  await goTab(page, "Meu espaço");
+  await expect(page.getByRole("heading", { name: "Meu espaço", level: 1 })).toBeVisible();
+  await page.locator('[data-tool="exames"]').click();
+  const back = page.getByRole("button", { name: "Voltar para Meu espaço", exact: true });
+  await expect(back).toBeFocused();
+  await back.click();
+  await expect(page.locator('[data-tool="exames"]')).toBeFocused();
 });
 
 /** Exame de março já analisado (Glicose 95 mg/dL) para o histórico da Glicose. */
@@ -459,10 +565,10 @@ test("exame estruturado: contagens, grupos, régua neutra, histórico e pergunta
   await expect(glicose).toContainText("Laudo: H");
   expect(
     await glicose.locator(".biomarker-dot").evaluate((el) => getComputedStyle(el).backgroundColor),
-  ).toBe(rgb(palette.navy));
+  ).toBe(rgb(mesa.ink));
   expect(
     await glicose.locator(".biomarker-zone").evaluate((el) => getComputedStyle(el).backgroundColor),
-  ).toBe(rgb(palette.slate300));
+  ).toBe(rgb(mesa.panelLine));
   await expect(
     card.locator(".biomarker").filter({ hasText: "Triglicerídeos" }).locator(".biomarker-bar"),
   ).toHaveCount(0);
@@ -533,19 +639,6 @@ test("exame com alerta urgente mostra o aviso no cartão e não salva análise",
 test("consultas como agenda: próxima em destaque, Lembrar-me em .ics, anteriores recolhidas", async ({
   page,
 }) => {
-  const appointment = (
-    professional: string,
-    days: number,
-    time: string,
-  ): Appointment => ({
-    id: uid(),
-    professional,
-    registration: "",
-    date: shiftDate(today, days),
-    time,
-    url: "https://consulta.example.com/sala",
-    notes: "",
-  });
   const next = appointment("Dra. Próxima", 2, "10:00");
   const state = {
     ...stateFixture(),
@@ -600,7 +693,7 @@ test("preferências em lista: switches, horário de silêncio e lembretes de ág
   ).toHaveCount(1);
   await expect(
     page.getByRole("switch", {
-      name: "Permitir envio do contexto ao DeepSeek e/ou à OpenAI ao usar IA",
+      name: "Permitir envio do contexto à Anthropic (Claude) ao usar IA",
       exact: true,
     }),
   ).toBeChecked();
@@ -643,7 +736,7 @@ test("preferências em lista: switches, horário de silêncio e lembretes de ág
   ).toBe(true);
 });
 
-test("início do primeiro acesso: marca de 32 px, copos de água com Desfazer e dados numa folha", async ({
+test("início do primeiro acesso: marca de 28 px, copos de água com Desfazer e dados numa folha", async ({
   page,
 }) => {
   const aiRequests: string[] = [];
@@ -665,8 +758,8 @@ test("início do primeiro acesso: marca de 32 px, copos de água com Desfazer e 
   await expect(page.getByRole("heading", { name: "Olá, Ana." })).toBeVisible();
 
   const check = await page.locator(".starter-check").first().boundingBox();
-  expect(check?.width).toBe(32);
-  expect(check?.height).toBe(32);
+  expect(check?.width).toBe(28);
+  expect(check?.height).toBe(28);
   const habit = page.getByRole("checkbox", { name: new RegExp(HABIT_SUGGESTIONS[0].title) });
   await habit.click();
   await expect(habit).toBeChecked();
@@ -705,25 +798,14 @@ test("início do primeiro acesso: marca de 32 px, copos de água com Desfazer e 
   expect(aiRequests).toEqual([]);
 });
 
-test("metas: cuidados do perfil em chips neutros e a folha 'Cuidados do seu perfil'; nada em avaliação individual", async ({
-  page,
-}) => {
+test("cuidados do perfil num ícone, sem escrever a condição na tela; a meta sai da anamnese mesmo com cuidado", async ({ page }) => {
   await seed(
     page,
-    withProfile({
-      manualCalories: null,
-      goal: "perder",
-      conditionTags: ["hipertensao", "gordura_figado"],
-    }),
+    withProfile({ manualCalories: null, goal: "perder", conditionTags: ["hipertensao", "gordura_figado"] }),
   );
-  const card = page.locator(".goals-card");
-  const chips = card.getByRole("group", { name: "Cuidados do seu perfil" });
-  await expect(chips.getByRole("button")).toHaveText(["Pressão alta", "Fígado", "Cuidados"]);
-  await expect(chips).not.toContainText(/\d/);
-  // Chips de 32 px, sem caixa de lista.
-  const chip = chips.getByRole("button", { name: "Fígado", exact: true });
-  expect(Math.round((await chip.boundingBox())?.height ?? 0)).toBe(32);
-  await chip.click();
+  const facts = page.getByTestId("space-facts");
+  await expect(facts).not.toContainText(/pressão|fígado/i);
+  await facts.getByRole("button", { name: "Cuidados do seu perfil", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Cuidados do seu perfil" });
   await expect(sheet.getByRole("listitem")).toHaveText([
     /^Pressão alta Prefira comida caseira/,
@@ -734,10 +816,12 @@ test("metas: cuidados do perfil em chips neutros e a folha 'Cuidados do seu perf
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
 
-  // Condição que pede avaliação individual: aviso calmo, sem metas automáticas e sem cuidados.
+  // Doença renal: a meta sai da anamnese, com o cuidado num ícone.
   await putState(page, withProfile({ manualCalories: null, conditionTags: ["doenca_renal"] }));
   await page.reload();
   await openEspaco(page);
-  await expect(card.locator(".goals-calm")).toContainText("avaliação individual");
-  await expect(card.getByTestId("care-chips")).toHaveCount(0);
+  const goals = page.getByRole("region", { name: "Suas metas" });
+  await expect(goals).toContainText(/[\d.]+\s*kcal/);
+  await expect(goals).not.toContainText(/avaliação individual|rena[li]/i);
+  await expect(facts.getByRole("button", { name: "Cuidados do seu perfil", exact: true })).toBeVisible();
 });

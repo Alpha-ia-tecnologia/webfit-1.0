@@ -4,7 +4,7 @@ import { FIGURE_VIEWBOX, SPOT_POINTS } from "@shared/components/injecao/bodyView
 import { SIDES } from "@shared/lib/injection";
 import { SITE_FACE } from "@shared/lib/rotation";
 import type { InjectionSide, InjectionSite } from "@shared/types";
-import { ART, ART_TONE } from "./art-colors";
+import { useThemeColors } from "@/theme/theme";
 import { FigureOutline } from "./body-map";
 
 const WIDTH = 28;
@@ -13,16 +13,17 @@ const HEIGHT = 40;
 const DOT_RADIUS = 5;
 
 /**
- * Pictograma decorativo do ponto (28 × 40): a face do local e o ponto em violeta; sem lado conhecido,
- * os dois pontos do local vazados. Nunca usa o cinza dos pontos do mapa de rodízio.
+ * Pictograma decorativo do ponto (28 × 40): a face do local e o ponto em tinta; sem lado conhecido,
+ * os dois pontos do local vazados.
  */
 export function SitePictogram({ site, side }: { site: InjectionSite; side: InjectionSide | null }) {
+  const colors = useThemeColors();
   return (
     <View aria-hidden importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
       <Svg viewBox={FIGURE_VIEWBOX} width={WIDTH} height={HEIGHT}>
         <FigureOutline face={SITE_FACE[site]} />
         {side ? (
-          <Circle cx={SPOT_POINTS[site][side].cx} cy={SPOT_POINTS[site][side].cy} r={DOT_RADIUS} fill={ART.violet600} />
+          <Circle cx={SPOT_POINTS[site][side].cx} cy={SPOT_POINTS[site][side].cy} r={DOT_RADIUS} fill={colors.text} />
         ) : (
           SIDES.map(({ key }) => (
             <Circle
@@ -30,8 +31,8 @@ export function SitePictogram({ site, side }: { site: InjectionSite; side: Injec
               cx={SPOT_POINTS[site][key].cx}
               cy={SPOT_POINTS[site][key].cy}
               r={DOT_RADIUS}
-              fill={ART_TONE.medication.border}
-              stroke={ART.violet600}
+              fill={colors.bg}
+              stroke={colors.text}
               strokeWidth={1.5}
             />
           ))

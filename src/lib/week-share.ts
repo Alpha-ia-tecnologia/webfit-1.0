@@ -16,7 +16,7 @@ export interface WeekShare {
   fileName: string;
   title: typeof SHARE_TITLE;
   range: string;
-  tiles: { label: string; value: string; detail: string | null }[];
+  tiles: { key: RecapTileKey; label: string; value: string; detail: string | null }[];
   winsTitle: string;
   wins: string[];
   footer: typeof SHARE_FOOTER;
@@ -38,7 +38,7 @@ export function weekShare(recap: WeekRecap): WeekShare {
     fileName: `webfit-semana-${recap.week.start}.png`,
     title: SHARE_TITLE,
     range,
-    tiles: tiles.map(({ label, value, detail }) => ({ label, value, detail })),
+    tiles: tiles.map(({ key, label, value, detail }) => ({ key, label, value, detail })),
     winsTitle,
     wins,
     footer: SHARE_FOOTER,

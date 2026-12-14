@@ -11,7 +11,7 @@
 }
 .symptom-rows {
   display: grid;
-  gap: 4px;
+  gap: 0;
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
@@ -21,15 +21,17 @@
   flex-wrap: wrap;
   align-items: center;
   column-gap: 8px;
-  padding: 2px 4px 2px 12px;
-  border-radius: var(--wf-radius-md);
-  background: var(--wf-surface-2);
+  padding: 2px 0;
+  border-radius: 0;
+  background: none;
+  min-height: 52px;
+  border-top: 1px solid var(--wf-border-soft);
 }
 .symptom-name {
   flex: 1 1 64px;
   min-width: 0;
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   color: var(--wf-text);
 }
 .symptom-dots {
@@ -43,37 +45,37 @@
   border-radius: 50%;
 }
 .symptom-dot > i {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 2px var(--wf-slate-300);
+  box-shadow: inset 0 0 0 1.5px var(--wf-mesa-ink-off);
   transition: background 0.15s;
 }
 .symptom-dot.is-on > i {
-  background: var(--wf-slate-700);
-  box-shadow: inset 0 0 0 2px var(--wf-slate-700);
+  background: var(--wf-text);
+  box-shadow: none;
 }
 .symptom-dot:focus-visible {
-  outline: 2px solid var(--wf-green-700);
+  outline: 2px solid var(--wf-focus-ring);
   outline-offset: -2px;
 }
 .symptom-word {
   min-width: 68px;
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
+  font-size: var(--wf-fs-base);
+  font-weight: 400;
   color: var(--wf-text-muted);
 }
 .symptom-strong {
   display: grid;
   gap: 4px;
   margin-top: 4px;
-  padding: 12px;
+  padding: 14px 16px;
   border-radius: var(--wf-radius-md);
-  border: 1px solid var(--wf-border);
-  background: var(--wf-surface-2);
-  font-size: var(--wf-fs-sm);
+  border: 0;
+  background: var(--wf-mesa-sun-wash);
+  font-size: var(--wf-fs-md);
   line-height: 1.5;
-  color: var(--wf-text-2);
+  color: var(--wf-text);
 }
 .symptom-strong strong {
   color: var(--wf-text);
@@ -93,9 +95,9 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: var(--wf-surface-3);
-  color: var(--wf-text-2);
-  box-shadow: inset 0 0 0 1px var(--wf-border);
+  background: var(--wf-surface-2);
+  color: var(--wf-text);
+  box-shadow: none;
 }
 .symptom-mini {
   display: inline-flex;
@@ -105,53 +107,35 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px var(--wf-slate-400);
+  box-shadow: inset 0 0 0 1px var(--wf-mesa-ink-2);
 }
 .symptom-mini > i.is-on {
-  background: var(--wf-slate-700);
+  background: var(--wf-text);
   box-shadow: none;
 }
 
-/* ---------- Diário: "Como ficou?" sob a refeição ---------- */
-.diary-meal-row:has(> .diary-satiety) {
-  flex-wrap: wrap;
-  row-gap: 0;
-}
+/* ---------- Diário: "Como ficou?" sob a refeição, à vista com a linha fechada ---------- */
 .diary-satiety {
-  flex: 0 0 100%;
-  display: flex;
-  align-items: center;
+  margin-top: -8px;
+}
+.satiety-ask,
+.satiety-chip {
   min-height: 44px;
-  padding: 0 8px 4px 64px;
+  padding: 0;
+  border-radius: 10px;
+  color: var(--wf-text);
+  font-size: var(--wf-fs-md);
+  text-align: left;
 }
 .satiety-ask {
-  min-height: 44px;
-  font-size: var(--wf-fs-sm);
-}
-.satiety-chip {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 4px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--wf-border);
-  background: var(--wf-surface-2);
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
-  color: var(--wf-text-2);
-}
-.satiety-chip:hover {
-  border-color: var(--wf-slate-300);
+  text-decoration: underline;
+  text-decoration-color: var(--wf-mesa-ink-off);
+  text-underline-offset: 4px;
 }
 .satiety-ask:focus-visible,
 .satiety-chip:focus-visible {
-  outline: 2px solid var(--wf-green-700);
-  outline-offset: 2px;
-}
-@media (max-width: 359px) {
-  .diary-satiety {
-    padding-left: 8px;
-  }
+  outline: 3px solid var(--wf-focus-ring);
+  outline-offset: 0;
 }
 .satiety-options {
   display: grid;
@@ -159,18 +143,18 @@
   margin-top: 12px;
 }
 .satiety-options button {
-  min-height: 48px;
+  min-height: 52px;
   padding: 10px 16px;
-  border-radius: var(--wf-radius-md);
-  border: 1px solid var(--wf-border);
-  background: var(--wf-surface);
-  font-size: var(--wf-fs-md);
-  font-weight: 600;
+  border-radius: 14px;
+  border: 0;
+  background: var(--wf-surface-2);
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   text-align: left;
   color: var(--wf-text);
 }
 .satiety-options button:hover {
-  background: var(--wf-surface-2);
+  background: var(--wf-mesa-wash);
 }
 .satiety-options button[aria-pressed="true"] {
   border-color: var(--wf-accent-fill);
@@ -180,7 +164,7 @@
 .satiety-clear {
   min-height: 44px;
   margin-top: 8px;
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
 }
 
 /* ---------- Evolução: "Seu ciclo" ---------- */
@@ -209,16 +193,16 @@
 }
 .cycle-grid thead th {
   padding: 0 0 4px;
-  font-size: var(--wf-fs-2xs);
-  font-weight: 700;
+  font-size: var(--wf-fs-sm);
+  font-weight: 400;
   text-align: center;
   color: var(--wf-text-muted);
   font-variant-numeric: tabular-nums;
 }
 .cycle-grid tbody th {
   padding: 2px 6px 2px 0;
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
+  font-size: var(--wf-fs-base);
+  font-weight: 400;
   line-height: 1.25;
   text-align: left;
   overflow-wrap: anywhere;
@@ -241,23 +225,23 @@
 }
 .cg-cell.is-l0 {
   background: transparent;
-  box-shadow: inset 0 0 0 1px var(--wf-border);
+  box-shadow: inset 0 0 0 1px var(--wf-border-soft);
 }
 .cg-cell.is-l1 {
-  background: var(--wf-slate-200);
+  background: color-mix(in srgb, var(--wf-mesa-ink) 18%, var(--wf-bg));
 }
 .cg-cell.is-l2 {
-  background: var(--wf-slate-400);
+  background: color-mix(in srgb, var(--wf-mesa-ink) 48%, var(--wf-bg));
 }
 .cg-cell.is-l3 {
-  background: var(--wf-slate-700);
+  background: var(--wf-mesa-ink);
 }
 .cg-dot {
   display: block;
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--wf-slate-700);
+  background: var(--wf-mesa-ink);
 }
 .cg-cell.is-l2 .cg-dot,
 .cg-cell.is-l3 .cg-dot {
@@ -269,8 +253,8 @@
   align-items: center;
   gap: 4px;
   margin: 0;
-  font-size: var(--wf-fs-2xs);
-  font-weight: 600;
+  font-size: var(--wf-fs-sm);
+  font-weight: 400;
   color: var(--wf-text-muted);
 }
 .cycle-grid-legend .cg-cell {

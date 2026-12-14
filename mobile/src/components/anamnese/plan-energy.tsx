@@ -1,22 +1,21 @@
-import { LinearGradient as FillGradient } from "expo-linear-gradient";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { View, useWindowDimensions } from "react-native";
-import Svg, { Circle, Defs, LinearGradient, Path, Stop } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 import { ringSegments } from "@shared/lib/charts";
 import { fmtNumber } from "@shared/lib/format";
+import { penEffect, penEffectText } from "@shared/lib/pen-effect";
 import { HABITS_TEXT, planCascade, planRingAria, PLATE_ARIA, PLATE_TEXT, strategyLabel, type CascadeRow, type PlanVariant } from "@shared/lib/plan-reveal";
 import { macroShares, type MacroShare } from "@shared/lib/space";
 import type { Goals, Profile } from "@shared/types";
 import { circlePath } from "@/components/hoje/ring-path";
-import { AppText, Disclosure, Notice, Pill } from "@/components/ui";
+import { AppText, Disclosure, Notice } from "@/components/ui";
+import { Phosphor } from "@/components/ui/icons";
 import { makeStyles, useTheme, useThemeColors } from "@/theme/theme";
-import { fontSize, gradients, horizontal, radius, shadows, themeMacroColor } from "@/theme/tokens";
+import { fontSize, themeMacroColor } from "@/theme/tokens";
 
 /** Até esta largura o anel fica sobre a coluna de gasto × meta, e água e dia ficam um embaixo do outro. */
 export const PLAN_NARROW_WIDTH = 360;
 const RING_SIZE = 112;
-const RING_RADIUS = 50;
-const RING_STROKE = 12;
 /** Prato de referência (.plan-plate do web: o MiniPlate de 48 desenhado em 72 px, sem legenda). */
 const PLATE_VIEW = 48;
 const PLATE_SIZE = 72;
@@ -39,34 +38,32 @@ const HIDDEN = {
 const kcalOf = (value: string) => Number(value.replace(/\D/g, "")) || 0;
 
 /**
- * Corpo do plano (PlanBody do web): completo (anel da meta, gasto × meta, macros e "Como calculamos"),
+ * Corpo do plano (PlanBody do web): completo (meta, gasto × meta, macros e "Como calculamos"),
  * prato (sem calorias: prato de referência e macros em gramas) ou de hábitos (sem números).
  */
 export function PlanBody({ profile, goals, variant }: { profile: Profile; goals: Goals; variant: PlanVariant }) {
   const styles = useStyles();
-  const colors = useThemeColors();
   if (variant === "habitos")
     return (
       <Notice>
         <View style={styles.habits}>
-          <AppText size={fontSize.sm} lineHeight={22} color={colors.green800}>
+          <AppText size={fontSize.md}>
             {HABITS_TEXT}
           </AppText>
           {goals.reason ? (
-            <AppText size={fontSize.sm} lineHeight={22} color={colors.green800}>
+            <AppText size={fontSize.md}>
               {goals.reason}
             </AppText>
           ) : null}
         </View>
       </Notice>
     );
-  if (variant === "prato") return <PlateCard goals={goals} />;
+  if (variant === "prato") return <PlateCard profile={profile} goals={goals} />;
   return <EnergyCard profile={profile} goals={goals} />;
 }
 
 function EnergyCard({ profile, goals }: { profile: Profile; goals: Goals }) {
   const styles = useStyles();
-  const colors = useThemeColors();
   const isNarrow = useWindowDimensions().width <= PLAN_NARROW_WIDTH;
   const cascade = planCascade(profile, goals);
   const visible = cascade?.filter((row) => row.key !== "basal") ?? [];
@@ -80,9 +77,7 @@ function EnergyCard({ profile, goals }: { profile: Profile; goals: Goals }) {
         <EnergyRing calories={goals.calories ?? 0} />
         <View style={[styles.side, isNarrow && styles.sideNarrow]}>
           {strategy ? (
-            <Pill tone="food" size="sm">
-              {strategy}
-            </Pill>
+            <AppText size={fontSize.md}>{strategy}</AppText>
           ) : null}
           {visible.length > 0 ? (
             <View testID="plan-cascade" role="list" aria-label="Como chegamos à meta" style={styles.cascade}>
@@ -93,6 +88,7 @@ function EnergyCard({ profile, goals }: { profile: Profile; goals: Goals }) {
           ) : null}
         </View>
       </View>
+      <PenNote profile={profile} hideCalories={false} />
       {shares ? (
         <View style={styles.macroBlock}>
           <MacroBar shares={shares} />
@@ -104,18 +100,18 @@ function EnergyCard({ profile, goals }: { profile: Profile; goals: Goals }) {
       {basal || goals.note ? (
         <Disclosure title="Como calculamos">
           {cascade?.map((row) => (
-            <AppText key={row.key} size={fontSize.sm} lineHeight={21} color={colors.text2}>
-              <AppText size={fontSize.sm} weight={700} lineHeight={21} color={colors.text2}>
+            <AppText key={row.key} size={fontSize.md}>
+              <AppText size={fontSize.md}>
                 {row.label}
               </AppText>
               {`: ${row.value}, ${row.detail}.`}
             </AppText>
           ))}
-          <AppText size={fontSize.sm} lineHeight={21} color={colors.text2}>
+          <AppText size={fontSize.md}>
             {goals.source}
           </AppText>
           {goals.note ? (
-            <AppText size={fontSize.sm} lineHeight={21} color={colors.text2}>
+            <AppText size={fontSize.md}>
               {goals.note}
             </AppText>
           ) : null}
@@ -125,58 +121,39 @@ function EnergyCard({ profile, goals }: { profile: Profile; goals: Goals }) {
   );
 }
 
-/** Anel de 112 px sempre cheio (é a meta), em degradê verde → azul, com a meta no centro. */
+/** Disco com a meta no centro. */
 function EnergyRing({ calories }: { calories: number }) {
   const styles = useStyles();
   const colors = useThemeColors();
-  const gradientId = `plan-ring-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  const center = RING_SIZE / 2;
   return (
     <View testID="plan-ring" accessible accessibilityRole="image" accessibilityLabel={planRingAria(calories)} style={styles.ring}>
-      <Svg width={RING_SIZE} height={RING_SIZE} viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`}>
-        <Defs>
-          {/* O web gira o círculo (e o degradê) em −90°: verde embaixo à direita, azul em cima à esquerda. */}
-          <LinearGradient id={gradientId} x1="1" y1="1" x2="0" y2="0">
-            <Stop offset="0" stopColor={colors.green500} />
-            <Stop offset="1" stopColor={colors.sky500} />
-          </LinearGradient>
-        </Defs>
-        <Circle cx={center} cy={center} r={RING_RADIUS} fill="none" stroke={`url(#${gradientId})`} strokeWidth={RING_STROKE} />
-      </Svg>
-      <View {...HIDDEN} style={styles.ringCenter}>
-        <AppText heading size={fontSize["3xl"]} weight={800} tracking={-0.03} lineHeight={fontSize["3xl"]} style={styles.tabular}>
-          {fmtNumber(calories)}
-        </AppText>
-        <AppText size={fontSize.xs} weight={600} lineHeight={19} color={colors.muted} style={styles.ringCaption}>
-          kcal por dia
-        </AppText>
-      </View>
+      <AppText {...HIDDEN} heading size={fontSize["3xl"]} style={styles.tabular}>
+        {fmtNumber(calories)}
+      </AppText>
+      <AppText {...HIDDEN} size={fontSize.sm} color={colors.muted}>
+        kcal por dia
+      </AppText>
     </View>
   );
 }
 
-/** "Gasto estimado" (barra cinza) e "Sua meta" (barra em degradê), na escala do maior dos dois. */
+/** "Gasto estimado" (barra cinza) e "Sua meta", na escala do maior dos dois. */
 function EnergyRow({ row, scale }: { row: CascadeRow; scale: number }) {
   const styles = useStyles();
-  const colors = useThemeColors();
   const kcal = kcalOf(row.value);
   const width = `${Math.min(100, Math.max(0, (kcal / scale) * 100))}%` as const;
   return (
     <View role="listitem" accessible accessibilityLabel={`${row.label}: ${fmtNumber(kcal)} kcal`} style={styles.row}>
       <View style={styles.rowHead}>
-        <AppText size={fontSize.xs} lineHeight={19} color={colors.text2} numberOfLines={1} style={styles.shrink}>
+        <AppText size={fontSize.base} numberOfLines={1} style={styles.shrink}>
           {row.label}
         </AppText>
-        <AppText size={fontSize.sm} weight={800} lineHeight={21} style={styles.tabular}>
+        <AppText size={fontSize.md} style={styles.tabular}>
           {fmtNumber(kcal)}
         </AppText>
       </View>
       <View style={styles.track}>
-        {row.key === "meta" ? (
-          <FillGradient colors={gradients.brand} start={horizontal.start} end={horizontal.end} style={[styles.fill, { width }]} />
-        ) : (
-          <View style={[styles.fill, styles.fillGasto, { width }]} />
-        )}
+        <View style={[styles.fill, row.key === "meta" ? styles.fillGoal : styles.fillGasto, { width }]} />
       </View>
     </View>
   );
@@ -213,18 +190,18 @@ function PlanMacroColumns({ shares, showPercent }: { shares: MacroShare[]; showP
           <View key={share.key} role="listitem" accessible accessibilityLabel={`${share.label}: ${value} g${percent}`} style={styles.column}>
             <View style={styles.columnLabel}>
               <View style={[styles.dot, { backgroundColor: macroColor[share.key] }]} />
-              <AppText size={fontSize.xs} weight={600} lineHeight={19} color={colors.text2} numberOfLines={1} style={styles.shrink}>
+              <AppText size={fontSize.base} numberOfLines={1} style={styles.shrink}>
                 {share.label}
               </AppText>
             </View>
-            <AppText heading size={fontSize.xl} weight={800} tracking={-0.02} lineHeight={32} numberOfLines={1} style={styles.tabular}>
+            <AppText heading size={fontSize["2xl"]} numberOfLines={1} style={styles.tabular}>
               {value}
-              <AppText size={fontSize.xs} weight={500} tracking={0} color={colors.muted}>
+              <AppText size={fontSize.sm} color={colors.muted}>
                 {isStacked ? " g" : ` g${percent}`}
               </AppText>
             </AppText>
             {isStacked ? (
-              <AppText size={fontSize.xs} weight={500} lineHeight={16} color={colors.muted} style={styles.stackedPercent}>
+              <AppText size={fontSize.sm} color={colors.muted} style={styles.stackedPercent}>
                 {`${share.percent}%`}
               </AppText>
             ) : null}
@@ -236,18 +213,17 @@ function PlanMacroColumns({ shares, showPercent }: { shares: MacroShare[]; showP
 }
 
 /** "Ocultar números de calorias": prato de referência e macros só em gramas, sem kcal nem %. */
-function PlateCard({ goals }: { goals: Goals }) {
+function PlateCard({ profile, goals }: { profile: Profile; goals: Goals }) {
   const styles = useStyles();
-  const colors = useThemeColors();
   const shares = macroShares(goals);
   return (
-    <View style={[styles.card, styles.plateCard]}>
+    <View style={styles.card}>
       <View testID="plan-plate" accessible accessibilityRole="image" accessibilityLabel={PLATE_ARIA} style={styles.plate}>
         {/* A View segura os 72 px: um <svg> solto encolhe ao lado do texto no export web. */}
         <View style={styles.plateArt}>
           <PlatePie />
         </View>
-        <AppText size={fontSize.sm} lineHeight={20} color={colors.text2} style={styles.shrink}>
+        <AppText size={fontSize.md} style={styles.shrink}>
           {PLATE_TEXT}
         </AppText>
       </View>
@@ -256,6 +232,24 @@ function PlateCard({ goals }: { goals: Goals }) {
           <PlanMacroColumns shares={shares} showPercent={false} />
         </View>
       ) : null}
+      <PenNote profile={profile} hideCalories />
+    </View>
+  );
+}
+
+/** O que a caneta mudou na meta: menos calorias, mais proteína (PenNote do web). */
+function PenNote({ profile, hideCalories }: { profile: Profile; hideCalories: boolean }) {
+  const styles = useStyles();
+  const colors = useThemeColors();
+  const effect = penEffect(profile);
+  const text = effect && penEffectText(effect, hideCalories);
+  if (!text) return null;
+  return (
+    <View style={styles.pen} testID="plan-pen">
+      <Phosphor name="syringe" size={24} color={colors.text} />
+      <AppText size={fontSize.md} style={styles.shrink}>
+        {text}
+      </AppText>
     </View>
   );
 }
@@ -266,11 +260,10 @@ function PlatePie() {
   const macroColor = themeMacroColor(scheme);
   const arcs = ringSegments(PLATE_RADIUS, 3, PLATE_GAP);
   const d = circlePath(PLATE_VIEW / 2, PLATE_RADIUS);
-  // Vegetais em verde-escuro: o verde 500 é a cor da proteína.
   const strokes = [colors.plateVeg, macroColor.protein, macroColor.carbs];
   return (
     <Svg width={PLATE_SIZE} height={PLATE_SIZE} viewBox={`0 0 ${PLATE_VIEW} ${PLATE_VIEW}`}>
-      <Circle cx={PLATE_VIEW / 2} cy={PLATE_VIEW / 2} r={PLATE_RIM} fill={colors.surface2} stroke={colors.border} strokeWidth={1.5} />
+      <Circle cx={PLATE_VIEW / 2} cy={PLATE_VIEW / 2} r={PLATE_RIM} fill={colors.surface2} />
       {strokes.map((stroke, i) => (
         <Path
           key={stroke + i}
@@ -289,47 +282,39 @@ function PlatePie() {
 const useStyles = makeStyles((colors) => ({
   habits: { gap: 8 },
   // .plan-energy: superfície, raio 24, sombra de flutuação
-  card: {
-    gap: 16,
-    paddingTop: 18,
-    paddingHorizontal: 16,
-    paddingBottom: 16,
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    boxShadow: shadows.float,
-  },
-  plateCard: { gap: 14 },
+  card: { gap: 16 },
+
   top: {
     flexDirection: "row",
     alignItems: "center",
     gap: 16,
     paddingBottom: 16,
     borderBottomWidth: 1,
-    borderStyle: "dashed",
-    borderBottomColor: colors.border,
+    borderBottomColor: colors.borderSoft,
   },
   topNarrow: { flexDirection: "column" },
   side: { flex: 1, minWidth: 0, alignItems: "flex-start", gap: 12 },
   sideNarrow: { flex: 0, alignSelf: "stretch" },
-  ring: { width: RING_SIZE, height: RING_SIZE, alignItems: "center", justifyContent: "center" },
-  ringCenter: { position: "absolute", alignItems: "center" },
-  ringCaption: { marginTop: 4 },
+  ring: { width: RING_SIZE, height: RING_SIZE, alignItems: "center", justifyContent: "center", borderRadius: RING_SIZE / 2, backgroundColor: colors.surface2 },
+
   cascade: { alignSelf: "stretch", gap: 10 },
   row: { gap: 6 },
   rowHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 },
-  track: { height: 6, borderRadius: radius.pill, overflow: "hidden", backgroundColor: colors.surface2 },
-  fill: { height: "100%", borderRadius: radius.pill },
-  fillGasto: { backgroundColor: colors.slate300 },
+  track: { height: 4, borderRadius: 2, overflow: "hidden", backgroundColor: colors.surface2 },
+  fill: { height: "100%", borderRadius: 2 },
+  fillGasto: { backgroundColor: colors.inkOff },
   macroBlock: { gap: 12 },
-  macroBar: { flexDirection: "row", gap: 4, height: 10 },
-  macroSegment: { flexBasis: 0, borderRadius: radius.pill },
+  macroBar: { flexDirection: "row", gap: 4, height: 6 },
+  macroSegment: { flexBasis: 0, borderRadius: 3 },
   columns: { flexDirection: "row", gap: COLUMN_GAP },
   column: { flex: 1, minWidth: 0, gap: 4 },
-  stackedPercent: { marginTop: -6 },
+  stackedPercent: { marginTop: -4 },
   columnLabel: { flexDirection: "row", alignItems: "center", gap: 6 },
-  dot: { width: 10, height: 10, borderRadius: 5, flexShrink: 0 },
+  dot: { width: 8, height: 8, borderRadius: 4, flexShrink: 0 },
   plate: { flexDirection: "row", alignItems: "center", gap: 14 },
+  pen: { flexDirection: "row", alignItems: "center", gap: 10 },
   plateArt: { width: PLATE_SIZE, height: PLATE_SIZE, flexShrink: 0 },
   shrink: { flexShrink: 1, minWidth: 0 },
   tabular: { fontVariant: ["tabular-nums"] },
+  fillGoal: { backgroundColor: colors.tomato },
 }));

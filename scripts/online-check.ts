@@ -40,8 +40,12 @@ async function check(name: string, fn: () => Promise<void>) {
 async function putState(page: Page, value: unknown) {
   await page.evaluate(async (state) => {
     await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open("webfit-personal-v1", 1);
-      req.onupgradeneeded = () => req.result.createObjectStore("state");
+      const req = indexedDB.open("webfit-personal-v1", 2);
+      req.onupgradeneeded = () => {
+        // v2 (src/lib/storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!req.result.objectStoreNames.contains("state")) req.result.createObjectStore("state");
+        if (!req.result.objectStoreNames.contains("files")) req.result.createObjectStore("files");
+      };
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const tx = req.result.transaction("state", "readwrite");
@@ -60,8 +64,12 @@ async function savedState(page: Page): Promise<{ userId: string } | undefined> {
   return page.evaluate(
     () =>
       new Promise<{ userId: string } | undefined>((resolve, reject) => {
-        const req = indexedDB.open("webfit-personal-v1", 1);
-        req.onupgradeneeded = () => req.result.createObjectStore("state");
+        const req = indexedDB.open("webfit-personal-v1", 2);
+        req.onupgradeneeded = () => {
+          // v2 (src/lib/storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+          if (!req.result.objectStoreNames.contains("state")) req.result.createObjectStore("state");
+          if (!req.result.objectStoreNames.contains("files")) req.result.createObjectStore("files");
+        };
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
           const get = req.result.transaction("state").objectStore("state").get("current");

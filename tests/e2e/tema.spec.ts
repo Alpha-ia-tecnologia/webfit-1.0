@@ -4,23 +4,23 @@ import { localDate, mealTotals, shiftDate, uid } from "../../src/lib/domain";
 import { diarySchema, type AppState, type DiaryEntry, type FoodItem } from "../../src/types";
 import { contrastIssues } from "./contrast";
 import { EVOLUCAO_TITLE, SETTINGS_TAB } from "../../src/lib/copy";
+import { goTab, openQuick, openRest, openTool } from "./home-nav";
 
 /**
  * Onda 3 · Lote 4 · HOJE-X2: tema escuro no web. "Sistema" segue o aparelho só com CSS; "Claro" e
  * "Escuro" (Meu espaço › Preferências e dados › Aparência) fixam o tema neste aparelho. O escuro
  * não pode criar falha de contraste que o claro não tenha, nem pintar de vermelho meta passada ou
  * dose atrasada; a seringa continua sobre papel claro. Relógio fixo às 13:00 de hoje.
+ *
+ * Todas as telas têm a mesma página: branca no claro, verde bem escuro no escuro, com o cabeçalho cheio na mesma cor.
  */
 const today = localDate();
 const DARK = {
-  bg: "rgb(11, 18, 32)",
-  surface: "rgb(17, 26, 43)",
-  header: "rgba(17, 26, 43, 0.85)",
   danger: "rgb(251, 113, 133)",
-  medication: "rgb(196, 181, 253)",
   paper: "rgb(230, 237, 247)",
 };
-const LIGHT = { bg: "rgb(246, 248, 251)", surface: "rgb(255, 255, 255)", header: "rgba(255, 255, 255, 0.85)" };
+/** Página e tinta nos dois temas. */
+const TABLE = { light: "rgb(255, 255, 255)", dark: "rgb(16, 32, 26)", darkInk: "rgb(240, 246, 242)" };
 
 type Raw = Record<string, unknown>;
 
@@ -129,8 +129,12 @@ async function seed(page: Page, state: AppState) {
   ).toBeVisible();
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open("webfit-personal-v1", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("state");
+      const request = indexedDB.open("webfit-personal-v1", 2);
+      request.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!request.result.objectStoreNames.contains("state")) request.result.createObjectStore("state");
+        if (!request.result.objectStoreNames.contains("files")) request.result.createObjectStore("files");
+      };
       request.onsuccess = () => {
         const db = request.result;
         const tx = db.transaction("state", "readwrite");
@@ -153,35 +157,44 @@ const themeAttr = (page: Page) =>
   page.evaluate(() => document.documentElement.getAttribute("data-theme"));
 const backgroundOf = (page: Page, selector: string) =>
   page.locator(selector).first().evaluate((el) => getComputedStyle(el).backgroundColor);
-/** Cabeçalho sem barra no topo (fundo da página); depois de rolar, o vidro do tema, a mesma cor de antes. */
-async function expectHeaderGlass(page: Page, glass: string) {
-  await expect.poll(() => backgroundOf(page, ".app-header")).toBe("rgba(0, 0, 0, 0)");
-  await page.evaluate(() => window.scrollTo(0, 400));
-  await expect(page.locator(".app-header.is-scrolled")).toHaveCount(1);
-  // A troca tem transição curta: espera a cor assentar.
-  await expect.poll(() => backgroundOf(page, ".app-header")).toBe(glass);
+async function openEvolution(page: Page) {
+  await goTab(page, "Evolução");
+  await expect(page.getByRole("heading", { name: EVOLUCAO_TITLE, level: 1 })).toBeVisible();
+  await expect(page.locator(".stage")).toBeVisible();
+}
+/** O cabeçalho é da cor da tela, cheio: o que rola por baixo não se mistura com a data. */
+async function expectSolidHeader(page: Page, table: string) {
+  // As telas cabem quase inteiras em 720 px: com menos altura elas rolam e o cabeçalho encolhe.
+  await page.setViewportSize({ width: 1280, height: 480 });
+  expect(await bodyBackground(page)).toBe(table);
+  // A troca de tela volta a página ao topo depois de montar: rola de novo até o cabeçalho perceber.
+  await expect(async () => {
+    await page.evaluate(() => window.scrollTo(0, 400));
+    await expect(page.locator(".app-header.is-scrolled")).toHaveCount(1, { timeout: 500 });
+  }).toPass();
+  await expect.poll(() => backgroundOf(page, ".app-header")).toBe(table);
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
 async function openPreferences(page: Page) {
-  await page.getByRole("navigation").getByRole("button", { name: "Meu espaço", exact: true }).click();
+  await goTab(page, "Meu espaço");
   await page.getByRole("button", { name: SETTINGS_TAB.ariaLabel, exact: true }).click();
 }
 
 test.describe("Sistema escuro", () => {
   test.use({ colorScheme: "dark" });
 
-  test("segue o aparelho sem data-theme: fundo, cartão, cabeçalho de vidro e meta do navegador", async ({ page }) => {
+  test("segue o aparelho sem data-theme: fundo, cabeçalho e meta do navegador", async ({ page }) => {
     await seed(page, baseState());
-    expect(await bodyBackground(page)).toBe(DARK.bg);
-    expect(await backgroundOf(page, ".card")).toBe(DARK.surface);
-    await expectHeaderGlass(page, DARK.header);
+    await expectSolidHeader(page, TABLE.dark);
+    await openEvolution(page);
+    await expectSolidHeader(page, TABLE.dark);
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("dark");
     expect(await themeAttr(page)).toBeNull();
     const meta = await page
       .locator('meta[name="theme-color"][media*="dark"]')
       .getAttribute("content");
-    expect(meta?.toLowerCase()).toBe("#0b1220");
+    expect(meta?.toLowerCase()).toBe("#10201a");
     expect(await page.locator('meta[name="color-scheme"]').getAttribute("content")).toBe("light dark");
   });
 
@@ -199,18 +212,25 @@ test.describe("Sistema escuro", () => {
           }),
         { root, danger: DARK.danger },
       );
-    expect(await reds(".day-hero")).toEqual([]);
+    expect(await reds(".hoje-main")).toEqual([]);
     expect(await reds("main")).toEqual([]);
 
     await seed(page, penState(9));
-    await expect(page.locator(".dose-ring-fill").first()).toBeAttached();
-    const fills = await page
-      .locator(".dose-ring-fill")
-      .evaluateAll((els) => els.map((el) => getComputedStyle(el).stroke));
-    expect(fills.length).toBeGreaterThan(0);
-    for (const fill of fills) expect(fill).toBe(DARK.medication);
+    // Atrasada, a caneta vem primeiro e de círculo cheio, no verde da mesa.
+    const pen = page.locator('[data-tool="injection"]');
+    await expect(pen).toHaveClass(/is-now/);
+    await expect(page.locator("[data-tool]").first()).toHaveAttribute("data-tool", "injection");
     expect(await reds("main")).toEqual([]);
 
+    await pen.click();
+    const sheet = page.getByRole("dialog", { name: "Medicação injetável" });
+    await expect(sheet.locator(".dose-ring-fill").first()).toBeAttached();
+    const fills = await sheet
+      .locator(".dose-ring-fill")
+      .evaluateAll((els) => els.map((el) => getComputedStyle(el).stroke));
+    // Sobre a mesa todo ícone de assunto é da cor do texto.
+    for (const fill of fills) expect(fill).toBe(TABLE.darkInk);
+    expect(await reds('[role="dialog"]')).toEqual([]);
     await page.getByRole("button", { name: "Calcular dose e registrar" }).click();
     await expect(page.getByRole("heading", { name: "Seringa e dose" })).toBeVisible();
     const other = page.getByRole("button", { name: "Outra dose ou frasco novo" });
@@ -227,19 +247,20 @@ test.describe("Sistema escuro", () => {
     await seed(page, baseState());
     const noSideScroll = () =>
       page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-    expect(await bodyBackground(page)).toBe(DARK.bg);
+    expect(await bodyBackground(page)).toBe(TABLE.dark);
     expect(await noSideScroll()).toBe(true);
-    await page.getByRole("button", { name: /^Notificações/ }).click();
+    await openRest(page);
+    await page.getByRole("button", { name: /^Lembretes/ }).click();
     await expect(page.getByTestId("reminder-section-agora")).toBeVisible();
     expect(await noSideScroll()).toBe(true);
   });
 });
 
-test("Sistema claro: fundo, cartão e cabeçalho como antes", async ({ page }) => {
+test("Sistema claro: página branca e cabeçalho da mesma cor em todas as telas", async ({ page }) => {
   await seed(page, baseState());
-  expect(await bodyBackground(page)).toBe(LIGHT.bg);
-  expect(await backgroundOf(page, ".card")).toBe(LIGHT.surface);
-  await expectHeaderGlass(page, LIGHT.header);
+  await expectSolidHeader(page, TABLE.light);
+  await openEvolution(page);
+  await expectSolidHeader(page, TABLE.light);
   expect(await themeAttr(page)).toBeNull();
 });
 
@@ -261,14 +282,14 @@ test("Aparência: Sistema, Claro e Escuro valem na hora, ficam no aparelho e sob
 
   await group.getByRole("radio", { name: "Escuro" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-  expect(await bodyBackground(page)).toBe(DARK.bg);
+  expect(await bodyBackground(page)).toBe(TABLE.dark);
   expect(await page.evaluate(() => localStorage.getItem("webfit-theme"))).toBe("escuro");
   expect(await page.locator('meta[name="color-scheme"]').getAttribute("content")).toBe("dark");
   expect(
     await page
       .locator('meta[name="theme-color"]')
       .evaluateAll((els) => els.map((el) => el.getAttribute("content"))),
-  ).toEqual(["#0b1220", "#0b1220"]);
+  ).toEqual(["#10201a", "#10201a"]);
   // Nenhum aviso ao trocar: andar pelas opções não empilha toasts.
   await expect(page.locator(".toast")).toHaveCount(0);
 
@@ -276,7 +297,7 @@ test("Aparência: Sistema, Claro e Escuro valem na hora, ficam no aparelho e sob
   await expect(group.getByRole("radio", { name: "Claro" })).toHaveAttribute("aria-checked", "true");
   await expect(group.getByRole("radio", { name: "Claro" })).toBeFocused();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  expect(await bodyBackground(page)).toBe(LIGHT.bg);
+  expect(await bodyBackground(page)).toBe(TABLE.light);
 
   await sheet.getByRole("button", { name: "Fechar" }).click();
   await expect(sheet).toHaveCount(0);
@@ -295,12 +316,12 @@ test("Aparência: Sistema, Claro e Escuro valem na hora, ficam no aparelho e sob
   await other.addInitScript(() => localStorage.setItem("webfit-theme", "claro"));
   await seed(other, baseState());
   await expect(other.locator("html")).toHaveAttribute("data-theme", "light");
-  expect(await bodyBackground(other)).toBe(LIGHT.bg);
+  expect(await bodyBackground(other)).toBe(TABLE.light);
   await openPreferences(other);
   await other.getByRole("button", { name: /^Aparência/ }).click();
   await other.getByRole("dialog", { name: "Aparência" }).getByRole("radio", { name: "Sistema" }).click();
   expect(await themeAttr(other)).toBeNull();
-  expect(await bodyBackground(other)).toBe(DARK.bg);
+  expect(await bodyBackground(other)).toBe(TABLE.dark);
   await dark.close();
 });
 
@@ -324,12 +345,12 @@ async function sweep(browser: Browser, colorScheme: "light" | "dark"): Promise<s
 
   await seed(page, baseState());
   await collect("hoje");
-  await page.getByRole("button", { name: "Registro rápido", exact: true }).click();
+  await openQuick(page);
   await expect(page.getByRole("dialog", { name: "Registro rápido" })).toBeVisible();
   await collect("registro-rapido", '[role="dialog"]');
   await page.keyboard.press("Escape");
   await nav("Diário").click();
-  await expect(page.getByRole("heading", { name: "Meu diário" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Diário", level: 1 })).toBeVisible();
   await collect("diario");
   await nav("Evolução").click();
   await expect(page.getByRole("heading", { name: EVOLUCAO_TITLE, level: 1 })).toBeVisible();
@@ -338,6 +359,7 @@ async function sweep(browser: Browser, colorScheme: "light" | "dark"): Promise<s
   await collect("espaco-saude");
   await page.getByRole("button", { name: "Exames e consultas", exact: true }).click();
   await collect("espaco-exames");
+  await page.getByRole("button", { name: "Voltar para Meu espaço", exact: true }).click();
   await page.getByRole("button", { name: SETTINGS_TAB.ariaLabel, exact: true }).click();
   await collect("espaco-dados");
   await page.getByRole("button", { name: /^Aparência/ }).click();
@@ -353,6 +375,7 @@ async function sweep(browser: Browser, colorScheme: "light" | "dark"): Promise<s
   await collect("lembretes");
 
   await seed(page, penState(7));
+  await openTool(page, "injection");
   await page.getByRole("button", { name: "Calcular dose e registrar" }).click();
   await expect(page.getByRole("heading", { name: "Seringa e dose" })).toBeVisible();
   const other = page.getByRole("button", { name: "Outra dose ou frasco novo" });

@@ -1,4 +1,4 @@
-import { Flame, Utensils } from "lucide-react";
+import { Flame, Utensils } from "../icons";
 import { adjustmentView } from "../../lib/balance-explain";
 import type { DailyTarget } from "../../lib/domain";
 import { fmtNumber } from "../../lib/format";
@@ -33,7 +33,7 @@ export function BalanceExplain({
     <Modal title="Como calculamos" onClose={onClose}>
       <div className="row-between">
         <h3>Balanço energético</h3>
-        <span className={`status-pill ${status.tone}`}>{status.label}</span>
+        <span className="balance-status">{status.label}</span>
       </div>
       <Gauge percent={percent} label={label}>
         <strong>{fmtNumber(remaining === null ? consumed : Math.abs(remaining))}</strong>
@@ -42,20 +42,16 @@ export function BalanceExplain({
         </span>
       </Gauge>
       <div className="balance-stats">
-        <div className="balance-stat sky">
-          <span className="balance-stat-icon" aria-hidden="true">
-            <Utensils size={16} />
-          </span>
+        <div className="balance-stat">
+          <Utensils size={22} aria-hidden="true" />
           <div>
             <span className="balance-stat-label">Consumidas</span>
             <strong>{fmtNumber(consumed)}</strong>
             <small>kcal</small>
           </div>
         </div>
-        <div className="balance-stat emerald">
-          <span className="balance-stat-icon" aria-hidden="true">
-            <Flame size={16} />
-          </span>
+        <div className="balance-stat">
+          <Flame size={22} aria-hidden="true" />
           <div>
             <span className="balance-stat-label">{goals.expenditure !== null ? "Gasto estimado" : "Meta do dia"}</span>
             <strong>

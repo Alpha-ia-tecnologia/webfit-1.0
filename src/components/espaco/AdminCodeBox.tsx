@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Copy, MessageSquareText } from "lucide-react";
+import { Copy, MessageSquareText } from "../icons";
 import { ADMIN_COPY } from "../../lib/admin";
 import { useApp } from "../../lib/context";
 

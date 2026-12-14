@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "../icons";
 import { STORY_SLIDE_MS } from "../../lib/week-recap";
 
 /**

@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarHeart, Ruler, Smile } from "lucide-react";
+import { CalendarClock, CalendarHeart, Ruler, Smile } from "../icons";
 import { COPY } from "../../lib/copy";
 import type { CycleCardModel } from "../../lib/cycle-tips";
 import type { SavedSheetModel } from "../../lib/treatment";

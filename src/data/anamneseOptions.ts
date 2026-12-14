@@ -324,6 +324,7 @@ export const CHOICE_FIELDS: Record<string, ChoiceConfig> = {
       { value: "Corrida", emoji: "🏃" },
       { value: "Musculação", emoji: "🏋️" },
       { value: "Funcional ou crossfit", emoji: "🤸" },
+      { value: "HYROX", emoji: "🏁" },
       { value: "Ciclismo", emoji: "🚴" },
       { value: "Natação", emoji: "🏊" },
       { value: "Pilates ou yoga", emoji: "🧘" },
@@ -413,17 +414,19 @@ export const RULER_FIELDS: Record<string, RulerConfig> = {
     unit: "kg",
     decimals: 1,
     initial: 70,
+    limits: { min: 20, max: 350 },
   },
   height: {
     min: 120,
     max: 220,
-    step: 1,
+    step: 0.5,
     tickStep: 1,
     majorEvery: 5,
     fineStep: 1,
     unit: "cm",
-    decimals: 0,
+    decimals: 1,
     initial: 165,
+    limits: { min: 100, max: 250 },
   },
   targetWeight: {
     min: 30,
@@ -436,6 +439,7 @@ export const RULER_FIELDS: Record<string, RulerConfig> = {
     decimals: 1,
     initial: 65,
     allowNone: true,
+    limits: { min: 20, max: 350 },
   },
   waist: {
     min: 40,
@@ -685,7 +689,9 @@ export const TIME_PRESETS: Record<string, string[]> = {
   quietStart: ["20:00", "21:00", "22:00", "23:00"],
   quietEnd: ["06:00", "07:00", "08:00", "09:00"],
   breakfastTime: ["06:00", "06:30", "07:00", "07:30", "08:00", "09:00"],
+  morningSnackTime: ["09:00", "09:30", "10:00", "10:30", "11:00"],
   lunchTime: ["11:30", "12:00", "12:30", "13:00", "13:30", "14:00"],
+  afternoonSnackTime: ["15:00", "15:30", "16:00", "16:30", "17:00", "17:30"],
   dinnerTime: ["18:00", "18:30", "19:00", "19:30", "20:00", "21:00"],
 };
 
@@ -748,17 +754,6 @@ export type GroupIcon =
   | "bell"
   | "settings"
   | "check";
-/** Ícone de cada etapa, na ordem do questionário. */
-export const STAGE_ICONS: readonly GroupIcon[] = [
-  "user",
-  "shield",
-  "ruler",
-  "heart",
-  "leaf",
-  "moon",
-  "target",
-  "check",
-];
 /** Pergunta que abre um grupo dentro da etapa: título e ícone do grupo. */
 export const ANAMNESE_GROUPS: Record<string, { title: string; icon: GroupIcon }> = {
   name: { title: "Um pouco sobre você", icon: "user" },
@@ -802,7 +797,7 @@ export const CONSENT_DETAILS: Record<
   },
   consentAi: {
     sends: ["Mensagens", "Respostas de saúde", "Registros recentes", "Arquivos que você escolher"],
-    to: ["DeepSeek", "OpenAI"],
+    to: ["Anthropic (Claude)"],
     points: [
       "Só quando você usa um recurso de IA.",
       "Nome e nascimento saem do contexto; evite-os em textos e arquivos.",

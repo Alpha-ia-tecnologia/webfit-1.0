@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { Search } from "../icons";
 import { friendlyName } from "../../lib/food-search";
 import { describePortion, measureById, qtyFor } from "../../lib/household-measures";
 import { fmtNumber } from "../../lib/format";

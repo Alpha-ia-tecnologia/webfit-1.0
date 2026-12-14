@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Moon } from "lucide-react-native";
+import { Moon } from "@/components/ui/icons";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Platform, Text, View } from "react-native";
 import { localDate } from "@shared/lib/domain";
@@ -21,14 +21,14 @@ import { ReminderCard } from "@/components/lembretes/reminder-card";
 import { ReminderRowList } from "@/components/lembretes/reminder-row";
 import { RemindersOff } from "@/components/lembretes/reminders-off";
 import { webAttrs } from "@/components/refeicao/web-a11y";
-import { AppText, Button, Card, EmptyArt, Notice } from "@/components/ui";
+import { AppText, Button, EmptyArt } from "@/components/ui";
 import { espacoHref } from "@/lib/espaco-link";
 import { focusNode } from "@/lib/focus";
 import { selectionHaptic } from "@/lib/haptics";
 import { useApp } from "@/state/app-context";
 import { useDiaryActions } from "@/state/use-diary-actions";
-import { makeStyles, useTheme } from "@/theme/theme";
-import { fontFamily, fontSize, radius, themeDomainTone } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontFamily, fontSize, textSize } from "@/theme/tokens";
 
 /**
  * Central de lembretes (NOTIF-01): "Agora" (não lidos, com atalhos), "Hoje" (lidos e o resto do dia)
@@ -38,8 +38,7 @@ import { fontFamily, fontSize, radius, themeDomainTone } from "@/theme/tokens";
  */
 export function NotificacoesScreen() {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const mind = themeDomainTone(scheme).mind;
+  const colors = useThemeColors();
   const { state, commit, clock, setDate, editMeal, openInjection } = useApp();
   const actions = useDiaryActions();
   const router = useRouter();
@@ -123,37 +122,31 @@ export function NotificacoesScreen() {
         />
       ) : (
         <>
-          <Notice>
-            <AppText size={fontSize.sm} lineHeight={22} color={colors.green800}>
-              {reminderNotice(Platform.OS === "web" ? "web" : "native")}
-            </AppText>
-            <Button label={REMINDER_COPY.adjustPrefs} variant="text" onPress={() => router.push(espacoHref("preferencias"))} />
-          </Notice>
           {center.quietUntil ? (
             <View testID="reminders-quiet" style={styles.quiet}>
               <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <Moon size={16} color={mind.fg} />
+                <Moon size={18} color={colors.text} />
               </View>
-              <AppText role="status" size={fontSize.sm} weight={600} color={colors.text2} lineHeight={20} style={styles.grow}>
+              <AppText role="status" size={fontSize.md} style={styles.grow}>
                 {REMINDER_COPY.quietNow(center.quietUntil)}
               </AppText>
             </View>
           ) : null}
-          <Section section={agora} headingRef={agoraHeading}>
+          <Section section={agora} headingRef={agoraHeading} count={agora.items.length}>
             {agora.items.length ? (
-              <View role="list" style={styles.list}>
+              <View role="list">
                 {agora.items.map(cardOf)}
               </View>
             ) : (
-              <Card testID="reminders-all-clear" style={styles.allClear}>
+              <View testID="reminders-all-clear" style={styles.allClear}>
                 <EmptyArt kind="habits" />
-                <AppText heading accessibilityRole="header" size={fontSize.md} weight={700} align="center">
+                <AppText heading accessibilityRole="header" size={fontSize.xl}>
                   {REMINDER_COPY.allClearTitle}
                 </AppText>
-                <AppText size={fontSize.sm} color={colors.muted} align="center" lineHeight={20} style={styles.allClearText}>
+                <AppText size={fontSize.md} color={colors.muted}>
                   {next ? REMINDER_COPY.allClearNext(next) : REMINDER_COPY.allClearNone}
                 </AppText>
-              </Card>
+              </View>
             )}
           </Section>
           {hoje.items.length ? (
@@ -166,6 +159,12 @@ export function NotificacoesScreen() {
               <ReminderRowList items={proximos.items} />
             </Section>
           ) : null}
+          <View style={styles.notice}>
+            <AppText size={fontSize.md} color={colors.muted} lineHeight={fontSize.md * 1.4}>
+              {reminderNotice(Platform.OS === "web" ? "web" : "native")}
+            </AppText>
+            <Button label={REMINDER_COPY.adjustPrefs} variant="text" onPress={() => router.push(espacoHref("preferencias"))} style={styles.start} />
+          </View>
         </>
       )}
     </Screen>
@@ -176,24 +175,35 @@ export function NotificacoesScreen() {
 function Section({
   section,
   headingRef,
+  count,
   children,
 }: {
   section: ReminderSection;
   headingRef?: RefObject<Text | null>;
+  /** Quantos esperam, ao lado do título. */
+  count?: number;
   children: ReactNode;
 }) {
   const styles = useStyles();
+  const colors = useThemeColors();
   return (
     <View testID={`reminder-section-${section.key}`} style={styles.section}>
-      <Text
-        ref={headingRef}
-        accessibilityRole="header"
-        {...webAttrs({ tabIndex: -1 })}
-        maxFontSizeMultiplier={1.5}
-        style={styles.sectionTitle}
-      >
-        {section.title}
-      </Text>
+      <View style={styles.sectionHead}>
+        <Text
+          ref={headingRef}
+          accessibilityRole="header"
+          {...webAttrs({ tabIndex: -1 })}
+          maxFontSizeMultiplier={1.5}
+          style={styles.sectionTitle}
+        >
+          {section.title}
+        </Text>
+        {count ? (
+          <AppText size={fontSize.xl} color={colors.muted} aria-hidden importantForAccessibility="no" accessibilityElementsHidden>
+            {count}
+          </AppText>
+        ) : null}
+      </View>
       {children}
     </View>
   );
@@ -210,13 +220,12 @@ function SectionItems({
   items: readonly ReminderItem[];
   cardOf: (card: ReminderItem) => ReactNode;
 }) {
-  const styles = useStyles();
   const cards = items.filter((item) => item.status !== "planned");
   const rows = items.filter((item) => item.status === "planned");
   return (
     <>
       {cards.length ? (
-        <View role="list" style={styles.list}>
+        <View role="list">
           {cards.map(cardOf)}
         </View>
       ) : null}
@@ -226,27 +235,17 @@ function SectionItems({
 }
 
 const useStyles = makeStyles((colors, scheme) => ({
-  section: { gap: 10 },
+  section: { gap: 6, marginBottom: 14 },
+  sectionHead: { flexDirection: "row", alignItems: "baseline", gap: 8 },
   sectionTitle: {
-    fontFamily: fontFamily(800, true),
-    fontSize: fontSize.lg,
-    lineHeight: 22,
-    letterSpacing: -0.17,
+    fontFamily: fontFamily(),
+    fontSize: textSize(fontSize["2xl"], scheme),
+    lineHeight: Math.round(textSize(fontSize["2xl"], scheme) * 1.3),
     color: colors.text,
   },
-  list: { gap: 10 },
-  quiet: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: themeDomainTone(scheme).mind.border,
-    backgroundColor: themeDomainTone(scheme).mind.bg,
-  },
+  quiet: { flexDirection: "row", alignItems: "center", gap: 10 },
   grow: { flex: 1, minWidth: 0 },
-  allClear: { alignItems: "center", paddingVertical: 20, gap: 8 },
-  allClearText: { maxWidth: 280 },
+  allClear: { alignItems: "flex-start", paddingTop: 8, paddingBottom: 12, gap: 6 },
+  notice: { alignItems: "flex-start", gap: 4, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.borderSoft },
+  start: { alignSelf: "flex-start", paddingHorizontal: 0 },
 }));

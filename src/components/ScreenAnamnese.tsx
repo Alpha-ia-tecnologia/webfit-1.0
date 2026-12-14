@@ -9,8 +9,7 @@ import {
   ClipboardList,
   ShieldCheck,
   SlidersHorizontal,
-  type LucideIcon,
-} from "lucide-react";
+} from "./icons";
 import { BODY_PRIVACY_COPY } from "../lib/body-privacy";
 import { useApp } from "../lib/context";
 import { ANAMNESE_FINISH_LABEL } from "../lib/copy";
@@ -31,7 +30,6 @@ import {
 import { SECTION_EDIT_COPY, sectionIssues } from "../lib/profile-summary";
 import { profileSchema, type Draft } from "../types";
 import { questionnaire, type Question } from "../data/questionnaire";
-import { STAGE_ICONS } from "../data/anamneseOptions";
 import "./Anamnese.css";
 import "./anamnese/AnamneseInputs.css";
 import "./anamnese/AnamneseWidgets.css";
@@ -42,7 +40,6 @@ import {
   groupStartOf,
   initialStep,
   isAnswered as fieldAnswered,
-  isSingleQuestion,
   MILESTONE_MESSAGES,
   pendingMessage,
   reachedMilestone,
@@ -56,7 +53,6 @@ import { acceptsAbout, AnamneseField } from "./anamnese/AnamneseField";
 import { BmiGauge } from "./anamnese/BmiGauge";
 import { CoherenceChip } from "./anamnese/CoherenceChip";
 import { Echo } from "./anamnese/Echo";
-import { GROUP_ICON } from "./anamnese/icons";
 import { KnownAnswers } from "./anamnese/KnownAnswers";
 import { MeasureFigure } from "./anamnese/MeasureFigure";
 import { PenDetails } from "./anamnese/PenDetails";
@@ -159,17 +155,15 @@ export function ScreenAnamnese({
   }, [overall.percent, notify, sectionMode]);
   const section = questionnaire[step];
   const lastStep = questionnaire.length - 1;
-  const StageIcon = GROUP_ICON[STAGE_ICONS[step] ?? "clipboard"];
   const skipped = step === 0 ? known : [];
   const fields = renderableFields(section.fields, answers, skipped, today);
   const groups = fields.reduce<
-    { title: string; icon: LucideIcon; fields: Question[] }[]
+    { title: string; fields: Question[] }[]
   >((result, field) => {
     const start = groupStartOf(field.key);
     if (!result.length || start)
       result.push({
         title: start?.title ?? section.title,
-        icon: start ? GROUP_ICON[start.icon] : StageIcon,
         fields: [],
       });
     result[result.length - 1].fields.push(field);
@@ -414,7 +408,7 @@ export function ScreenAnamnese({
         : state.profile
           ? "Voltar para Meu espaço"
           : "Início da anamnese";
-  // "ⓘ Por quê?": na linha de ajuda da 1ª pergunta (escolhas) ou numa linha própria no topo.
+  // "Por quê?" (ícone): ao lado da 1ª pergunta (escolhas) ou numa linha própria no topo.
   const leadField = groups[0]?.fields[0];
   const about =
     step === lastStep
@@ -583,13 +577,8 @@ export function ScreenAnamnese({
             >
               {about && !isAboutInField && (
                 <div className="anamnese-about-line">
-                  <p className="q-help">
-                    <span>{section.summary}</span>
-                    <span className="q-help-dot" aria-hidden="true">
-                      ·
-                    </span>
-                    {about.button}
-                  </p>
+                  <p className="q-help">{section.summary}</p>
+                  {about.button}
                   {about.panel}
                 </div>
               )}
@@ -605,7 +594,6 @@ export function ScreenAnamnese({
                 />
               )}
               {groups.map((group, index) => {
-                const GroupIcon = group.icon;
                 const groupId = `anamnese-group-${group.fields[0].key}`;
                 const covered = new Set(
                   group.fields.flatMap((f) =>
@@ -617,10 +605,6 @@ export function ScreenAnamnese({
                 );
                 const complete =
                   required.length > 0 && required.every(isAnswered);
-                // Grupo de uma pergunta só: a própria pergunta é o título (o do grupo fica para leitores).
-                const [only] = group.fields;
-                const isSolo =
-                  group.fields.length === 1 && isSingleQuestion(only);
                 const penFields = group.fields.filter((f) =>
                   PEN_DETAIL_KEYS.includes(f.key),
                 );
@@ -640,24 +624,10 @@ export function ScreenAnamnese({
                       delay: reducedMotion ? 0 : index * 0.045,
                     }}
                   >
-                    <header
-                      className={`anamnese-card-heading ${isSolo ? "is-solo" : ""}`}
-                    >
-                      <GroupIcon size={18} aria-hidden="true" />
+                    <header className="sr-only">
                       <h3 id={groupId}>{group.title}</h3>
                       {complete && (
-                        <motion.span
-                          className="anamnese-card-check"
-                          role="img"
-                          aria-label="Bloco respondido"
-                          initial={
-                            reducedMotion ? false : { scale: 0, rotate: -30 }
-                          }
-                          animate={{ scale: 1, rotate: 0 }}
-                          transition={reducedMotion ? { duration: 0 } : spring}
-                        >
-                          <Check size={13} strokeWidth={3} />
-                        </motion.span>
+                        <span role="img" aria-label="Bloco respondido" />
                       )}
                     </header>
                     <div className="anamnese-fields">

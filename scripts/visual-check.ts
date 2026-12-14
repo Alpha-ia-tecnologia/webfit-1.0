@@ -146,8 +146,13 @@ async function seed(page: Page, state: AppState, waitForHome = true) {
   await page.goto(BASE + "/");
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open("webfit-personal-v1", 1);
-      req.onupgradeneeded = () => req.result.createObjectStore("state");
+      const req = indexedDB.open("webfit-personal-v1", 2);
+      req.onupgradeneeded = () => {
+        // v2 (src/lib/storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!req.result.objectStoreNames.contains("state")) req.result.createObjectStore("state");
+        if (!req.result.objectStoreNames.contains("files")) req.result.createObjectStore("files");
+      };
+      req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const db = req.result,
           tx = db.transaction("state", "readwrite");
@@ -183,8 +188,7 @@ async function checks(
   const base = await page.evaluate(async () => {
     await document.fonts.ready;
     return {
-      inter: document.fonts.check('16px "Inter Variable"'),
-      jakarta: document.fonts.check('16px "Plus Jakarta Sans Variable"'),
+      alegreya: document.fonts.check('16px "Alegreya Sans"'),
       bodyFont: getComputedStyle(document.body).fontFamily.slice(0, 40),
       h1Font: getComputedStyle(document.querySelector("h1")!).fontFamily.slice(
         0,
@@ -241,7 +245,7 @@ const state = richState();
   await page.screenshot({ path: `${OUT}/diario-desktop.png`, fullPage: true });
   await page.getByRole("button", { name: "Meu agente", exact: true }).click();
   await page.getByRole("heading", { name: "Meu agente" }).waitFor();
-  await page.locator(".context-pill summary").click();
+  await page.getByRole("button", { name: /^O que o agente considera/ }).waitFor();
   await checks(page, "agente-desktop", report);
   await page.screenshot({ path: `${OUT}/agente-desktop.png`, fullPage: true });
   await context.close();
@@ -626,10 +630,10 @@ const state = richState();
   });
   await explain.getByRole("button", { name: "Fechar" }).click();
   await page.getByRole("button", { name: "Meu espaço", exact: true }).click();
-  // Desde o lote 5 a memória de cálculo fica em "Como calculamos?" dentro de "Minhas metas diárias".
-  const memo = page.locator(".goals-card");
+  // A memória de cálculo abre pelo (i) do anel das metas.
+  await page.getByRole("button", { name: "Como calculamos?", exact: true }).click();
+  const memo = page.getByRole("dialog", { name: "Como calculamos?" });
   await memo.waitFor();
-  await memo.getByText("Como calculamos?", { exact: true }).click();
   report.metasMemoria = (await memo.innerText()).replace(/\s+/g, " ");
   await page.screenshot({
     path: `${OUT}/espaco-metas-caneta-desktop.png`,

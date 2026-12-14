@@ -179,7 +179,7 @@ export const DIET_PLAN_V2: DietPlanV2 = {
       itens: [
         { alimento: "pão francês", medidaCaseira: "1 unidade", gramas: 50, trocas: [] },
         { alimento: "ovo cozido", medidaCaseira: "1 unidade", gramas: 50, trocas: [] },
-        { alimento: "café com leite", medidaCaseira: "1 xícara", gramas: 150, trocas: [] },
+        { alimento: "café com leite vegetal", medidaCaseira: "1 xícara", gramas: 150, trocas: [] },
       ],
     },
     {

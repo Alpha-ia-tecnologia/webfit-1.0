@@ -29,13 +29,13 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Toast } from "@/components/ui";
 import { Popup, type PopupContent } from "@/components/ui/popup";
-import { createSyncRequest, saveSession } from "@/lib/api";
+import { createSyncRequest, saveSession, syncBaseStore } from "@/lib/api";
 import { confirmAsync } from "@/lib/confirm";
 import { clearState, replaceState } from "@/lib/storage";
 import { AuthScreen } from "@/components/auth/auth-screen";
-import { TAB_BAR_SPACE } from "@/theme/tokens";
+import { TOAST_ABOVE_TABS } from "@/theme/tokens";
 import { BootSkeleton, LoadErrorScreen, RestoringOverlay } from "./app-boot-screens";
-import type { AppContextValue, InjectionView, MealPreset, MealPresetInput } from "./app-context-types";
+import type { AppContextValue, InjectionView, MealPreset, MealPresetInput, QuickRequest, QuickView } from "./app-context-types";
 import { useAgentConnection } from "./use-agent-connection";
 import { useAiRequest } from "./use-ai-request";
 import { useAppReminders } from "./use-app-reminders";
@@ -43,7 +43,7 @@ import { useAppStore } from "./use-app-store";
 import { useDietPlan } from "./use-diet-plan";
 import { useExamAnalysis } from "./use-exam-analysis";
 
-export type { AppContextValue, InjectionView, MealPreset, MealPresetInput } from "./app-context-types";
+export type { AppContextValue, InjectionView, MealPreset, MealPresetInput, QuickRequest, QuickView } from "./app-context-types";
 
 const AppContext = createContext<AppContextValue | null>(null);
 
@@ -67,12 +67,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [clock, setClock] = useState(new Date());
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [toastBottom, setToastBottom] = useState<number | null>(null);
+  const [isToastInline, setToastInline] = useState(false);
   const [editingMeal, setEditingMeal] = useState<DiaryEntry | null>(null);
   const [mealPreset, setMealPreset] = useState<MealPreset | null>(null);
   const [editingInjection, setEditingInjection] =
     useState<InjectionEntry | null>(null);
   const [injectionView, setInjectionView] = useState<InjectionView>("auto");
   const [isQuickOpen, setQuickOpen] = useState(false);
+  const [quickRequest, setQuickRequest] = useState<QuickRequest | null>(null);
+  const toggleQuick = useCallback((open: boolean) => {
+    setQuickRequest(null);
+    setQuickOpen(open);
+  }, []);
+  const openQuick = useCallback((view: QuickView, day: string) => {
+    setDate(day);
+    setQuickRequest({ view, day });
+    setQuickOpen(true);
+  }, []);
   const [popup, setPopup] = useState<PopupContent | null>(null);
   const popupRef = useRef<PopupContent | null>(null);
   popupRef.current = popup;
@@ -211,6 +222,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // Online, a cópia só conversa com o servidor com a sessão aberta.
     available: syncAvailable && (mode !== "online" || !!account),
     request: syncRequest,
+    baseStore: syncBaseStore,
     getState: () => stateRef.current,
     setFlag: (enabled) =>
       commit((current) => (current.serverSync === enabled ? current : { ...current, serverSync: enabled })),
@@ -473,7 +485,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
             agentDraft,
             clearAgentDraft,
             isQuickOpen,
-            setQuickOpen,
+            setQuickOpen: toggleQuick,
+            quickRequest,
+            openQuick,
             reset,
             restore,
             sync,
@@ -499,10 +513,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
             dietError,
             dietProgress,
             setToastBottom,
+            toast,
+            closeToast,
+            setToastInline,
           }
         : null,
     [
       state,
+      toast,
+      closeToast,
       dataEpoch,
       date,
       clock,
@@ -519,6 +538,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       agentDraft,
       clearAgentDraft,
       isQuickOpen,
+      toggleQuick,
+      quickRequest,
+      openQuick,
       reset,
       restore,
       sync,
@@ -577,8 +599,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       {toast && !isRestoring && (
         <Toast
           message={toast}
+          isInline={isToastInline}
           onClose={closeToast}
-          bottom={toastBottom ?? TAB_BAR_SPACE - 24 + insets.bottom}
+          bottom={toastBottom ?? TOAST_ABOVE_TABS + insets.bottom}
         />
       )}
       {/* A pilha de navegação permanece montada enquanto os dados são substituídos. */}

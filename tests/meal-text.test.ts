@@ -316,7 +316,7 @@ test("copy: atalho e textos com nome (iguais no web e no app)", () => {
   assert.equal(MEAL_TEXT_COPY.tileSub(true), "o agente organiza os itens");
   assert.equal(MEAL_TEXT_COPY.tileSub(false), "requer o agente");
   assert.equal(MEAL_TEXT_COPY.include("Paçoca"), "Incluir Paçoca no prato");
-  assert.equal(MEAL_TEXT_COPY.tacoFor("Feijão"), "Alimento da TACO para Feijão");
+  assert.equal(MEAL_TEXT_COPY.tacoFor("Feijão"), "Alimento da tabela para Feijão");
   assert.equal(MEAL_TEXT_COPY.search("Feijão"), "Buscar Feijão");
   assert.equal(MEAL_TEXT_COPY.stated("4 colheres de sopa ≈ 100 g"), "Porção dita: 4 colheres de sopa ≈ 100 g");
   assert.equal(

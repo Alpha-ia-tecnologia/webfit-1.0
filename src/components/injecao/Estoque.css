@@ -13,8 +13,8 @@
   stroke-width: 2;
 }
 .stock-liquid {
-  fill: var(--wf-tone-medication-fg);
-  fill-opacity: 0.35;
+  fill: var(--wf-mesa-water-deep);
+  fill-opacity: 0.6;
 }
 
 .stock-chips {
@@ -23,19 +23,18 @@
   gap: 6px;
 }
 .stock-chip {
-  padding: 2px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--wf-border);
+  padding: 2px 9px;
+  border-radius: 8px;
+  border: 0;
   background: var(--wf-surface-2);
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
+  font-size: var(--wf-fs-base);
+  font-weight: 400;
   white-space: nowrap;
-  color: var(--wf-text-2);
+  color: var(--wf-text);
 }
 .stock-chip.is-past {
-  border-color: var(--wf-tone-attention-border);
-  background: var(--wf-tone-attention-bg);
-  color: var(--wf-tone-attention-fg);
+  background: var(--wf-mesa-sun-wash);
+  color: var(--wf-text);
 }
 .stock-notices {
   display: grid;
@@ -43,18 +42,17 @@
 }
 .stock-notice {
   margin: 0;
-  padding: 10px 12px;
-  border-radius: var(--wf-radius-md);
-  border: 1px solid var(--wf-border);
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 0;
   background: var(--wf-surface-2);
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
   line-height: 1.5;
-  color: var(--wf-text-2);
+  color: var(--wf-text);
 }
 .stock-notice.is-past {
-  border-color: var(--wf-tone-attention-border);
-  background: var(--wf-tone-attention-bg);
-  color: var(--wf-tone-attention-fg);
+  background: var(--wf-mesa-sun-wash);
+  color: var(--wf-text);
 }
 
 /* ---------- Meu tratamento ---------- */
@@ -73,12 +71,12 @@
   min-width: 0;
 }
 .stock-title {
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
+  font-size: var(--wf-fs-base);
+  font-weight: 400;
   color: var(--wf-text-muted);
 }
 .stock-amount {
-  font-size: var(--wf-fs-md);
+  font-size: var(--wf-fs-xl);
   color: var(--wf-text);
   font-variant-numeric: tabular-nums;
 }
@@ -93,7 +91,7 @@
 }
 .stock-open {
   align-self: flex-start;
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
 }
 
 /* ---------- Seringa: linha compacta ---------- */
@@ -103,7 +101,7 @@
   flex-wrap: wrap;
   gap: 8px 12px;
   min-height: 56px;
-  padding: 8px 14px;
+  padding: 8px 0;
 }
 .stock-row-copy {
   display: grid;
@@ -111,19 +109,19 @@
   min-width: 0;
 }
 .stock-row-title {
-  font-size: var(--wf-fs-xs);
-  font-weight: 600;
+  font-size: var(--wf-fs-base);
+  font-weight: 400;
   color: var(--wf-text-muted);
 }
 .stock-row-amount {
-  font-size: var(--wf-fs-sm);
-  font-weight: 700;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   color: var(--wf-text);
   font-variant-numeric: tabular-nums;
 }
 .stock-row-edit {
   min-height: 44px;
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
 }
 
 /* ---------- Folha "Aplicação registrada" ---------- */
@@ -150,17 +148,17 @@
 .stock-methods legend {
   padding: 0;
   margin-bottom: 8px;
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   color: var(--wf-text-2);
 }
 .stock-method-options {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
-  padding: 4px;
+  padding: 0;
   border-radius: 16px;
-  background: var(--wf-surface-3);
+  background: none;
 }
 .stock-method {
   display: grid;
@@ -168,19 +166,18 @@
   min-height: 44px;
   padding: 6px 4px;
   border-radius: 12px;
-  font-size: var(--wf-fs-sm);
-  font-weight: 600;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   text-align: center;
   color: var(--wf-text-2);
   cursor: pointer;
 }
 .stock-method:has(input:checked) {
-  background: var(--wf-surface);
-  box-shadow: var(--wf-shadow-card);
+  background: var(--wf-surface-2);
   color: var(--wf-text);
 }
 .stock-method:has(input:focus-visible) {
-  outline: 2px solid var(--wf-green-700);
+  outline: 2px solid var(--wf-focus-ring);
   outline-offset: 2px;
 }
 .stock-stepper {
@@ -199,13 +196,13 @@
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 50%;
-  border: 1px solid var(--wf-border);
+  border-radius: 12px;
+  border: 0;
   background: var(--wf-surface-2);
-  color: var(--wf-text-2);
+  color: var(--wf-text);
 }
 .stock-step:hover:not(:disabled) {
-  border-color: var(--wf-slate-300);
+  background: var(--wf-mesa-wash);
 }
 .stock-step:disabled {
   opacity: 0.45;
@@ -216,13 +213,13 @@
 .stock-remove {
   min-height: 44px;
   align-self: center;
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
 }
 .stock-clear {
   min-height: 44px;
   align-self: flex-start;
   margin-top: -8px;
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-md);
 }
 .saved-rows li.saved-stock-row,
 .saved-rows li.saved-cycle-row {

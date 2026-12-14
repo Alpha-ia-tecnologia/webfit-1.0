@@ -3,6 +3,7 @@ import { stateFixture } from "../fixtures";
 import { SETTINGS_TAB } from "../../src/lib/copy";
 import { SERVER_SYNC_COPY } from "../../src/lib/server-sync";
 import type { AppState } from "../../src/types";
+import { goTab } from "./home-nav";
 
 /**
  * Cópia no servidor (PostgreSQL) em Meu espaço › Ajustes: ligar, enviar, conflito, restaurar do servidor e
@@ -15,8 +16,10 @@ const SWITCH = "Guardar uma cópia no servidor";
 const SYNC_ROUTE = /\/api\/sync(\/|\?|$)/;
 type SyncCall = { method: string; path: string; search: string; token: string | null; body: AppState | null };
 type SyncServer = {
-  /** Revisão guardada no servidor (null: sem cópia). */
+  /** Revisão guardada no servidor (null: sem cópia). Os envios aceitos a avançam; o teste pode mudá-la. */
   revision?: number | null;
+  /** updatedAt do estado guardado (padrão: o da `copy`). */
+  updatedAt?: string | null;
   /** Estado devolvido por GET /api/sync/state. */
   copy?: AppState | null;
   deleteStatus?: number;
@@ -26,10 +29,15 @@ async function mockStatus(page: Page, { sync = true }: { sync?: boolean } = {}) 
   await page.route("**/api/status", (route) => route.fulfill({ json: { ready: false, token: TOKEN, sync } }));
 }
 
-/** Simula /api/sync e guarda cada pedido (método, caminho, token e corpo). */
+/**
+ * Simula /api/sync como server/db/state-repo.ts: a revisão é do servidor (+1 a cada envio aceito) e o envio só
+ * grava se `base` ainda for a revisão guardada (ou com force, ou sem cópia). Guarda cada pedido (método,
+ * caminho, token e corpo). `server` é o estado do servidor: o teste o muda para simular outro aparelho.
+ */
 async function mockSync(page: Page, server: SyncServer = {}) {
   const calls: SyncCall[] = [];
-  let revision = server.revision ?? null;
+  server.revision ??= null;
+  server.updatedAt ??= server.copy?.updatedAt ?? null;
   await page.route(SYNC_ROUTE, (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -42,18 +50,25 @@ async function mockSync(page: Page, server: SyncServer = {}) {
       token: request.headers()["x-webfit-token"] ?? null,
       body,
     });
-    if (url.pathname === "/api/sync/status") return route.fulfill({ json: { configured: true, revision } });
+    if (url.pathname === "/api/sync/status")
+      return route.fulfill({ json: { configured: true, revision: server.revision, updatedAt: server.updatedAt } });
     if (url.pathname === "/api/sync/state")
       return server.copy
         ? route.fulfill({ json: { state: server.copy } })
         : route.fulfill({ status: 404, json: { error: "sem cópia" } });
     if (request.method() === "DELETE") return route.fulfill({ status: server.deleteStatus ?? 200, json: { deleted: true } });
     const force = url.searchParams.get("force") === "1";
-    if (body && (force || revision === null || body.revision > revision)) {
-      revision = body.revision;
-      return route.fulfill({ json: { revision } });
+    const rawBase = url.searchParams.get("base") ?? "";
+    const base = /^\d{1,9}$/.test(rawBase) ? Number(rawBase) : null;
+    if (body && (force || server.revision === null || server.revision === base)) {
+      server.revision = (server.revision ?? 0) + 1;
+      server.updatedAt = body.updatedAt;
+      return route.fulfill({ json: { revision: server.revision } });
     }
-    return route.fulfill({ status: 409, json: { error: "conflito", serverRevision: revision } });
+    return route.fulfill({
+      status: 409,
+      json: { error: "conflito", serverRevision: server.revision, serverUpdatedAt: server.updatedAt },
+    });
   });
   return calls;
 }
@@ -61,8 +76,12 @@ async function mockSync(page: Page, server: SyncServer = {}) {
 async function putState(page: Page, state: AppState) {
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open("webfit-personal-v1", 1);
-      req.onupgradeneeded = () => req.result.createObjectStore("state");
+      const req = indexedDB.open("webfit-personal-v1", 2);
+      req.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!req.result.objectStoreNames.contains("state")) req.result.createObjectStore("state");
+        if (!req.result.objectStoreNames.contains("files")) req.result.createObjectStore("files");
+      };
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const db = req.result;
@@ -85,7 +104,7 @@ async function savedState(page: Page): Promise<AppState> {
   return page.evaluate(
     () =>
       new Promise<AppState>((resolve, reject) => {
-        const req = indexedDB.open("webfit-personal-v1", 1);
+        const req = indexedDB.open("webfit-personal-v1", 2);
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
           const get = req.result.transaction("state").objectStore("state").get("current");
@@ -104,9 +123,14 @@ async function openSettings(page: Page, state: AppState) {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Personalizar alimentação", exact: true })).toBeVisible();
   await putState(page, state);
+  await reopenSettings(page);
+}
+
+/** Recarrega a página (como abrir o app de novo) e volta a Meu espaço › Ajustes. */
+async function reopenSettings(page: Page) {
   await page.reload();
   await expect(page.getByRole("heading", { name: "Olá, Pessoa.", exact: true })).toBeVisible();
-  await page.getByRole("navigation").getByRole("button", { name: "Meu espaço", exact: true }).click();
+  await goTab(page, "Meu espaço");
   await page.getByRole("button", { name: SETTINGS_TAB.ariaLabel, exact: true }).click();
   await expect(page.getByRole("heading", { name: SERVER_SYNC_COPY.title, exact: true })).toBeVisible();
 }
@@ -156,6 +180,8 @@ test("conflito: servidor mais novo não é sobrescrito; restaurar dele traz a c�
   const remote: AppState = {
     ...local,
     revision: 9,
+    // Outro conteúdo, gravado depois: o mesmo updatedAt valeria como a mesma cópia.
+    updatedAt: "2026-11-23T18:00:00.000Z",
     profile: local.profile ? { ...local.profile, name: "Pessoa Remota", consentAi: true } : null,
   };
   await mockStatus(page);
@@ -177,6 +203,41 @@ test("conflito: servidor mais novo não é sobrescrito; restaurar dele traz a c�
   // Como no backup em arquivo: a IA volta desligada e o aparelho mantém o próprio código.
   expect(saved.profile?.consentAi).toBe(false);
   expect(saved.userId).toBe(local.userId);
+});
+
+test("outro aparelho da conta enviou depois: ao abrir, conflito em vez de sobrescrever; 'Enviar a deste aparelho' grava por cima", async ({
+  page,
+}) => {
+  // Este aparelho tem mais gravações (revisão 7) que a cópia do servidor terá: pela regra antiga (comparar a
+  // revisão do aparelho com a do servidor), ele enviaria por cima do outro aparelho sem perguntar.
+  const state = { ...stateFixture(), revision: 7 };
+  const server: SyncServer = {};
+  await mockStatus(page);
+  const calls = await mockSync(page, server);
+  await openSettings(page, state);
+  const put = page.waitForRequest(isPut, { timeout: 15_000 });
+  await page.getByRole("switch", { name: SWITCH }).check();
+  await put;
+  await expect(syncCard(page).getByRole("status")).toHaveText(/^Atualizada às \d{2}:\d{2}$/);
+  // Primeiro envio deste aparelho: sem base, cria a cópia na revisão 1 do servidor.
+  expect(calls.find((call) => call.method === "PUT")?.search).toBe("");
+  expect(server.revision).toBe(1);
+
+  // Outro aparelho da mesma conta envia a versão dele.
+  server.revision = 2;
+  server.updatedAt = "2026-11-23T18:00:00.000Z";
+  await reopenSettings(page);
+  await expect(syncCard(page).getByRole("status")).toHaveText("Servidor mais novo");
+  await expect(syncCard(page).getByRole("alert")).toContainText(SERVER_SYNC_COPY.conflict);
+  expect(calls.filter((call) => call.method === "PUT")).toHaveLength(1);
+  expect(server.revision).toBe(2);
+
+  // A pessoa escolhe a deste aparelho: envia com force a partir da base (revisão 1) e a cópia vai à 3.
+  const forced = page.waitForRequest((request) => isPut(request) && request.url().includes("force=1"));
+  await syncCard(page).getByRole("alert").getByRole("button", { name: SERVER_SYNC_COPY.sendMine }).click();
+  expect(new URL((await forced).url()).searchParams.get("base")).toBe("1");
+  await expect(syncCard(page).getByRole("status")).toHaveText(/^Atualizada às \d{2}:\d{2}$/);
+  expect(server.revision).toBe(3);
 });
 
 test("código inválido ou sem cópia: avisa e não muda nada", async ({ page }) => {

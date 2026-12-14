@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AUTH_COPY,
@@ -9,16 +9,17 @@ import {
   type AccountInfo,
 } from "@shared/lib/account";
 import type { SyncRequest } from "@shared/lib/server-sync";
+import { KeyboardRoom } from "@/components/ui/keyboard-room";
 import { Logo } from "@/components/brand/logo";
-import { AppText, Button, Card, Field, SegmentedControl, TextField, type Segment } from "@/components/ui";
+import { AppText, Button, Field, TextField } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone } from "@/theme/tokens";
+import { fontSize, radius } from "@/theme/tokens";
 
 type AuthView = "login" | "signup" | "reset";
-const VIEWS: readonly Segment<AuthView>[] = [
+/** "Esqueci minha senha" fica embaixo do botão, fora das abas. */
+const VIEWS: readonly { value: AuthView; label: string }[] = [
   { value: "login", label: AUTH_COPY.login },
   { value: "signup", label: AUTH_COPY.signup },
-  { value: "reset", label: "Esqueci", accessibilityLabel: AUTH_COPY.forgot },
 ];
 
 /**
@@ -81,24 +82,41 @@ export function AuthScreen({
 
   const submitLabel = view === "login" ? AUTH_COPY.login : view === "signup" ? AUTH_COPY.signup : "Trocar a senha";
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardRoom style={styles.flex}>
       <ScrollView
         contentContainerStyle={[styles.content, { paddingTop: insets.top + 32, paddingBottom: insets.bottom + 48 }]}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.logo}>
-          <Logo />
-        </View>
+        <Logo />
         <View style={styles.intro}>
-          <AppText heading size={fontSize.xl} weight={700} accessibilityRole="header" style={styles.center}>
+          <AppText heading size={fontSize["4xl"]} accessibilityRole="header">
             {AUTH_COPY.title}
           </AppText>
-          <AppText size={fontSize.sm} color={colors.text2} lineHeight={20} style={styles.center}>
+          <AppText size={fontSize.md}>
             {AUTH_COPY.subtitle}
           </AppText>
         </View>
-        <Card style={styles.card}>
-          <SegmentedControl label="Como você quer entrar" segments={VIEWS} value={view} onChange={choose} size="sm" />
+        <View style={styles.card}>
+          <View accessibilityRole="tablist" accessibilityLabel="Como você quer entrar" style={styles.views}>
+            {VIEWS.map(({ value, label }) => {
+              const isOn = value === view;
+              return (
+                <Pressable
+                  key={value}
+                  accessibilityRole="tab"
+                  accessibilityLabel={label}
+                  accessibilityState={{ selected: isOn }}
+                  aria-selected={isOn}
+                  onPress={() => choose(value)}
+                  style={({ pressed }) => [styles.view, isOn && styles.viewOn, pressed && styles.pressed]}
+                >
+                  <AppText size={fontSize.md} color={isOn ? colors.text : colors.muted}>
+                    {label}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
           {view !== "login" && (
             <Field
               label={view === "signup" ? AUTH_COPY.invite : AUTH_COPY.resetCode}
@@ -151,43 +169,50 @@ export function AuthScreen({
           </Field>
           {error ? (
             <View style={styles.error} accessibilityRole="alert">
-              <AppText size={fontSize.sm} style={styles.errorText}>
+              <AppText size={fontSize.md}>
                 {error}
               </AppText>
             </View>
           ) : null}
           {info ? (
             <View style={styles.info} accessibilityLiveRegion="polite">
-              <AppText size={fontSize.sm} color={colors.green800}>
+              <AppText size={fontSize.md}>
                 {info}
               </AppText>
             </View>
           ) : null}
           <Button label={busy ? "Aguarde…" : submitLabel} wide disabled={busy} onPress={() => void submit()} />
-        </Card>
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={18} style={styles.center}>
+          {view !== "signup" && (
+            <Button label={AUTH_COPY.forgot} variant="text" onPress={() => choose("reset")} style={styles.start} />
+          )}
+        </View>
+        <AppText size={fontSize.sm} color={colors.muted}>
           Seus dados de saúde ficam no aparelho e na sua conta deste servidor. A IA só recebe seu contexto quando
           você autoriza e pede uma resposta.
         </AppText>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardRoom>
   );
 }
 
-const useStyles = makeStyles((colors, scheme) => ({
+const useStyles = makeStyles((colors) => ({
   flex: { flex: 1, backgroundColor: colors.bg },
   content: { gap: 18, paddingHorizontal: 16, width: "100%", maxWidth: 460, alignSelf: "center" },
-  logo: { alignItems: "center" },
   intro: { gap: 6 },
-  center: { textAlign: "center" },
-  card: { gap: 16 },
-  error: {
-    padding: 10,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: themeDomainTone(scheme).attention.border,
-    backgroundColor: themeDomainTone(scheme).attention.bg,
+  card: { gap: 14 },
+  views: { flexDirection: "row", borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
+  view: {
+    flex: 1,
+    minHeight: 48,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: -1,
+    borderBottomWidth: 2,
+    borderBottomColor: "transparent",
   },
-  errorText: { color: themeDomainTone(scheme).attention.fg },
-  info: { padding: 10, borderRadius: radius.sm, backgroundColor: colors.mint50 },
+  viewOn: { borderBottomColor: colors.text },
+  pressed: { opacity: 0.7 },
+  start: { alignSelf: "flex-start" },
+  error: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.sm, backgroundColor: colors.sunWash },
+  info: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.sm, backgroundColor: colors.surface2 },
 }));

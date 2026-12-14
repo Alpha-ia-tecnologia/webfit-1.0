@@ -67,8 +67,11 @@ await clickText("Manter meu peso");
 await clickText("Estudante");
 await clickText("Acordo cedo");
 const checkbox = page.getByRole("checkbox").first();
-if (await checkbox.count()) await checkbox.check({ force: true });
-else await page.getByRole("switch").first().click();
+if (await checkbox.count()) {
+  // No centro da tela: o rodapé fixo cobriria o interruptor.
+  await checkbox.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await checkbox.check({ force: true });
+} else await page.getByRole("switch").first().click();
 await page.waitForTimeout(400);
 await shot("1-filled");
 
@@ -87,7 +90,7 @@ const pickRadio = async (group, option) => {
   else await radio.click();
 };
 await pickRadio("Gestação ou amamentação", "Não / Não se aplica");
-await pickRadio(/^Histórico de transtorno alimentar/, "Não");
+await pickRadio(/histórico de transtorno alimentar/i, "Não");
 await pickRadio("Possui orientação para restringir líquidos?", "Não");
 await clickText("Nenhuma");
 await page.waitForTimeout(400);

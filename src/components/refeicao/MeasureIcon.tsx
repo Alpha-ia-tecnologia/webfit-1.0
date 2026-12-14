@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { measureIconKey, type MeasureIconKey, type PortionUnit } from "../../lib/household-measures";
 
-/** Traços de cada medida caseira, num quadro de 24 × 24 (mesmo estilo dos ícones do lucide). */
+/** Traços de cada medida caseira, num quadro de 24 × 24. */
 const SHAPES: Record<MeasureIconKey, ReactNode> = {
   spoon: (
     <>

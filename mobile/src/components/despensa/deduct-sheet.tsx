@@ -1,4 +1,4 @@
-import { Minus, Plus } from "lucide-react-native";
+import { Minus, Plus } from "@/components/ui/icons";
 import { Pressable, View } from "react-native";
 import { COOK_COPY } from "@shared/lib/cook-timer";
 import {
@@ -20,7 +20,7 @@ import { useIosAnnouncement } from "@/lib/announce";
 import { selectionHaptic } from "@/lib/haptics";
 import { useApp } from "@/state/app-context";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 
 /** Alvo real das opções (o web ignora hitSlop). */
 const MIN_TOUCH = 44;
@@ -43,7 +43,7 @@ function ChoiceGroup({ row, label, onChoose }: { row: DeductRow; label: string; 
             onPress={() => onChoose(choice)}
             style={({ pressed }) => [styles.choice, isOn && styles.choiceOn, pressed && styles.pressed]}
           >
-            <AppText size={fontSize.sm} weight={isOn ? 700 : 600} color={isOn ? colors.green800 : colors.text2} numberOfLines={1}>
+            <AppText size={fontSize.md} color={isOn ? colors.text : colors.muted} numberOfLines={1}>
               {COOK_COPY.deductChoices[choice]}
             </AppText>
           </Pressable>
@@ -59,10 +59,10 @@ function DeductItem({ row, hide, onChange }: { row: DeductRow; hide: boolean; on
   const name = visiblePlainText(row.name, hide);
   return (
     <View role="listitem" testID="deduct-row" style={styles.item}>
-      <AppText heading size={fontSize.md} weight={700} accessibilityRole="header">
+      <AppText heading size={fontSize.lg} accessibilityRole="header">
         {name}
       </AppText>
-      <AppText size={fontSize.xs} color={colors.muted}>
+      <AppText size={fontSize.base} color={colors.muted}>
         {deductDetail(row, hide)}
       </AppText>
       <ChoiceGroup
@@ -81,7 +81,7 @@ function DeductItem({ row, hide, onChange }: { row: DeductRow; hide: boolean; on
             disabled={!canDecreaseRow(row)}
             onPress={() => onChange(stepDeductRow(row, -1))}
           />
-          <AppText size={fontSize.md} weight={700} style={styles.amount}>
+          <AppText size={fontSize.lg} style={styles.amount}>
             {fmtPantryQuantity(row.remaining, row.unit)}
           </AppText>
           <IconButton
@@ -111,7 +111,6 @@ type Props = {
  */
 export function DeductSheet({ visible, rows, hide, onRows, onConfirm, onClose }: Props) {
   const styles = useStyles();
-  const colors = useThemeColors();
   const { state } = useApp();
   const changes = applyDeduction(state, rows, new Date().toISOString()).before.length;
   const summary = deductSummary(rows);
@@ -119,7 +118,7 @@ export function DeductSheet({ visible, rows, hide, onRows, onConfirm, onClose }:
   useIosAnnouncement(summary, visible);
   const footer = (
     <View style={styles.footer}>
-      <AppText size={fontSize.sm} weight={600} color={colors.text2} accessibilityLiveRegion="polite" testID="deduct-summary">
+      <AppText size={fontSize.md} accessibilityLiveRegion="polite" testID="deduct-summary">
         {summary}
       </AppText>
       <Button label={COOK_COPY.deductConfirm} wide disabled={!changes} onPress={onConfirm} />
@@ -142,17 +141,9 @@ export function DeductSheet({ visible, rows, hide, onRows, onConfirm, onClose }:
 }
 
 const useStyles = makeStyles((colors) => ({
-  list: { gap: 18 },
-  item: { gap: 8 },
-  choices: {
-    flexDirection: "row",
-    gap: 4,
-    padding: 3,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface3,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-  },
+  list: { gap: 14 },
+  item: { gap: 8, paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
+  choices: { flexDirection: "row", gap: 2 },
   choice: {
     flex: 1,
     minWidth: 0,
@@ -160,9 +151,9 @@ const useStyles = makeStyles((colors) => ({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 6,
-    borderRadius: radius.sm,
+    borderRadius: 10,
   },
-  choiceOn: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.green600 },
+  choiceOn: { backgroundColor: colors.surface2 },
   pressed: { opacity: 0.7 },
   stepper: { flexDirection: "row", alignItems: "center", gap: 14 },
   amount: { minWidth: 90, textAlign: "center", fontVariant: ["tabular-nums"] },

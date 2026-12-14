@@ -96,7 +96,7 @@ O revisor tem até 40 s (`REVIEW_FILE_MS`, o mesmo tempo limite de foto e laudo)
 
 ## Mascaramento de números do corpo
 
-Com "Ocultar números do corpo" (`hideBodyNumbers`, em Meu espaço › Preferências e dados › "Suas escolhas"), peso, altura, IMC, medidas, gordura corporal e variações viram "número oculto" (`HIDDEN_BODY_NUMBER`) no texto. As regras ficam em `src/lib/text.ts`: `maskBodyNumbers(text)` troca os trechos e `hasBodyNumbers(text)` diz se há algum. A regra é estreita de propósito: "1 kg de arroz" e quantidades de comida, água e treino ficam.
+Com "Ocultar números do corpo" (`hideBodyNumbers`, em Meu espaço › Ajustes › "Suas escolhas"), peso, altura, IMC, medidas, gordura corporal e variações viram "número oculto" (`HIDDEN_BODY_NUMBER`) no texto. As regras ficam em `src/lib/text.ts`: `maskBodyNumbers(text)` troca os trechos e `hasBodyNumbers(text)` diz se há algum. A regra é estreita de propósito: "1 kg de arroz" e quantidades de comida, água e treino ficam.
 
 No servidor, com a opção ligada:
 
@@ -114,6 +114,14 @@ Nas telas, a regra única é `bodyNumbers(profile, today)` (`src/lib/space.ts`),
 - `dietHighlights(text, hideCalories, max = 5, hideBodyNumbers = false)` (`src/lib/diet.ts`).
 
 No web e no app, o texto rico do agente, os blocos e as notas do chat e Minha dieta passam pela máscara; no web, também os resultados de exame. Os rascunhos da descrição e da foto, as receitas e, no app, os resultados de exame ainda não.
+
+Com a Anthropic, o esquema vai em `output_config.format` depois de `claudeSchema` (`server/anthropic.ts`), que transforma em descrição o que a API não aceita (`maxItems`, `pattern`); `clampLists` corta as listas que voltarem maiores que o pedido.
+
+O que o teste ao vivo com o Claude Sonnet 5.5 (13/12/2026) ensinou, e os testes simulados não mostravam:
+
+- O modelo chama os alimentos como na cozinha ("ovo de galinha mexido", "filé de tilápia assado"). `KITCHEN_NAMES` (`src/lib/taco-match.ts`) leva o nome inteiro ao mesmo alimento da tabela; sem isso o item fica fora da soma e o dia erra a meta. Peixe ou corte sem nome próprio continua sem correspondência.
+- O aviso "confira se pode conter amendoim" não é sugestão de amendoim. As menções de alerta ficam em `NEGATION_SOURCE` (`src/lib/allergens.ts`); um falso alarme ali faz o cardápio ser gerado duas vezes.
+- Sem limite de tamanho, a conversa vinha com cinco parágrafos. A linha TAMANHO de `CHAT_JSON_ADDENDUM` pede até duas frases e mais um bloco.
 
 As chamadas do servidor à OpenAI levam `store: false` (`buildParams` em `server/model.ts`): a OpenAI não guarda as respostas, nem a foto do rótulo e o contexto de saúde que vão nelas. Nada usa `previous_response_id`.
 

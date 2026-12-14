@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { ChevronDown, Syringe } from "lucide-react";
+import { ChevronDown, Syringe } from "../icons";
 import { PEN_DETAILS_EMPTY, PEN_DETAILS_TITLE } from "./pen-details";
 
 /**

@@ -1,4 +1,4 @@
-import { Info } from "lucide-react-native";
+import { Info } from "@/components/ui/icons";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { ANAMNESE_ABOUT_TIPS } from "@shared/lib/copy";
@@ -6,7 +6,7 @@ import { AppText, Button } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
 import { fontSize } from "@/theme/tokens";
 
-/** "Por quê?" da etapa: o botão entra na linha de ajuda da 1ª pergunta; o painel logo abaixo dela. */
+/** "Por quê?" da etapa: o botão (só o ícone) fica ao lado da 1ª pergunta; o painel logo abaixo dela. */
 export type AboutSlot = { button: ReactNode; panel: ReactNode };
 
 type Options = {
@@ -45,19 +45,15 @@ function AboutButton({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => vo
       onPress={onToggle}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
     >
-      <Info size={16} color={colors.green700} />
-      <AppText heading size={fontSize.base} weight={800} color={colors.green700}>
-        Por quê?
-      </AppText>
+      <Info size={22} color={colors.muted} />
     </Pressable>
   );
 }
 
 function AboutPanel({ summary, description, onLeave, isLeaveDisabled }: Omit<Options, "isOpen" | "onToggle">) {
   const styles = useStyles();
-  const colors = useThemeColors();
   const paragraph = (text: string) => (
-    <AppText size={fontSize.sm} lineHeight={21} color={colors.text2}>
+    <AppText size={fontSize.md}>
       {text}
     </AppText>
   );
@@ -74,8 +70,8 @@ function AboutPanel({ summary, description, onLeave, isLeaveDisabled }: Omit<Opt
 }
 
 const useStyles = makeStyles((colors) => ({
-  /** .q-about: 44 px de toque sem crescer a linha de ajuda (margem negativa, como no web). */
-  button: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 44, marginVertical: -12, paddingHorizontal: 2 },
+  /** .q-about: 44 px de toque ao lado do título, sem crescer a linha. */
+  button: { width: 44, height: 44, marginVertical: -8, marginRight: -10, alignItems: "center", justifyContent: "center" },
   pressed: { opacity: 0.7 },
   // .anamnese-about
   panel: { gap: 8, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, backgroundColor: colors.surface2 },

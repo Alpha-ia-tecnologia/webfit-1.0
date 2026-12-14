@@ -15,15 +15,15 @@ const QuestionScaleContext = createContext<QuestionScale>("base");
 export const QuestionScaleProvider = QuestionScaleContext.Provider;
 export const useQuestionScale = () => useContext(QuestionScaleContext);
 
-type LabelSpec = { size: number; lineHeight: number; weight: 700 | 800; tracking: number };
+type LabelSpec = { size: number; lineHeight: number };
 const LABEL: Record<QuestionScale, LabelSpec> = {
-  base: { size: fontSize.md, lineHeight: 20, weight: 700, tracking: -0.01 },
-  page: { size: fontSize["2xl"], lineHeight: 27, weight: 800, tracking: -0.025 },
-  lead: { size: fontSize["3xl"], lineHeight: 30, weight: 800, tracking: -0.03 },
-  compact: { size: fontSize.lg, lineHeight: 22, weight: 800, tracking: -0.01 },
+  base: { size: fontSize.md, lineHeight: 20 },
+  page: { size: fontSize["2xl"], lineHeight: 27 },
+  lead: { size: fontSize["3xl"], lineHeight: 31 },
+  compact: { size: fontSize.lg, lineHeight: 22 },
 };
-/** Opcional recolhido (.q-collapsed): 13 px fora da página, 17 px nela. */
-const COLLAPSED_BASE: LabelSpec = { size: fontSize.sm, lineHeight: 18, weight: 700, tracking: -0.01 };
+/** Opcional recolhido (.q-collapsed) fora da página. */
+const COLLAPSED_BASE: LabelSpec = { size: fontSize.sm, lineHeight: 18 };
 
 type Props = {
   label: string;
@@ -34,8 +34,10 @@ type Props = {
   error?: string;
   /** Conteúdo à direita do rótulo (valor atual, botão "Não informar"). */
   right?: ReactNode;
-  /** Linha de ajuda sob o título (escolhas): "Marque todos que se aplicam · ⓘ Por quê?". Empilha o cabeçalho. */
-  help?: ReactNode;
+  /** Ajuda curta sob o título (escolhas): "Pode marcar mais de uma". */
+  help?: string;
+  /** Ícone "Por quê?" da etapa, à direita do título da 1ª pergunta. */
+  about?: ReactNode;
   /** Painel do "Por quê?" logo abaixo do cabeçalho. */
   panel?: ReactNode;
   /** Na página, 12 px a mais sob o cabeçalho empilhado (pílulas); os cartões de rádio ficam só com o respiro. */
@@ -61,7 +63,6 @@ export function QLabel({
   isCollapsed?: boolean;
 }) {
   const styles = useStyles();
-  const colors = useThemeColors();
   const scale = useQuestionScale();
   const spec = isCollapsed ? (scale === "base" ? COLLAPSED_BASE : LABEL.compact) : LABEL[scale];
   const shown = prompt ?? label;
@@ -70,10 +71,7 @@ export function QLabel({
       <AppText
         heading
         size={spec.size}
-        weight={spec.weight}
         lineHeight={spec.lineHeight}
-        tracking={spec.tracking}
-        color={colors.text}
         style={styles.labelText}
         accessibilityLabel={shown === label ? undefined : `${shown} (${label})`}
       >
@@ -84,59 +82,46 @@ export function QLabel({
   );
 }
 
-/** .q-help: texto curto e, na 1ª pergunta da etapa, "· ⓘ Por quê?". */
-export function QHelpLine({ text, about }: { text: string; about?: ReactNode }) {
-  const styles = useStyles();
-  const colors = useThemeColors();
-  return (
-    <View style={styles.helpLine}>
-      <AppText size={fontSize.base} lineHeight={20} color={colors.muted}>
-        {text}
-      </AppText>
-      {about ? (
-        <>
-          <AppText size={fontSize.base} lineHeight={20} color={colors.muted} aria-hidden importantForAccessibility="no">
-            ·
-          </AppText>
-          {about}
-        </>
-      ) : null}
-    </View>
-  );
-}
-
 /** Mensagem de ajuda ou erro sob a pergunta (.hint / .field-error). */
 export function QHelp({ hint, error }: { hint?: string; error?: string }) {
   const colors = useThemeColors();
   if (error)
     return (
-      <AppText size={fontSize.xs} color={colors.rose600} accessibilityRole="alert">
+      <AppText size={fontSize.sm} color={colors.rose600} accessibilityRole="alert">
         {error}
       </AppText>
     );
   return hint ? (
-    <AppText size={fontSize.xs} color={colors.muted} lineHeight={18}>
+    <AppText size={fontSize.sm} color={colors.muted}>
       {hint}
     </AppText>
   ) : null;
 }
 
 /** Bloco de pergunta (.q-block): título, linha de ajuda, área do controle e mensagem de ajuda ou erro. */
-export function QBlock({ label, prompt, optional, hint, error, right, help, panel, hasHeadMargin = true, children, style }: Props) {
+export function QBlock({ label, prompt, optional, hint, error, right, help, about, panel, hasHeadMargin = true, children, style }: Props) {
   const styles = useStyles();
+  const colors = useThemeColors();
   const isPage = useQuestionScale() !== "base";
   return (
     <View style={[styles.block, isPage && styles.blockPage, style]} accessible={false}>
-      {help ? (
+      {!right ? (
         <View style={[styles.stacked, isPage && hasHeadMargin && styles.stackedPage]}>
-          <QLabel label={label} prompt={prompt} optional={optional} />
-          {help}
+          <View style={styles.headAbout}>
+            <QLabel label={label} prompt={prompt} optional={optional} />
+            {about}
+          </View>
+          {help ? (
+            <AppText size={fontSize.md} color={colors.muted}>
+              {help}
+            </AppText>
+          ) : null}
         </View>
       ) : (
         <View style={styles.head}>
           <QLabel label={label} prompt={prompt} optional={optional} />
           {/* .q-mode / .q-value: não quebram linha; quem cede espaço é o rótulo. */}
-          {right ? <View style={styles.right}>{right}</View> : null}
+          <View style={styles.right}>{right}</View>
         </View>
       )}
       {panel}
@@ -151,10 +136,10 @@ const useStyles = makeStyles(() => ({
   blockPage: { gap: 12 },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   // .q-head.is-stacked: título em cima, ajuda embaixo; na página, mais 12 px até as opções.
-  stacked: { gap: 6 },
+  stacked: { gap: 4 },
   stackedPage: { marginBottom: 12 },
   label: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 4, flexShrink: 1, minWidth: 0 },
   labelText: { flexShrink: 1 },
   right: { flexShrink: 0 },
-  helpLine: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 2 },
+  headAbout: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8 },
 }));

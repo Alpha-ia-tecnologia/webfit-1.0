@@ -25,6 +25,7 @@ import { stateFixture } from "../../tests/fixtures.ts";
 import { LAB_EXAM, meal, water, weighIn } from "../../tests/report-fixtures.ts";
 import { EXAM_RESULT, MEAL_TEXT_REPLY, MEAL_TEXT_SOURCE, REPLY_META } from "../../tests/structured-fixtures.ts";
 import { SETTINGS_TAB } from "../../src/lib/copy.ts";
+import { goTab, openQuick } from "./home-nav.mjs";
 
 const target = path.resolve(process.argv[2] ?? "dist/o4l4");
 const shots = path.resolve(process.argv[3] ?? path.join(target, "..", "o4l4-shots"));
@@ -259,7 +260,7 @@ const draft = (page) => page.getByTestId("meal-text-draft");
 
 for (const width of [390, 360]) {
   const { page, context, errors, agentCalls } = await open(baseState(), { width, route: "/refeicao", ready: describeTile, agent: () => MEAL_TEXT_REPLY });
-  await check(`${width} (1) atalhos numa linha (conceito 02): "Foto do prato" larga, "Voz" e "Rótulo"; 44 px`, async () => {
+  await check(`${width} (1) atalhos numa linha: "Foto", "Voz" e "Rótulo" do mesmo tamanho; 44 px`, async () => {
     // Com o agente pronto e autorizado, a linha da foto é "a IA separa os itens".
     const photo = button(page, "Foto do prato, a IA separa os itens");
     const label = button(page, "Rótulo, novo alimento");
@@ -269,7 +270,7 @@ for (const width of [390, 360]) {
     const [p, l, d] = await Promise.all([photo.boundingBox(), label.boundingBox(), describe.boundingBox()]);
     if (Math.abs(p.y - d.y) > 1 || Math.abs(p.y - l.y) > 1) throw Error(`linha: foto y=${p.y} voz y=${d.y} rótulo y=${l.y}`);
     if (!(p.x < d.x && d.x < l.x)) throw Error(`ordem: foto x=${p.x} voz x=${d.x} rótulo x=${l.x}`);
-    if (p.width < 2 * d.width) throw Error(`foto ${p.width.toFixed(0)} x voz ${d.width.toFixed(0)}`);
+    if (Math.abs(p.width - d.width) > 1 || Math.abs(p.width - l.width) > 1) throw Error(`larguras: ${[p, d, l].map((b) => b.width.toFixed(0)).join(", ")}`);
     await noSideScroll(page, "refeição");
   });
   if (width === 390) await shoot(page, "390-atalhos.png");
@@ -427,22 +428,22 @@ const quality = (page) => page.getByTestId("diary-quality");
 for (const width of [390, 360]) {
   const state = baseState({}, { diary: [meal(today, ["taco-3", "taco-561", "taco-410"])] });
   const { page, context, errors } = await open(state, { width, route: "/diario", ready: (pg) => heading(pg, "Qualidade do dia") });
-  await check(`${width} (2) anel "Variedade do dia: 3 de 7", legenda com 7 grupos (3 presentes), sem rosa`, async () => {
-    await expect(page.getByRole("img", { name: /^Variedade do dia: 3 de 7 grupos de alimentos: / })).toBeVisible();
+  await check(`${width} (2) uma linha com os 7 grupos em desenho; o nome diz "3 de 7", sem rosa`, async () => {
+    const row = quality(page).getByRole("button", { name: /^Variedade do dia: 3 de 7 grupos de alimentos: / });
+    await expect(row).toBeVisible();
+    await touch44(row, "Qualidade do dia");
+    await noRose(quality(page), "qualidade do dia");
+    const text = await quality(page).innerText();
+    if (/kcal|caloria/i.test(text)) throw Error("calorias na linha");
+    await noSideScroll(page, "diário");
+  });
+  await check(`${width} (2) tocar na linha abre a legenda (3 presentes) e como contamos`, async () => {
+    await quality(page).getByRole("button").click();
     const legend = page.getByRole("list", { name: "Grupos de alimentos do dia", exact: true });
     await expect(legend.getByRole("listitem")).toHaveCount(7);
     await expect(legend.getByTestId("quality-present")).toHaveCount(3);
-    await noRose(quality(page), "qualidade do dia");
-    const text = await quality(page).innerText();
-    if (/kcal|caloria/i.test(text)) throw Error("calorias no cartão");
-    await noSideScroll(page, "diário");
-  });
-  await check(`${width} (2) "Como contamos a variedade" (44 px) abre "Como contamos"`, async () => {
-    const info = button(page, "Como contamos a variedade");
-    await touch44(info, "Como contamos a variedade");
-    await info.click();
-    await expect(heading(page, "Como contamos")).toBeVisible();
     await expect(page.getByText(/^Contamos os grupos do Guia Alimentar/)).toBeVisible();
+    await noSideScroll(page, "folha da qualidade");
     await button(page, "Fechar").click();
   });
   if (width === 390) await shoot(page, "390-qualidade.png", quality(page));
@@ -460,9 +461,9 @@ for (const width of [390, 360]) {
 }
 
 // ---------- (3) Essencial e relatório ----------
-const essentialReady = (page) => page.getByTestId("health-mosaic");
-/** "Relatório para consulta" no rodapé do cartão Próxima consulta (conceito 11), como no web. */
-const reportButton = (page) => page.getByTestId("consulta-card").getByRole("button", { name: /^Relatório para consulta/ });
+const essentialReady = (page) => page.getByTestId("space-facts");
+/** "Relatório para consulta" nos atalhos do Meu espaço, como no web. */
+const reportButton = (page) => page.getByTestId("space-tools").getByRole("button", { name: "Relatório para consulta", exact: true });
 async function shareReport(page) {
   const [download] = await Promise.all([page.waitForEvent("download"), button(page, "Compartilhar relatório").click()]);
   if (download.suggestedFilename() !== `relatorio-webfit-${today}.html`) throw Error(download.suggestedFilename());
@@ -470,12 +471,12 @@ async function shareReport(page) {
 }
 for (const width of [390, 360]) {
   const { page, context, errors } = await open(reportState(), { width, route: "/espaco", ready: essentialReady });
-  await check(`${width} (3) Essencial: o mosaico nunca mostra condições nem remédios da anamnese; a folha mostra, sem dose`, async () => {
-    const mosaic = essentialReady(page);
-    await expect(mosaic).toContainText("Amendoim");
-    for (const hidden of ["Losartana", "Hipertensão"]) await expect(mosaic).not.toContainText(hidden);
-    const allergies = mosaic.getByRole("button", { name: "Alergias", exact: true });
-    await touch44(allergies, "Alergias");
+  await check(`${width} (3) Essencial: os ícones nunca mostram condições nem remédios da anamnese; a folha mostra, sem dose`, async () => {
+    const facts = essentialReady(page);
+    await expect(facts).toContainText("Amendoim");
+    for (const hidden of ["Losartana", "Hipertensão"]) await expect(facts).not.toContainText(hidden);
+    const allergies = facts.getByRole("button", { name: "Alergia: Amendoim", exact: true });
+    await touch44(allergies, "Alergia: Amendoim");
     await expect(allergies).toHaveAttribute("aria-haspopup", "dialog");
     await allergies.click();
     await expect(heading(page, "Essencial")).toBeVisible();
@@ -484,7 +485,7 @@ for (const width of [390, 360]) {
     for (const chip of ["Amendoim", "Camarão", "Hipertensão", "Losartana", "Mounjaro (tirzepatida)"])
       await expect(card.getByText(chip, { exact: true })).toBeVisible();
     await expect(card.getByText("Informativo, como você informou na anamnese; sem doses.", { exact: true })).toBeVisible();
-    await expect(button(page, "Relatório para consulta")).toHaveAttribute("aria-haspopup", "dialog");
+    await expect(card.getByRole("button", { name: "Relatório para consulta", exact: true })).toHaveAttribute("aria-haspopup", "dialog");
     const text = await card.innerText();
     if (/50 mg|1x|\d\s*mg/.test(text)) throw Error(`dose no cartão: ${text}`);
     await noRose(card, "Essencial");
@@ -591,22 +592,23 @@ for (const [name, change, verify] of [
     await expect(toggle).toBeChecked();
     await expect(toast(page, "Preferência salva.")).toBeVisible();
   });
-  await check('(4) Minha saúde: "Números do corpo ocultos", sem kg, cm nem IMC no cartão Corpo', async () => {
-    await page.getByRole("tab", { name: "Minha saúde", exact: true }).click();
-    await expect(page.getByTestId("body-hidden")).toBeVisible();
-    await expect(page.getByTestId("body-hidden")).toContainText("Números do corpo ocultos");
-    const text = await page.getByTestId("body-card").innerText();
-    if (BODY_NUMBERS.test(text)) throw Error(`números no Corpo: ${text}`);
-    await touch44(button(page, "Ajustar em Preferências"), "Ajustar em Preferências");
+  await check('(4) Meu espaço: sem kg, cm nem IMC na frente nem na equação; Medidas é o formulário vazio', async () => {
+    await button(page, "Voltar para Meu espaço").click();
+    await expect(page.getByTestId("space-face")).toBeVisible();
+    const text = await page.getByTestId("space-face").innerText();
+    if (BODY_NUMBERS.test(text)) throw Error(`números na frente: ${text}`);
+    await button(page, "Como calculamos?").click();
+    const how = await page.getByTestId("goals-how").innerText();
+    if (BODY_NUMBERS.test(how)) throw Error(`números na equação: ${how}`);
+    await button(page, "Fechar").click();
+    await button(page, "Registrar medidas").click();
+    await expect(page.getByRole("textbox", { name: "Peso (kg)", exact: true })).toHaveValue("");
+    await button(page, "Fechar").click();
   });
-  await shoot(page, "390-corpo-oculto.png", page.getByTestId("body-card"));
-  await check('(4) "Ajustar em Preferências" volta à aba de preferências', async () => {
-    await button(page, "Ajustar em Preferências").click();
-    await expect(heading(page, "Suas escolhas")).toBeVisible();
-  });
+  await shoot(page, "390-espaco-oculto.png");
   await check('(4) registro rápido: peso vazio, passos desativados, "Peso salvo." sem o valor', async () => {
     await page.goto(url + "/");
-    await button(page, "Registro rápido").click();
+    await openQuick(page);
     await button(page, "Peso").click();
     const weight = page.getByLabel("Peso em kg", { exact: true });
     await expect(weight).toHaveValue("");
@@ -639,38 +641,49 @@ for (const width of [390, 360]) {
   const { page, context, errors } = await open(weighedState({ hideBodyNumbers: true }), {
     width,
     route: "/evolucao",
-    ready: (pg) => pg.getByTestId("journey-hidden"),
+    ready: (pg) => button(pg, "Peso"),
   });
-  await check(`${width} (6) Evolução oculta: jornada sem números, sem gráfico de peso nem kg/cm/IMC`, async () => {
+  // Com os números ocultos a tela abre no assunto seguinte; o peso continua a um toque.
+  await button(page, "Peso").click();
+  await check(`${width} (6) Evolução oculta: só quantas pesagens e a próxima, sem curva nem kg/cm/IMC`, async () => {
     await expect(page.getByTestId("journey-hidden")).toContainText("Números do corpo ocultos · 3 pesagens registradas");
-    // Adulto: a próxima pesagem (só a data) continua na jornada oculta.
-    await expect(page.getByTestId("journey-next")).toBeVisible();
-    await expect(page.getByRole("group", { name: /^Peso:/ })).toHaveCount(0);
-    await expect(heading(page, "Pesagens")).toBeVisible();
+    // Adulto: a próxima pesagem (só a data) continua à vista.
+    await expect(page.getByTestId("journey-hidden")).toContainText(/Próxima pesagem|Pesagem sugerida/);
+    await expect(page.getByTestId("stage-chart")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Medidas", exact: true })).toHaveCount(0);
     const text = await pageText(page);
     const hit = BODY_NUMBERS.exec(text);
     if (hit) throw Error(`número do corpo à vista: "${hit[0]}"`);
     await noSideScroll(page, "evolução");
   });
+  await check(`${width} (6) "Pesagens" ocultas: 3 linhas, sem peso nem variação`, async () => {
+    await button(page, "Pesagens").click();
+    await expect(page.getByTestId("weigh-row")).toHaveCount(3);
+    await expect(page.getByTestId("weigh-delta")).toHaveCount(0);
+    const hit = BODY_NUMBERS.exec(await pageText(page));
+    if (hit) throw Error(`número do corpo à vista: "${hit[0]}"`);
+    await button(page, "Fechar").click();
+    await expect(page.getByTestId("weigh-row")).toHaveCount(0);
+  });
   if (width === 390) await shoot(page, "390-evolucao-oculta.png");
   if (width === 390)
-    await check(`390 (6) "Ajustar em Preferências" de novo, depois de trocar de aba à mão, volta a "${SETTINGS_TAB.ariaLabel}"`, async () => {
-      const prefs = page.getByRole("tab", { name: SETTINGS_TAB.ariaLabel, exact: true });
-      const adjust = () => page.getByTestId("journey-card").getByRole("button", { name: "Ajustar em Preferências", exact: true });
+    await check(`390 (6) "Ajustar em Preferências" de novo, depois de voltar à frente, abre "${SETTINGS_TAB.ariaLabel}"`, async () => {
+      const prefs = heading(page, SETTINGS_TAB.ariaLabel);
+      const adjust = () => button(page, "Ajustar em Preferências");
       await adjust().click();
-      await expect(prefs).toHaveAttribute("aria-selected", "true");
-      await page.getByRole("tab", { name: "Minha saúde", exact: true }).click();
-      await expect(prefs).toHaveAttribute("aria-selected", "false");
-      await page.getByRole("tab", { name: "Evolução", exact: true }).click();
+      await expect(prefs).toBeVisible();
+      await button(page, "Voltar para Meu espaço").click();
+      await expect(page.getByTestId("space-face")).toBeVisible();
+      await goTab(page, "Evolução");
       await expect(page.getByTestId("journey-hidden")).toBeVisible();
       await adjust().click();
-      await expect(prefs).toHaveAttribute("aria-selected", "true");
+      await expect(prefs).toBeVisible();
       await expect(heading(page, "Suas escolhas")).toBeVisible();
-      await page.getByRole("tab", { name: "Evolução", exact: true }).click();
+      await goTab(page, "Evolução");
       await expect(page.getByTestId("journey-hidden")).toBeVisible();
     });
   await check(`${width} (6) "Registrar medidas": "Peso (kg)" vazio; 72,5 → "Medição salva e perfil atualizado."`, async () => {
-    await button(page, "Registrar medidas").first().click();
+    await button(page, "Registrar medidas").click();
     const weight = page.getByRole("textbox", { name: "Peso (kg)", exact: true });
     await expect(weight).toHaveValue("");
     await weight.fill("72,5");
@@ -709,11 +722,14 @@ for (const [name, weighIns] of [
     today,
   );
   const state = valid({ ...minor, profile: { ...minor.profile, birthDate: shiftDate(today, -16 * 365), hideBodyNumbers: true } });
-  const { page, context, errors } = await open(state, { route: "/evolucao", ready: (pg) => pg.getByTestId("journey-hidden") });
-  await check(`390 (6) menor de 18 com números ocultos (${name}): jornada sem a próxima pesagem`, async () => {
+  const { page, context, errors } = await open(state, { route: "/evolucao", ready: (pg) => button(pg, "Peso") });
+  await button(page, "Peso").click();
+  await check(`390 (6) menor de 18 com números ocultos (${name}): sem a próxima pesagem`, async () => {
     await expect(page.getByTestId("journey-hidden")).toBeVisible();
+    await button(page, "Pesagens").click();
+    await expect(page.getByTestId("weigh-row").first()).toBeVisible();
     await expect(page.getByTestId("journey-next")).toHaveCount(0);
-    const text = await page.getByTestId("journey-card").innerText();
+    const text = await pageText(page);
     if (/pesagem sugerida|próxima pesagem/i.test(text)) throw Error(`lembrete de pesagem: ${text}`);
     noErrors(errors);
   });

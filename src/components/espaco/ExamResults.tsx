@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "../icons";
 import { useApp } from "../../lib/context";
 import {
   biomarkerHistory,

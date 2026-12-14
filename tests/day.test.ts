@@ -133,7 +133,7 @@ const COMMENT = { headline: "Inclua uma fruta e proteína no lanche da tarde.", 
 const WATER_SIGNAL: InsightSignal = {
   id: "agua-baixa",
   tone: "info",
-  title: "Água abaixo",
+  title: "Pouca água nestes dias",
   body: "Em 3 dos últimos 5 dias a água ficou abaixo do combinado; uma garrafa à vista ajuda.",
   action: { label: "Lembrar da água", prompt: "Como posso lembrar de beber água ao longo do dia?" },
 };
@@ -165,7 +165,7 @@ test("Resumo: o recado do dia é o título, com o kicker do agente; a ação seg
   // O recado vence o alerta e os sinais no título; eles viram chips com folha.
   const busy = dayInsight(input({ comment: COMMENT, intakeAlert: PROTEIN_ALERT, signals: [WATER_SIGNAL] }));
   assert.equal(busy.source, "comment");
-  assert.deepEqual(busy.chips, [INTAKE_CHIPS.protein, "Água abaixo", "faltam 750 ml"]);
+  assert.deepEqual(busy.chips, [INTAKE_CHIPS.protein, "Pouca água nestes dias", "faltam 750 ml"]);
   assert.equal(busy.chipItems[0]!.sheet?.id, "alert");
   assert.equal(busy.chipItems[1]!.sheet?.dismiss?.key, "agua-baixa");
 });
@@ -173,7 +173,7 @@ test("Resumo: o recado do dia é o título, com o kicker do agente; a ação seg
 test("Resumo: o 1º sinal do Hoje vira o título (com dispensar na folha) e os outros viram chips", () => {
   const insight = dayInsight(input({ signals: [WATER_SIGNAL, STREAK_SIGNAL] }));
   assert.equal(insight.source, "signal");
-  assert.equal(insight.headline, "Água abaixo");
+  assert.equal(insight.headline, "Pouca água nestes dias");
   assert.equal(insight.kicker, "Resumo · tarde");
   assert.deepEqual(insight.action, { kind: "agent", label: "Lembrar da água" });
   assert.equal(insight.prompt, WATER_SIGNAL.action!.prompt);
@@ -188,7 +188,7 @@ test("Resumo: o 1º sinal do Hoje vira o título (com dispensar na folha) e os o
   // O sinal em chip, fora do Hoje: mesmo título e mesma folha.
   const chip = signalChip(WATER_SIGNAL);
   assert.equal(chip.kind, "signal");
-  assert.equal(chip.text, "Água abaixo");
+  assert.equal(chip.text, "Pouca água nestes dias");
   assert.deepEqual(chip.sheet?.action, { kind: "agent", label: "Lembrar da água", prompt: WATER_SIGNAL.action!.prompt });
 });
 
@@ -224,7 +224,7 @@ test("Resumo: no máximo 3 chips, na ordem ajuste, alerta e sinais fora do títu
   );
   assert.equal(insight.source, "alert");
   assert.equal(insight.chips.length, 3);
-  assert.deepEqual(insight.chips, ["↑ +147 kcal hoje", "Água abaixo", "faltam 750 ml"]);
+  assert.deepEqual(insight.chips, ["↑ +147 kcal hoje", "Pouca água nestes dias", "faltam 750 ml"]);
 });
 
 test("chip do ajuste: Resumo compacto, Diário com o motivo, outra data e calorias ocultas", () => {

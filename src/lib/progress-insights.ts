@@ -1,12 +1,8 @@
 /**
- * Destaques calculados dos mini gráficos da Evolução (EVOL-06, fase 1) e o texto único de
- * "Como calculamos". Tudo local e determinístico, compartilhado pelo web e pelo app:
- * sem calorias com hideCalories, sem proteína nem porcentagem calórica em perfil calmo e sem
- * porcentagem de água com restrição hídrica. Acima de 100% fica neutro (sem teto e sem cor).
+ * O que cada perfil pode ver na Evolução e o texto único de "Como calculamos", compartilhados
+ * pelo web e pelo app. Tudo local e determinístico, sem energia nem relação de causa.
  */
 import type { Profile } from "../types";
-import type { DayPoint } from "./evolution";
-import { fmtNumber, fmtPct, fmtRange, plural } from "./format";
 import { isCalmProfile } from "./space";
 
 export type InsightTone = "water" | "food" | "habit" | "body" | "mind" | "neutral";
@@ -18,26 +14,11 @@ export interface InsightChip {
   aria: string;
   tone: InsightTone;
 }
-export interface SeriesInsight {
-  chips: InsightChip[];
-  /** Arias dos chips unidas por "; "; vazio sem chips. */
-  aria: string;
-  /**
-   * Meta vigente depois de "média/dia" no mini gráfico compacto: "meta 1.645" (calorias) ou
-   * "meta 2,5 L" (água). null quando a privacidade esconde a meta (calorias ocultas, perfil calmo
-   * nas calorias, restrição hídrica na água), sem meta ou para proteína e refeições.
-   */
-  goalText: string | null;
-}
-export type SeriesKind = "water" | "calories" | "meals" | "protein";
 export interface InsightPrivacy {
   calm: boolean;
   hideCalories: boolean;
   fluidRestriction: boolean;
 }
-
-/** A porcentagem da meta só aparece com pelo menos 2 dias registrados que tinham meta. */
-export const MIN_DAYS_FOR_PERCENT = 2;
 
 /** calm = isCalmProfile(p, today) (sensível ou menor de 18); fluidRestriction = p.fluidRestriction === "sim". */
 export function insightPrivacy(profile: Profile, today: string): InsightPrivacy {
@@ -48,104 +29,8 @@ export function insightPrivacy(profile: Profile, today: string): InsightPrivacy 
   };
 }
 
-const TONES: Record<SeriesKind, InsightTone> = {
-  water: "water",
-  calories: "food",
-  protein: "food",
-  meals: "neutral",
-};
-/** Complemento do aria da porcentagem; só água e calorias têm meta. */
-const GOAL_ARIA: Partial<Record<SeriesKind, string>> = {
-  water: "da meta de água",
-  calories: "da meta calórica",
-};
-
-const noInsight = (goalText: string | null = null): SeriesInsight => ({ chips: [], aria: "", goalText });
-
-/** "meta 1.645" / "meta 2,5 L": a meta mais recente do período, só onde a porcentagem também pode aparecer. */
-function goalTextFor(kind: SeriesKind, points: readonly DayPoint[], privacy: InsightPrivacy): string | null {
-  if (!canShowPercent(kind, privacy)) return null;
-  const goal = [...points].reverse().find((p) => p.goal !== null && p.goal > 0)?.goal ?? null;
-  if (goal === null) return null;
-  return kind === "water" ? `meta ${fmtNumber(goal / 1000, 1)} L` : `meta ${fmtNumber(goal)}`;
-}
-
-/** Água: sem restrição hídrica. Calorias: fora do perfil calmo e sem calorias ocultas. */
-function canShowPercent(kind: SeriesKind, privacy: InsightPrivacy): boolean {
-  if (kind === "water") return !privacy.fluidRestriction;
-  if (kind === "calories") return !privacy.calm && !privacy.hideCalories;
-  return false;
-}
-
-/** Σ registrado nos dias com registro e meta ÷ Σ das metas desses dias (a meta vigente em cada data). */
-function goalChip(
-  kind: SeriesKind,
-  recorded: readonly DayPoint[],
-  privacy: InsightPrivacy,
-): InsightChip | null {
-  const label = GOAL_ARIA[kind];
-  if (!label || !canShowPercent(kind, privacy)) return null;
-  const withGoal = recorded.filter((p) => p.goal !== null && p.goal > 0);
-  if (withGoal.length < MIN_DAYS_FOR_PERCENT) return null;
-  const value = withGoal.reduce((sum, p) => sum + p.value, 0);
-  const goal = withGoal.reduce((sum, p) => sum + (p.goal ?? 0), 0);
-  const pct = fmtPct(Math.round((value / goal) * 100));
-  return {
-    key: "goal",
-    text: `${pct} da meta`,
-    aria: `Média de ${pct} ${label} nos dias com registro`,
-    tone: TONES[kind],
-  };
-}
-
-/** Faixa de proteína (1,2 a 1,6 g/kg): "Referência 86–115 g". */
-function referenceChip(reference: { min: number; max: number }): InsightChip {
-  const low = fmtNumber(Math.min(reference.min, reference.max));
-  const high = fmtNumber(Math.max(reference.min, reference.max));
-  return {
-    key: "reference",
-    text: `Referência ${fmtRange(reference.min, reference.max, "g", 0)}`,
-    aria: low === high ? `Referência de ${low} g por dia` : `Referência de ${low} a ${high} g por dia`,
-    tone: "food",
-  };
-}
-
-/**
- * Chips de um mini gráfico: porcentagem da meta (água, calorias) ou referência (proteína) e os
- * dias com registro. Dia registrado = valor > 0; sem dia registrado, nenhum chip (o cartão já
- * mostra o texto de vazio). Calorias com hideCalories e proteína em perfil calmo: sempre vazio.
- */
-export function seriesInsight(
-  kind: SeriesKind,
-  points: readonly DayPoint[],
-  privacy: InsightPrivacy,
-  reference: { min: number; max: number } | null = null,
-): SeriesInsight {
-  if (kind === "calories" && privacy.hideCalories) return noInsight();
-  if (kind === "protein" && privacy.calm) return noInsight();
-  const goalText = goalTextFor(kind, points, privacy);
-  const recorded = points.filter((p) => p.value > 0);
-  if (!recorded.length) return noInsight(goalText);
-  const total = plural(points.length, "dia", "dias");
-  const days: InsightChip = {
-    key: "days",
-    text: `${fmtNumber(recorded.length)} de ${total}`,
-    aria: `${fmtNumber(recorded.length)} de ${total} com registro`,
-    tone: TONES[kind],
-  };
-  const lead =
-    kind === "protein"
-      ? reference
-        ? referenceChip(reference)
-        : null
-      : goalChip(kind, recorded, privacy);
-  const chips = lead ? [lead, days] : [days];
-  return { chips, aria: chips.map((c) => c.aria).join("; "), goalText };
-}
-
 export type HowKey =
   | "medias"
-  | "meta"
   | "dias"
   | "tendencia"
   | "ritmo"
@@ -163,8 +48,6 @@ export interface HowSection {
  * não vê tendência, ritmo nem proteína; nenhuma seção fala de energia (vale com hideCalories).
  */
 export function howWeCalculate(privacy: InsightPrivacy): HowSection[] {
-  const waterPercent = !privacy.fluidRestriction;
-  const caloriePercent = !privacy.calm && !privacy.hideCalories;
   const body = !privacy.calm;
   const sections: (HowSection | null)[] = [
     {
@@ -174,15 +57,6 @@ export function howWeCalculate(privacy: InsightPrivacy): HowSection[] {
         "As médias usam só os dias com registro no período. Um dia sem registro não entra como zero.",
       ],
     },
-    waterPercent || caloriePercent
-      ? {
-          key: "meta",
-          title: caloriePercent ? "Porcentagem da meta" : "Porcentagem da meta de água",
-          paragraphs: [
-            "Somamos o que foi registrado nos dias com registro e dividimos pela soma das metas desses mesmos dias. Vale a meta que estava definida em cada data.",
-          ],
-        }
-      : null,
     {
       key: "dias",
       title: "Dias com registro",

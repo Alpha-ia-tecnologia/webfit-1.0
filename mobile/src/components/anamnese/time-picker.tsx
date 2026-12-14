@@ -34,7 +34,7 @@ export function TimePicker({ label, hint, error, value, presets, onChange }: Pro
       hint={hint}
       error={error}
       right={
-        <AppText size={fontSize.xs} weight={600} color={normalized ? colors.green700 : colors.muted}>
+        <AppText size={fontSize.sm} color={normalized ? colors.text : colors.muted}>
           {normalized || "Toque para escolher"}
         </AppText>
       }
@@ -56,7 +56,7 @@ export function TimePicker({ label, hint, error, value, presets, onChange }: Pro
       {showWheels && (
         <View style={styles.wheels}>
           <Wheel items={HOURS} value={base.hour} onChange={(hour) => onChange(joinTime(hour, base.minute))} accessibilityLabel={`${label}: hora`} style={styles.wheel} />
-          <AppText heading size={fontSize["2xl"]} weight={800} color={colors.muted}>
+          <AppText heading size={fontSize["2xl"]} color={colors.muted}>
             :
           </AppText>
           <Wheel items={minutes} value={base.minute} onChange={(minute) => onChange(joinTime(base.hour, minute))} accessibilityLabel={`${label}: minutos`} style={styles.wheel} />

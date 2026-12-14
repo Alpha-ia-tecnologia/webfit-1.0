@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { ChevronLeft, CloudAlert, CloudCheck } from "lucide-react";
+import { ChevronLeft, CloudAlert, CloudCheck } from "../icons";
 
 export type SaveStatus = "" | "saved" | "failed";
 

@@ -1,4 +1,4 @@
-import { ChefHat, PackageMinus } from "lucide-react-native";
+import { ChefHat, PackageMinus } from "@/components/ui/icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Platform, View } from "react-native";
 import {
@@ -18,10 +18,11 @@ import { RECIPE_EXPIRED_ITEM, RECIPE_REMOVED_ITEM, stepExtras, type RecipeCovera
 import { visiblePlainText } from "@shared/lib/text";
 import type { RecipeCard } from "@shared/types";
 import { AppText, Button, IconTile, Sheet } from "@/components/ui";
+import { EmojiArt } from "@/components/ui/emoji-art";
 import { successHaptic } from "@/lib/haptics";
 import { useApp } from "@/state/app-context";
-import { makeStyles, useTheme, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize } from "@/theme/tokens";
 import { CookStep } from "./cook-step";
 import { focusWithin } from "./focus";
 import { useRecipeActions } from "./recipe-actions";
@@ -149,7 +150,7 @@ export function RecipeSheet({ visible, card, name, coverage, hide, onClose }: Pr
     step === null ? (
       <View ref={start} collapsable={false} style={styles.startBox}>
         {hasExpired && (
-          <AppText size={fontSize.xs} color={colors.muted} align="center" testID="recipe-expired-hint">
+          <AppText size={fontSize.sm} color={colors.muted} align="center" testID="recipe-expired-hint">
             {EXPIRED_HINT}
           </AppText>
         )}
@@ -158,11 +159,11 @@ export function RecipeSheet({ visible, card, name, coverage, hide, onClose }: Pr
     ) : (
       <View style={styles.startBox}>
         <View style={styles.stepActions}>
-          <Button label="Passo anterior" variant="secondary" disabled={step === 0} onPress={() => setStep(step - 1)} style={styles.flex} />
+          <Button label="Passo anterior" variant="secondary" disabled={step === 0} onPress={() => setStep(step - 1)} style={styles.stepBtn} />
           {step < total - 1 ? (
-            <Button label="Próximo passo" onPress={() => setStep(step + 1)} style={styles.flex} />
+            <Button label="Próximo passo" onPress={() => setStep(step + 1)} style={styles.stepBtn} />
           ) : (
-            <Button label="Concluir preparo" onPress={backToRecipe} style={styles.flex} />
+            <Button label="Concluir preparo" onPress={backToRecipe} style={styles.stepBtn} />
           )}
         </View>
         {canDeduct ? (
@@ -197,12 +198,10 @@ export function RecipeSheet({ visible, card, name, coverage, hide, onClose }: Pr
   );
 }
 
-type ItemNote = { text: string; isExpired: boolean };
-
 /** Rótulo do item da casa indisponível: vencido (ainda na despensa) ou removido. */
-function unavailableNote(id: string, coverage: RecipeCoverage): ItemNote | null {
-  if (coverage.expiredIds.includes(id)) return { text: RECIPE_EXPIRED_ITEM, isExpired: true };
-  if (coverage.unavailableIds.includes(id)) return { text: RECIPE_REMOVED_ITEM, isExpired: false };
+function unavailableNote(id: string, coverage: RecipeCoverage): string | null {
+  if (coverage.expiredIds.includes(id)) return RECIPE_EXPIRED_ITEM;
+  if (coverage.unavailableIds.includes(id)) return RECIPE_REMOVED_ITEM;
   return null;
 }
 
@@ -212,7 +211,7 @@ function FullRecipe({ card, coverage, show }: { card: RecipeCard; coverage: Reci
   return (
     <>
       <RecipeChips card={card} />
-      <AppText size={fontSize.base} color={colors.text2}>
+      <AppText size={fontSize.md}>
         {show(card.compatibilidade)}
       </AppText>
       <Section title="Na sua cozinha">
@@ -233,11 +232,7 @@ function FullRecipe({ card, coverage, show }: { card: RecipeCard; coverage: Reci
             return (
               <Item
                 key={basico}
-                lead={
-                  <AppText size={fontSize.base} aria-hidden accessibilityElementsHidden importantForAccessibility="no">
-                    {basic.emoji}
-                  </AppText>
-                }
+                lead={<EmojiArt emoji={basic.emoji} size={22} />}
                 text={basic.label}
                 amount={quantidade ? show(quantidade) : null}
               />
@@ -248,20 +243,18 @@ function FullRecipe({ card, coverage, show }: { card: RecipeCard; coverage: Reci
       {card.faltaComprar.length > 0 && (
         <Section title="Falta comprar">
           {card.faltaComprar.map((item, i) => (
-            <Item key={i} text={show(item.nome)} amount={item.quantidade ? show(item.quantidade) : null} />
+            <Item key={i} lead={<View style={styles.buyDot} aria-hidden />} text={show(item.nome)} amount={item.quantidade ? show(item.quantidade) : null} />
           ))}
         </Section>
       )}
       <Section title="Modo de preparo">
         {card.passos.map((step, i) => (
           <View key={i} role="listitem" style={styles.step}>
-            <View style={styles.stepNumber} aria-hidden>
-              <AppText size={fontSize.xs} weight={800} color={colors.green800}>
-                {String(i + 1)}
-              </AppText>
-            </View>
-            <View style={styles.flex}>
-              <AppText size={fontSize.base}>{show(step.texto)}</AppText>
+            <AppText size={fontSize.xl} color={colors.muted} style={styles.stepNumber} aria-hidden>
+              {String(i + 1)}
+            </AppText>
+            <View style={styles.stepText}>
+              <AppText size={fontSize.md}>{show(step.texto)}</AppText>
               <StepExtras extras={stepExtras(step)} />
             </View>
           </View>
@@ -270,7 +263,7 @@ function FullRecipe({ card, coverage, show }: { card: RecipeCard; coverage: Reci
       {card.porcao ? (
         <View style={styles.section}>
           <SectionTitle text="Porção" />
-          <AppText size={fontSize.base} color={colors.text2}>
+          <AppText size={fontSize.md}>
             {show(card.porcao)}
           </AppText>
         </View>
@@ -293,32 +286,26 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function SectionTitle({ text }: { text: string }) {
   return (
-    <AppText heading size={fontSize.md} weight={700} accessibilityRole="header">
+    <AppText heading size={fontSize.xl} accessibilityRole="header">
       {text}
     </AppText>
   );
 }
 
-function Item({ lead, text, amount, note = null }: { lead?: ReactNode; text: string; amount: string | null; note?: ItemNote | null }) {
+function Item({ lead, text, amount, note = null }: { lead: ReactNode; text: string; amount: string | null; note?: string | null }) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const domainTone = themeDomainTone(scheme);
+  const colors = useThemeColors();
   return (
     <View role="listitem" style={styles.item}>
-      {lead}
-      <AppText size={fontSize.base} style={styles.flex}>
-        {text}
-        {amount ? (
-          <AppText size={fontSize.sm} color={colors.muted}>
-            {` — ${amount}`}
-          </AppText>
-        ) : null}
-        {note ? (
-          <AppText size={fontSize.sm} weight={note.isExpired ? 600 : 400} color={note.isExpired ? domainTone.warn.fg : colors.muted}>
-            {` · ${note.text}`}
-          </AppText>
-        ) : null}
+      <View style={styles.lead}>{lead}</View>
+      <AppText size={fontSize.md} style={styles.flex}>
+        {note ? `${text} · ${note}` : text}
       </AppText>
+      {amount ? (
+        <AppText size={fontSize.base} color={colors.muted} align="right" style={styles.amount}>
+          {amount}
+        </AppText>
+      ) : null}
     </View>
   );
 }
@@ -326,18 +313,16 @@ function Item({ lead, text, amount, note = null }: { lead?: ReactNode; text: str
 const useStyles = makeStyles((colors) => ({
   content: { gap: 16 },
   flex: { flex: 1, minWidth: 0 },
+  stepBtn: { flex: 1, minWidth: 0, paddingHorizontal: 8 },
   section: { gap: 8 },
-  list: { gap: 8 },
-  item: { flexDirection: "row", alignItems: "center", gap: 10 },
+  list: { gap: 4 },
+  item: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 36 },
   step: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  stepNumber: {
-    width: 24,
-    height: 24,
-    borderRadius: radius.pill,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.mint100,
-  },
+  stepNumber: { width: 26, fontVariant: ["tabular-nums"] },
+  stepText: { flex: 1, minWidth: 0, gap: 4 },
   stepActions: { flexDirection: "row", gap: 8 },
   startBox: { gap: 6 },
+  lead: { width: 26, alignItems: "center" },
+  amount: { flexShrink: 1, maxWidth: "50%" },
+  buyDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.tomato },
 }));

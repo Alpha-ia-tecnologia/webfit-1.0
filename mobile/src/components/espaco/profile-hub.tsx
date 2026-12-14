@@ -1,5 +1,4 @@
 import { useRouter } from "expo-router";
-import { ChevronRight, CircleAlert } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { localDate } from "@shared/lib/domain";
@@ -13,12 +12,13 @@ import {
 import { GROUP_ICON } from "@/components/anamnese/icons";
 import { webAttrs } from "@/components/refeicao/web-a11y";
 import { AppText, Button, IconTile } from "@/components/ui";
+import { ChevronRight, Phosphor } from "@/components/ui/icons";
 import { useApp } from "@/state/app-context";
-import { makeStyles, useTheme, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize } from "@/theme/tokens";
 import { ProfileSectionSheet } from "./profile-section-sheet";
 
-/** Linha de uma seção: 56 pt, como as do web dentro do mosaico. */
+/** Linha de uma seção, como as do web na folha das respostas. */
 const ROW_MIN_HEIGHT = 56;
 
 /** Abre o editor só daquela seção da anamnese. */
@@ -27,36 +27,32 @@ function useOpenSection() {
   return (index: number) => router.push({ pathname: "/anamnese", params: { secao: String(index) } });
 }
 
-/**
- * "Precisa de atenção" (ANAMNESE-X1): alergias e restrição de líquidos como "não sei" e medição antiga, em âmbar
- * (nunca vermelho), acima do mosaico do perfil de saúde.
- */
+/** O que pede confirmação, uma linha por assunto (nunca em vermelho): o toque leva à pergunta ou à balança. */
 export function ProfileAttention() {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
+  const colors = useThemeColors();
   const { state } = useApp();
   const router = useRouter();
   const openSection = useOpenSection();
-  const p = state.profile;
-  if (!p) return null;
-  const attention = attentionItems(p, localDate());
-  if (!attention.length) return null;
-  const tone = themeDomainTone(scheme).attention;
-  const act = (item: AttentionItem) => (item.target.kind === "section" ? openSection(item.target.index) : router.push("/evolucao"));
+  const items = state.profile ? attentionItems(state.profile, localDate()) : [];
+  if (!items.length) return null;
+  const act = ({ target }: AttentionItem) => (target.kind === "section" ? openSection(target.index) : router.push("/evolucao"));
   return (
-    <View style={styles.attention} testID="profile-attention" role="group" aria-label={PROFILE_HUB_COPY.attention}>
-      <View style={styles.attentionHead}>
-        <CircleAlert size={17} color={tone.fg} />
-        <AppText heading size={fontSize.sm} weight={700} color={tone.fg} accessibilityRole="header">
-          {PROFILE_HUB_COPY.attention}
-        </AppText>
-      </View>
-      {attention.map((item) => (
-        <View key={item.key} style={styles.attentionItem}>
-          <AppText size={fontSize.sm} lineHeight={20} color={colors.text2} style={styles.grow}>
-            {item.text}
-          </AppText>
-          <Button label={item.actionLabel} accessibilityLabel={item.actionAria} variant="secondary" size="sm" onPress={() => act(item)} />
+    <View style={styles.alerts} testID="profile-attention" role="list" aria-label={PROFILE_HUB_COPY.attention}>
+      {items.map((item, i) => (
+        <View key={item.key} role="listitem" style={i > 0 && styles.alertLine}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${item.actionAria}. ${item.text}`}
+            onPress={() => act(item)}
+            style={({ pressed }) => [styles.alert, pressed && styles.pressed]}
+          >
+            <Phosphor name={item.target.kind === "measure" ? "ruler" : "warningCircle"} size={24} color={colors.text} />
+            <AppText size={fontSize.md} style={styles.grow}>
+              {item.short}
+            </AppText>
+            <Phosphor name="caretRight" size={18} color={colors.inkOff} />
+          </Pressable>
         </View>
       ))}
     </View>
@@ -77,11 +73,11 @@ function SectionRow({ card, isLast, onPress }: { card: ProfileSectionCard; isLas
     >
       <IconTile tone={card.tone} size="md" icon={GROUP_ICON[card.icon]} />
       <View style={styles.grow}>
-        <AppText heading size={fontSize.sm} weight={700} lineHeight={18}>
+        <AppText heading size={fontSize.md}>
           {card.title}
         </AppText>
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={16} numberOfLines={2}>
-          {card.highlights.join(" · ")}
+        <AppText size={fontSize.base} color={colors.muted} numberOfLines={2}>
+          {card.highlights.join(", ")}
         </AppText>
       </View>
       <ChevronRight size={18} color={colors.muted} />
@@ -90,10 +86,10 @@ function SectionRow({ card, isLast, onPress }: { card: ProfileSectionCard; isLas
 }
 
 /**
- * As 7 etapas da anamnese em linhas de 56 pt (dentro da linha "Anamnese completa" do mosaico): ícone, título e até
- * 3 destaques. Tocar abre as respostas da etapa; "Revisar tudo" abre o fluxo inteiro.
+ * As 7 etapas da anamnese em linhas: o toque abre as respostas da etapa; "Revisar tudo" abre o fluxo inteiro.
+ * `onLeave` fecha a folha em volta antes de ir para a anamnese.
  */
-export function ProfileSectionList() {
+export function ProfileSectionList({ onLeave }: { onLeave: () => void }) {
   const styles = useStyles();
   const { state } = useApp();
   const router = useRouter();
@@ -102,6 +98,10 @@ export function ProfileSectionList() {
   const p = state.profile;
   if (!p) return null;
   const cards = profileSections(p, state.measurements, localDate());
+  const reviewAll = () => {
+    onLeave();
+    router.push("/anamnese");
+  };
   return (
     <View testID="profile-hub">
       <View role="list" aria-label={PROFILE_HUB_COPY.title}>
@@ -111,13 +111,14 @@ export function ProfileSectionList() {
           </View>
         ))}
       </View>
-      <Button label={PROFILE_HUB_COPY.reviewAll} variant="link" onPress={() => router.push("/anamnese")} style={styles.review} />
+      <Button label={PROFILE_HUB_COPY.reviewAll} variant="link" onPress={reviewAll} style={styles.review} />
       {open !== null && (
         <ProfileSectionSheet
           index={open}
           onClose={() => setOpen(null)}
           onEdit={(index) => {
             setOpen(null);
+            onLeave();
             openSection(index);
           }}
         />
@@ -126,29 +127,20 @@ export function ProfileSectionList() {
   );
 }
 
-const useStyles = makeStyles((colors, scheme) => ({
+const useStyles = makeStyles((colors) => ({
   grow: { flex: 1, minWidth: 0 },
-  // Tons de atenção (âmbar), nunca rosa: o aviso orienta, não alarma.
-  attention: {
-    gap: 10,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: themeDomainTone(scheme).attention.border,
-    backgroundColor: themeDomainTone(scheme).attention.bg,
-  },
-  attentionHead: { flexDirection: "row", alignItems: "center", gap: 6 },
-  attentionItem: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 10 },
+  alerts: { marginTop: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.tableLine },
+  alertLine: { borderTopWidth: 1, borderTopColor: colors.tableLine },
+  alert: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     minHeight: ROW_MIN_HEIGHT,
     paddingVertical: 8,
-    paddingHorizontal: 14,
+    paddingHorizontal: 0,
   },
   rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
   pressed: { backgroundColor: colors.surface2 },
-  review: { alignSelf: "flex-start", marginHorizontal: 14, marginBottom: 4 },
+  review: { alignSelf: "flex-start", marginHorizontal: 0, marginBottom: 4 },
 }));

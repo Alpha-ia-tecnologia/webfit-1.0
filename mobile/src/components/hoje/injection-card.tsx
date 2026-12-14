@@ -1,56 +1,38 @@
-import { ChevronRight, CircleCheck, Smile, Syringe } from "lucide-react-native";
-import { useState, type Ref } from "react";
-import { Pressable, Text, useWindowDimensions, View } from "react-native";
+import { useState } from "react";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { cycleCard } from "@shared/lib/cycle-tips";
 import { localDate } from "@shared/lib/domain";
 import { daysAgoLabel, injectionTitle, spotLabel } from "@shared/lib/injection";
 import type { InjectionCardModel } from "@shared/lib/treatment";
-import { webAttrs } from "@/components/refeicao/web-a11y";
 import { BodyMapMini } from "@/components/injecao/body-map-mini";
 import { NextDoseRing } from "@/components/injecao/next-dose-ring";
 import { CycleSheet, CycleTipBlock } from "@/components/injecao/cycle-tips";
 import { AppText, Button, Card } from "@/components/ui";
+import { Phosphor } from "@/components/ui/icons";
 import { useApp } from "@/state/app-context";
-import { makeStyles, useTheme } from "@/theme/theme";
-import { fontFamily, fontSize, radius, themeDomainTone } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize, radius } from "@/theme/tokens";
 
 type Props = {
   model: InjectionCardModel;
   onOpen: () => void;
   onRegister: () => void;
   onMood: () => void;
-  /** Título do card: recebe o foco depois de registrar pelo Hoje (o botão promovido some). */
-  headingRef?: Ref<Text>;
 };
 
 /** Anel da próxima dose no Hoje (78 px, como o web); abaixo de 360 px de tela, 64 px (o @media do web). */
 const RING_SIZE = 78;
 const RING_SIZE_NARROW = 64;
 const NARROW_SCREEN = 360;
-/** Traços da linha tracejada acima de "Seu ciclo da semana" (4 px de traço, 3 de folga; a sobra fica oculta). */
-const DASHES = 60;
-
-/** Linha tracejada de 1 px (border-top dashed do web; no Android a borda de um lado só não fica tracejada). */
-function DashedRule() {
-  const styles = useStyles();
-  return (
-    <View style={styles.rule} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-      {Array.from({ length: DASHES }, (_, i) => (
-        <View key={i} style={styles.dash} />
-      ))}
-    </View>
-  );
-}
 
 /**
- * Caneta no Hoje (InjectionCard do web, HOJE-05) como widget: anel da próxima dose estimada, o remédio,
+ * A caneta, na folha que o ícone do Hoje abre (InjectionCard do web, HOJE-05): anel da próxima dose estimada, o remédio,
  * "Próxima: terça, 29", a última aplicação e o mapa com o local sugerido (que abre "Calcular dose e registrar").
  * Só informativo: nunca sugere dose. No dia estimado, com receita recente, "Registrar aplicação" aparece.
  */
-export function InjectionCard({ model, onOpen, onRegister, onMood, headingRef }: Props) {
+export function InjectionCard({ model, onOpen, onRegister, onMood }: Props) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const tone = themeDomainTone(scheme).medication;
+  const colors = useThemeColors();
   const [isCycleOpen, setCycleOpen] = useState(false);
   const [isPhasesOpen, setPhasesOpen] = useState(false);
   const { state } = useApp();
@@ -82,18 +64,18 @@ export function InjectionCard({ model, onOpen, onRegister, onMood, headingRef }:
         {isEstimate && <NextDoseRing next={next} text={text} size={ringSize} isLarge />}
         <View style={styles.copy}>
           <View style={styles.kicker}>
-            <Syringe size={16} color={tone.fg} />
-            <Text
-              ref={headingRef}
+            <Phosphor name="syringe" size={20} color={colors.muted} />
+            <AppText
+              size={fontSize.base}
+              color={colors.muted}
               accessibilityRole="header"
               accessibilityLabel={last ? `Medicação injetável: ${title}` : title}
-              {...webAttrs({ tabIndex: -1 })}
-              style={[styles.kickerText, { color: tone.fg }]}
+              style={styles.shrink}
             >
               {title}
-            </Text>
+            </AppText>
           </View>
-          <AppText heading size={fontSize.lg} weight={800} tracking={-0.01} lineHeight={20}>
+          <AppText size={fontSize.lg} lineHeight={20.4}>
             {lines.next}
           </AppText>
           {lines.last ? (
@@ -113,12 +95,10 @@ export function InjectionCard({ model, onOpen, onRegister, onMood, headingRef }:
               onPress={onMood}
               style={({ pressed }) => [styles.moodHit, pressed && styles.pressed]}
             >
-              <View style={styles.mood}>
-                <Smile size={18} color={colors.green700} />
-                <AppText size={fontSize.base} weight={700} color={colors.green700} style={styles.shrink}>
-                  Como você está?
-                </AppText>
-              </View>
+              <Phosphor name="smiley" size={22} color={colors.text} />
+              <AppText size={fontSize.md} style={styles.shrink}>
+                Como você está?
+              </AppText>
             </Pressable>
           )}
         </View>
@@ -130,7 +110,7 @@ export function InjectionCard({ model, onOpen, onRegister, onMood, headingRef }:
         >
           <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.siteArt}>
             <BodyMapMini site={summary.suggestedSite} side={summary.suggestedSide} />
-            <AppText size={fontSize.sm} weight={800} color={colors.green700} align="center" lineHeight={15}>
+            <AppText size={fontSize.sm} align="center" lineHeight={15}>
               {suggestedSpot}
             </AppText>
           </View>
@@ -138,12 +118,11 @@ export function InjectionCard({ model, onOpen, onRegister, onMood, headingRef }:
       </View>
       {model.isPromoted && (
         <View style={styles.register}>
-          <Button label="Registrar aplicação" icon={CircleCheck} onPress={onRegister} />
+          <Button label="Registrar aplicação" onPress={onRegister} />
         </View>
       )}
       {cycle?.top && (
-        <View>
-          <DashedRule />
+        <View style={styles.cycle}>
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ expanded: isCycleOpen }}
@@ -152,14 +131,11 @@ export function InjectionCard({ model, onOpen, onRegister, onMood, headingRef }:
             onPress={() => setCycleOpen(!isCycleOpen)}
             style={styles.cycleToggle}
           >
-            <AppText size={fontSize.base} weight={600} color={colors.text2} style={styles.grow}>
-              {"Seu ciclo da semana · "}
-              <AppText size={fontSize.base} weight={800} color={colors.text}>
-                {cycle.label}
-              </AppText>
+            <AppText size={fontSize.base} style={styles.grow}>
+              {`Seu ciclo da semana · ${cycle.label}`}
             </AppText>
             <View style={isCycleOpen && styles.chevronOpen}>
-              <ChevronRight size={18} color={colors.muted} />
+              <Phosphor name="caretRight" size={20} color={colors.muted} />
             </View>
           </Pressable>
           {isCycleOpen && <CycleTipBlock model={cycle} showHeading={false} onPhases={() => setPhasesOpen(true)} />}
@@ -171,38 +147,22 @@ export function InjectionCard({ model, onOpen, onRegister, onMood, headingRef }:
 }
 
 const useStyles = makeStyles((colors) => ({
-  card: { gap: 12, paddingTop: 18, paddingRight: 14, paddingBottom: 18, paddingLeft: 16, borderRadius: 28 },
+  card: { gap: 12 },
   main: { flexDirection: "row", alignItems: "center", gap: 8 },
   copy: { flex: 1, minWidth: 0, alignItems: "flex-start", gap: 2 },
   kicker: { flexDirection: "row", alignItems: "center", gap: 6 },
-  kickerText: { fontFamily: fontFamily(800), fontSize: fontSize.base, lineHeight: 20 },
   hint: { marginTop: 2 },
-  /** "Como você está?": chip menta de 36 px dentro de um alvo de 44. */
-  moodHit: { minHeight: 44, maxWidth: "100%", justifyContent: "center", marginTop: 4 },
-  mood: {
-    maxWidth: "100%",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    minHeight: 36,
-    paddingLeft: 10,
-    paddingRight: 12,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.mint200,
-    backgroundColor: colors.mint50,
-  },
-  /** Em telas estreitas a pílula quebra a frase em vez de passar da coluna. */
+  /** "Como você está?": texto com o rosto, num alvo de 44 px. */
+  moodHit: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 44, maxWidth: "100%" },
+  /** Em telas estreitas a frase quebra em vez de passar da coluna. */
   shrink: { flexShrink: 1 },
   pressed: { transform: [{ scale: 0.97 }] },
-  /** O mapa é o botão "Calcular dose e registrar": o ponto sugerido em verde e o local embaixo. */
+  /** O mapa é o botão "Calcular dose e registrar": o ponto sugerido em tomate e o local embaixo. */
   site: { minWidth: 48, maxWidth: 60, padding: 4, borderRadius: radius.md },
-  sitePressed: { backgroundColor: colors.surface3 },
+  sitePressed: { backgroundColor: colors.surface2 },
   siteArt: { alignItems: "center", gap: 2 },
   register: { alignItems: "flex-start" },
-  /** Os traços que sobram quebram para linhas ocultas (não passam da borda do cartão nem da tela). */
-  rule: { flexDirection: "row", flexWrap: "wrap", height: 1, columnGap: 3, overflow: "hidden", marginBottom: 4 },
-  dash: { width: 4, height: 1, backgroundColor: colors.border },
+  cycle: { borderTopWidth: 1, borderTopColor: colors.tableLine },
   cycleToggle: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 2 },
   grow: { flex: 1, minWidth: 0 },
   chevronOpen: { transform: [{ rotate: "90deg" }] },

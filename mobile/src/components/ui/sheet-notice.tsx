@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AccessibilityInfo, Platform, Pressable, View } from "react-native";
 import type { ToastAction, ToastMessage } from "@shared/types";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { AppText } from "./text";
 
 type NoticeType = ToastMessage["type"];
@@ -60,13 +60,13 @@ export function SheetNotice({ notice, onDismiss }: { notice: SheetNoticeValue | 
   if (!notice) return null;
   const isAttention = notice.type === "warning";
   const isError = notice.type === "error";
-  const color = isError ? colors.errorTextStrong : isAttention ? colors.amber900 : notice.type === "success" ? colors.green800 : colors.text2;
+  const color = isError ? colors.errorTextStrong : colors.text;
   const action = notice.action;
   // No web, a cópia de um aviso que o Toast já anuncia fica fora da leitura; a linha local é a região viva.
   const a11y = Platform.OS === "web" ? (isLive ? { role: "status" as const, "aria-live": "polite" as const } : { "aria-hidden": true }) : {};
   return (
     <View style={[styles.box, isAttention && styles.attention, isError && styles.error]} testID="sheet-notice" {...a11y}>
-      <AppText size={fontSize.sm} weight={600} lineHeight={20} color={color} style={styles.text}>
+      <AppText size={fontSize.sm} lineHeight={20} color={color} style={styles.text}>
         {notice.text}
       </AppText>
       {action ? (
@@ -79,7 +79,7 @@ export function SheetNotice({ notice, onDismiss }: { notice: SheetNoticeValue | 
           }}
           style={({ pressed }) => [styles.action, pressed && styles.pressed]}
         >
-          <AppText size={fontSize.sm} weight={800} color={colors.green700}>
+          <AppText size={fontSize.sm}>
             {action.label}
           </AppText>
         </Pressable>
@@ -95,15 +95,13 @@ const useStyles = makeStyles((colors) => ({
     gap: 8,
     paddingVertical: 10,
     paddingHorizontal: 12,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface3,
+    borderRadius: 14,
+    backgroundColor: colors.surface2,
   },
   text: { flex: 1, minWidth: 0 },
   /** Alvo de 44 px sem crescer a linha (margens negativas). */
   action: { minHeight: 44, marginVertical: -10, paddingHorizontal: 8, justifyContent: "center" },
   pressed: { opacity: 0.7 },
-  attention: { borderColor: colors.amberBorder, backgroundColor: colors.amber50 },
-  error: { borderColor: colors.rose200, backgroundColor: colors.rose50 },
+  attention: { backgroundColor: colors.sunWash },
+  error: { backgroundColor: colors.rose50 },
 }));

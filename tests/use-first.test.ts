@@ -6,11 +6,9 @@ import { EXPIRY_SOON_DAYS, RECIPE_REQUEST, RECIPE_USE_FIRST_REQUEST } from "../s
 import { reminderCenter, reminderPreview } from "../src/lib/reminder-center";
 import { planReminders } from "../src/lib/reminder-plan";
 import {
-  dismissUseFirst,
   expiringSoon,
+  firstUseId,
   firstUseModel,
-  isUseFirstDismissed,
-  restoreUseFirst,
   USE_FIRST_COPY,
   USE_FIRST_DAYS,
   USE_FIRST_REMINDER,
@@ -59,6 +57,8 @@ const reminderState = (over: Partial<Profile> = {}, pantry = ITEMS): AppState =>
     pantry,
   };
 };
+/** O aviso do dia já lido (na Central de lembretes). */
+const readToday = (state: AppState): AppState => ({ ...state, readNotifications: [firstUseId(T)] });
 const despensa = <T extends { type: string }>(list: readonly T[]) =>
   list.filter((i) => i.type === "despensa");
 
@@ -101,23 +101,6 @@ test("modelo do cartão: até 3 chips, '+N', validade curta e completa, nomes ma
   assert.equal(USE_FIRST_COPY.moreLabel(1), "e mais 1");
 });
 
-test("'Agora não' marca o aviso do dia uma vez e o Desfazer tira, sem mutar o estado", () => {
-  const state = reminderState();
-  const before = JSON.stringify(state);
-  const once = dismissUseFirst(state, T);
-  const twice = dismissUseFirst(once, T);
-  assert.deepEqual(twice.readNotifications.filter((id) => id === "2026-09-28:despensa"), [
-    "2026-09-28:despensa",
-  ]);
-  assert.equal(isUseFirstDismissed(twice, T), true);
-  assert.equal(isUseFirstDismissed(twice, shiftDate(T, 1)), false);
-  const restored = restoreUseFirst(twice, T);
-  assert.equal(isUseFirstDismissed(restored, T), false);
-  assert.equal(restoreUseFirst(restored, T), restored);
-  assert.equal(JSON.stringify(state), before);
-  assert.equal(once.pantry, state.pantry);
-});
-
 test("aviso devido às 10:00 sem nomes; antes disso, sem itens a vencer ou já dispensado", () => {
   const state = reminderState();
   const due = despensa(notificationsFor(state, at(10, 5)));
@@ -136,7 +119,7 @@ test("aviso devido às 10:00 sem nomes; antes disso, sem itens a vencer ou já d
   assert.deepEqual(despensa(notificationsFor(state, at(9, 59))), []);
   const stale = reminderState({}, [item("Leite", shiftDate(T, -1)), item("Arroz", null)]);
   assert.deepEqual(despensa(notificationsFor(stale, at(10, 5))), []);
-  assert.equal(despensa(notificationsFor(dismissUseFirst(state, T), at(10, 5)))[0]!.read, true);
+  assert.equal(despensa(notificationsFor(readToday(state), at(10, 5)))[0]!.read, true);
   assert.deepEqual(despensa(notificationsFor({ ...state, profile: { ...state.profile!, remindersEnabled: false } }, at(10, 5))), []);
 });
 
@@ -147,7 +130,7 @@ test("agenda: 'Use primeiro' às 10:00 só hoje e amanhã, respeitando o silênc
   assert.deepEqual(planned.map((r) => r.time), ["10:00", "10:00"]);
   assert.ok(planned.every((r) => r.title === USE_FIRST_REMINDER.title && r.body === USE_FIRST_REMINDER.body));
 
-  const dismissed = despensa(planReminders(dismissUseFirst(state, T), at(8, 0)));
+  const dismissed = despensa(planReminders(readToday(state), at(8, 0)));
   assert.deepEqual(dismissed.map((r) => r.id), ["2026-09-29:despensa"]);
   assert.deepEqual(despensa(planReminders(state, at(10, 30))).map((r) => r.id), ["2026-09-29:despensa"]);
 

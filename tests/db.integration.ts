@@ -1,12 +1,16 @@
+// Primeiro: escolhe o banco de testes antes de qualquer módulo do servidor.
+import { dbSkip } from "./test-db";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { config } from "dotenv";
 import type pg from "pg";
+import { mkdtemp, copyFile, writeFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { DB_SCHEMA, databaseTarget, withClient } from "../server/db/client";
+import { checkMigrations, migrationNames, MIGRATIONS_DIR } from "../server/db/migrations-check";
 import { profileFixture } from "./fixtures";
 
-config({ path: ".env.local", quiet: true });
-const skip = process.env.DATABASE_URL ? false : "DATABASE_URL não definida";
+const skip = dbSkip;
 
 const EXPECTED_TABLES = [
   // 0016: contas do WebFit online.
@@ -159,6 +163,26 @@ test(
           [userId, JSON.stringify("hipertensao")],
           /profiles_condition_tags_check/,
         );
+        // 0018: lanches da manhã e da tarde começam vazios (perfil antigo) e só aceitam "" ou HH:MM.
+        const snacks = await client.query<{ morning_snack_time: string; afternoon_snack_time: string }>(
+          "select morning_snack_time, afternoon_snack_time from profiles where user_id = $1",
+          [userId],
+        );
+        assert.deepEqual({ ...snacks.rows[0] }, { morning_snack_time: "", afternoon_snack_time: "" });
+        await client.query("update profiles set morning_snack_time = '10:00' where user_id = $1", [userId]);
+        await expectRejected(
+          client,
+          "update profiles set afternoon_snack_time = '25:00' where user_id = $1",
+          [userId],
+          /profiles_afternoon_snack_time_check/,
+        );
+        // 0019: a anotação da conversa é um objeto ou nada.
+        await expectRejected(
+          client,
+          "insert into chat_messages (user_id, sender, text, sent_at, turn) values ($1, 'ai', 'Anotei.', now(), $2::jsonb)",
+          [userId, JSON.stringify(["agua"])],
+          /chat_messages_turn_check/,
+        );
         await expectRejected(
           client,
           "update profiles set condition_tags = $2::jsonb where user_id = $1",
@@ -242,3 +266,28 @@ test(
     });
   },
 );
+
+test("migrações conferidas no início: em dia, pendente (arquivo novo) ou banco sem nenhuma", { skip }, async () => {
+  await withClient(databaseTarget().url, async (client) => {
+    assert.deepEqual(await checkMigrations(client), { kind: "ok" });
+    // Uma versão nova do código traz uma migração que o banco ainda não tem.
+    const dir = await mkdtemp(path.join(os.tmpdir(), "webfit-migr-"));
+    try {
+      for (const file of await migrationNames()) await copyFile(path.join(MIGRATIONS_DIR, file), path.join(dir, file));
+      await writeFile(path.join(dir, "9999_futura.sql"), "select 1;");
+      assert.deepEqual(await checkMigrations(client, dir), { kind: "pending", files: ["9999_futura.sql"] });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+    // Schema sem a tabela de controle: tudo pendente (só nesta transação, desfeita no fim).
+    await client.query("begin");
+    try {
+      await client.query(`alter table ${DB_SCHEMA}.schema_migrations rename to schema_migrations_tmp`);
+      const none = await checkMigrations(client);
+      assert.equal(none.kind, "pending");
+      assert.equal(none.kind === "pending" && none.files.length, (await migrationNames()).length);
+    } finally {
+      await client.query("rollback");
+    }
+  });
+});

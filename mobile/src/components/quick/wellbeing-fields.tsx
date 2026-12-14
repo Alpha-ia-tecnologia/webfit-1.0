@@ -1,24 +1,27 @@
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { MOOD_LABELS } from "@shared/lib/day";
 import { SLEEP_CHIPS, WELLBEING_TAGS, toggleTag } from "@shared/lib/wellbeing";
-import { MoodFace } from "@/components/hoje/mood-card";
+import { MoodFace } from "@/components/hoje/mood-face";
 import { AppText, Field, TextField } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { ChipGroup, EntryChip } from "./entry-chip";
 
 const MOOD_GROUP = "Como você se sente?";
 /** Rostos do seletor (HOJE-07). */
 const FACE_SIZE = 48;
+/** Abaixo desta largura o nome desce um degrau, para "Regular" não encostar na borda. */
+const NARROW_BELOW = 360;
 
 /** Cinco rostos de 48 px como botões de rádio; nenhum usa vermelho. */
 export function MoodPicker({ value, onChange }: { value: number; onChange: (rating: number) => void }) {
   const styles = useStyles();
   const colors = useThemeColors();
+  const isNarrow = useWindowDimensions().width < NARROW_BELOW;
   return (
     <View style={styles.group} accessibilityRole="radiogroup" accessibilityLabel={MOOD_GROUP}>
-      <AppText size={fontSize.sm} weight={600} color={colors.text2} aria-hidden importantForAccessibility="no">
+      <AppText size={fontSize.lg} aria-hidden importantForAccessibility="no">
         {MOOD_GROUP}
       </AppText>
       <View style={styles.faces}>
@@ -36,11 +39,10 @@ export function MoodPicker({ value, onChange }: { value: number; onChange: (rati
             >
               <MoodFace rating={i + 1} size={FACE_SIZE} />
               <AppText
-                size={fontSize.xs}
-                weight={isOn ? 700 : 600}
+                size={isNarrow ? fontSize.xs : fontSize.sm}
                 color={isOn ? colors.text : colors.muted}
                 align="center"
-                lineHeight={15}
+                lineHeight={fontSize.sm * 1.2}
               >
                 {label}
               </AppText>
@@ -120,10 +122,8 @@ const useStyles = makeStyles((colors) => ({
     gap: 6,
     paddingVertical: 8,
     paddingHorizontal: 2,
-    borderRadius: radius.md,
-    borderWidth: 2,
-    borderColor: "transparent",
+    borderRadius: 14,
   },
-  faceOn: { borderColor: colors.green600, backgroundColor: colors.mint50 },
+  faceOn: { backgroundColor: colors.surface2 },
   facePressed: { transform: [{ scale: 0.94 }] },
 }));

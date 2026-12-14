@@ -14,7 +14,7 @@ import { fmtNumber } from "@shared/lib/format";
 import type { Goals } from "@shared/types";
 import { AppText } from "@/components/ui";
 import { makeStyles, useTheme } from "@/theme/theme";
-import { fontSize, shadows, themeMacroColor } from "@/theme/tokens";
+import { fontSize, themeMacroColor } from "@/theme/tokens";
 import { HANDLE_BOX, TrackHandle } from "./track-handle";
 
 const PARTS = [
@@ -29,7 +29,7 @@ const HANDLES = [
 /** Divisão usada só para desenhar a barra desativada (sem meta de energia). */
 const PLACEHOLDER: MacroSplit = { protein: 20, carbs: 50, fat: 30 };
 const BAR_HEIGHT = 16;
-const KNOB = 22;
+const KNOB = { width: 20, height: 28 } as const;
 const KEY_DELTA: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -5, PageUp: 5 };
 
 type Props = {
@@ -65,7 +65,7 @@ export function MacroSplitEditor({ goals, hide, onChange, firstHandleRef }: Prop
         {PARTS.map((part) => (
           <View key={part.key} style={styles.label}>
             <View style={[styles.dot, { backgroundColor: macroColor[part.key] }]} />
-            <AppText size={fontSize.xs} weight={600} color={colors.text2}>
+            <AppText size={fontSize.sm}>
               {isDisabled ? part.label : `${part.label} ${hide ? `${fmtNumber(grams[part.key])} g` : `${split[part.key]}%`}`}
             </AppText>
           </View>
@@ -101,7 +101,7 @@ export function MacroSplitEditor({ goals, hide, onChange, firstHandleRef }: Prop
         ))}
       </View>
       {isDisabled ? (
-        <AppText size={fontSize.xs} lineHeight={18} color={colors.muted}>
+        <AppText size={fontSize.sm} color={colors.muted}>
           Informe uma meta de energia para dividir os macronutrientes.
         </AppText>
       ) : null}
@@ -118,5 +118,5 @@ const useStyles = makeStyles((colors) => ({
   stage: { height: HANDLE_BOX, justifyContent: "center", marginHorizontal: HANDLE_BOX / 2 },
   disabled: { opacity: 0.45 },
   bar: { flexDirection: "row", height: BAR_HEIGHT, gap: 2, borderRadius: 999, overflow: "hidden" },
-  knob: { width: KNOB, height: KNOB, borderRadius: KNOB / 2, borderWidth: 2, borderColor: colors.text2, backgroundColor: colors.white, boxShadow: shadows.knob },
+  knob: { ...KNOB, borderRadius: 8, borderWidth: 1.5, borderColor: colors.plateInk, backgroundColor: colors.white },
 }));

@@ -26,7 +26,7 @@ ${PLAN_TIMES_NOTE}
 ### Café da manhã · 07:30
 - pão francês: 1 unidade (≈ 50 g)
 - ovo cozido: 1 unidade (≈ 50 g)
-- café com leite: 1 xícara (≈ 150 g)
+- café com leite vegetal: 1 xícara (≈ 150 g)
 
 ### Almoço · 12:00
 - arroz branco cozido: 4 colheres de sopa (≈ 100 g) · trocas: arroz integral cozido, batata cozida
@@ -93,7 +93,7 @@ test("próxima refeição: horário, janela de 90 min, consumo por categoria e f
   assert.deepEqual(at("06:00"), [0, "cafe_da_manha", "Café da manhã", 90]);
   assert.deepEqual(at("10:40"), [1, "almoco", "Almoço", 80]);
   assert.deepEqual(at("12:40"), [1, "almoco", "Almoço", 0]);
-  assert.deepEqual(at("12:40", ["Almoço"]), [2, "lanche_da_tarde", "Lanche", 200]);
+  assert.deepEqual(at("12:40", ["Almoço"]), [2, "lanche_da_tarde", "Lanche da tarde", 200]);
   assert.deepEqual(at("23:00"), [3, "jantar", "Jantar", 0]);
   assert.equal(at("23:00", ["Jantar"]), null);
   assert.equal(at("08:00", [], untimed(DIET_PLAN_V2)), null);
@@ -107,8 +107,8 @@ test("próxima refeição: horário, janela de 90 min, consumo por categoria e f
       { ...DIET_PLAN_V2.refeicoes[1]!, horario: "12:00" },
     ],
   };
-  // Um lanche registrado consome só o primeiro lanche (o da manhã); o almoço já passou da janela.
-  assert.deepEqual(at("13:40", ["Café da manhã", "Lanche"], twoSnacks), [0, "lanche_da_tarde", "Lanche", 140]);
+  // Um "Lanche" antigo, sem período, consome só o primeiro lanche (o da manhã); o almoço já passou da janela.
+  assert.deepEqual(at("13:40", ["Café da manhã", "Lanche"], twoSnacks), [0, "lanche_da_tarde", "Lanche da tarde", 140]);
   assert.deepEqual(at("09:00", ["Café da manhã", "Lanche"], twoSnacks), [3, "almoco", "Almoço", 180]);
   assert.equal(at("13:40", ["Café da manhã", "Lanche", "Lanche"], twoSnacks), null);
   // Refeições sem horário ficam fora da conta, mesmo no meio do plano.

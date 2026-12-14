@@ -3,10 +3,11 @@ import { plural } from "@shared/lib/format";
 import { KITCHEN_BASICS, KITCHEN_BASICS_HELP, KITCHEN_BASICS_NONE_HINT } from "@shared/lib/kitchen-basics";
 import type { KitchenBasicKey } from "@shared/types";
 import { webAttrs } from "@/components/refeicao/web-a11y";
-import { AppText, TagPill } from "@/components/ui";
+import { AppText } from "@/components/ui";
+import { EmojiArt } from "@/components/ui/emoji-art";
 import { selectionHaptic } from "@/lib/haptics";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 
 const MIN_TOUCH = 44;
 
@@ -25,16 +26,18 @@ export function KitchenBasics({ selected, disabled, onToggle }: Props) {
   return (
     <View style={styles.box}>
       <View style={styles.head}>
-        <AppText heading size={fontSize.base} weight={700} accessibilityRole="header">
+        <AppText heading size={fontSize.xl} accessibilityRole="header">
           Básicos da cozinha
         </AppText>
-        <TagPill label={plural(n, "marcado", "marcados")} tone={n ? "emerald" : "neutral"} />
+        <AppText size={fontSize.md} color={colors.muted}>
+          {plural(n, "marcado", "marcados")}
+        </AppText>
       </View>
-      <AppText size={fontSize.sm} color={colors.muted}>
+      <AppText size={fontSize.base} color={colors.muted}>
         {KITCHEN_BASICS_HELP}
       </AppText>
       {n === 0 && (
-        <AppText size={fontSize.xs} color={colors.muted} testID="kitchen-basics-none">
+        <AppText size={fontSize.sm} color={colors.muted} testID="kitchen-basics-none">
           {KITCHEN_BASICS_NONE_HINT}
         </AppText>
       )}
@@ -55,10 +58,8 @@ export function KitchenBasics({ selected, disabled, onToggle }: Props) {
               }}
               style={({ pressed }) => [styles.chip, isOn && styles.chipOn, pressed && styles.pressed, disabled && styles.disabled]}
             >
-              <AppText size={fontSize.base} aria-hidden accessibilityElementsHidden importantForAccessibility="no">
-                {emoji}
-              </AppText>
-              <AppText size={fontSize.sm} weight={600} color={isOn ? colors.green800 : colors.text2}>
+              <EmojiArt emoji={emoji} size={20} color={isOn ? colors.white : undefined} />
+              <AppText size={fontSize.md} color={isOn ? colors.white : colors.text}>
                 {label}
               </AppText>
             </Pressable>
@@ -71,20 +72,18 @@ export function KitchenBasics({ selected, disabled, onToggle }: Props) {
 
 const useStyles = makeStyles((colors) => ({
   box: { gap: 8 },
-  head: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
+  head: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "space-between" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     minHeight: MIN_TOUCH,
-    paddingHorizontal: 12,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: colors.surface2,
   },
-  chipOn: { borderColor: colors.green600, backgroundColor: colors.mint50 },
+  chipOn: { backgroundColor: colors.fill },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.45 },
 }));

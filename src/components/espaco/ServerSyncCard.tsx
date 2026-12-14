@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Database, RefreshCw } from "lucide-react";
+import { Database, RefreshCw } from "../icons";
 import { useApp } from "../../lib/context";
 import { SERVER_SYNC_COPY, syncStatusLabel } from "../../lib/server-sync";
 import { IconTile } from "../IconTile";

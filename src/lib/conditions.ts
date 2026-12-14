@@ -15,7 +15,7 @@ export const ALLOWED_CONDITION_TAGS = [
   "hipotireoidismo_tratado",
   "obesidade",
 ] as const;
-/** Pedem avaliação individual antes de qualquer meta automática ("outra" inclusa). */
+/** A meta sai mais cautelosa (corte leve ou nenhum) e pede confirmação de quem acompanha ("outra" inclusa). */
 export const BLOCKING_CONDITION_TAGS = [
   "diabetes_tipo_1_insulina",
   "doenca_renal",
@@ -60,7 +60,7 @@ export const CONDITION_GROUPS: readonly ConditionGroup[] = [
   { key: "ajustes", title: "Com ajustes nas metas", tags: ALLOWED_CONDITION_TAGS },
   {
     key: "avaliacao",
-    title: "Com orientação individual",
+    title: "Com metas mais cautelosas",
     tags: BLOCKING_CONDITION_TAGS,
   },
 ];
@@ -119,7 +119,7 @@ export function bmiOf(weight: number, heightCm: number): number | null {
 }
 
 // ---------- Cuidados que acompanham as metas (sem números, dados do corpo nem dose) ----------
-/** Ícones dos cuidados: nomes do lucide (lucide-react no web, lucide-react-native no app). */
+/** Ícones dos cuidados: os nomes que web e app têm em ui/icons. */
 export type CareIconKey =
   | "heartPulse"
   | "droplet"
@@ -139,6 +139,15 @@ export type CareKey =
   | "imc"
   | "caneta"
   | "imc_baixo"
+  | "rins"
+  | "coracao"
+  | "insulina"
+  | "tratamento"
+  | "condicao"
+  | "gestacao"
+  | "amamentacao"
+  | "idade"
+  | "sem_corte"
   | "outro";
 /**
  * Um cuidado do perfil: o chip (rótulo de 1–2 palavras + ícone) e a frase da folha
@@ -226,6 +235,16 @@ const UNDERWEIGHT_CARE = careItem(
   "shieldCheck",
   "Sem déficit na meta; procure acompanhamento antes de buscar emagrecer.",
 );
+const KIDNEY_CARE = careItem("rins", "Rins", "shieldCheck", "Proteína menor na meta; confirme com quem acompanha os seus rins.");
+const HEART_CARE = careItem("coracao", "Coração", "heartPulse", "Menos sal e embutidos; siga os líquidos que combinaram com você.");
+const INSULIN_CARE = careItem("insulina", "Insulina", "droplet", "Corte leve na meta; mudou a comida, avise quem ajusta a insulina.");
+const TREATMENT_CARE = careItem("tratamento", "Tratamento", "stethoscope", "Meta sem corte; a sua equipe pode ajustar o valor.");
+const OTHER_CARE = careItem("condicao", "Saúde", "stethoscope", "Corte leve na meta; confirme com quem acompanha você.");
+const PREGNANCY_CARE = careItem("gestacao", "Gestação", "shieldCheck", "Meta sem corte e com energia a mais; o pré-natal pode ajustar.");
+const NURSING_CARE = careItem("amamentacao", "Amamentação", "shieldCheck", "Meta sem corte e com energia a mais para o leite.");
+const MINOR_CARE = careItem("idade", "Crescimento", "shieldCheck", "Meta sem corte, para acompanhar o seu crescimento.");
+/** Transtorno alimentar declarado: o chip diz o que muda na meta, nunca a resposta (a tela fica à vista de outros). */
+const UNCUT_CARE = careItem("sem_corte", "Sem corte", "shieldCheck", "A meta cobre todo o seu gasto; mude só com quem acompanha você.");
 const CONDITION_CARE: Partial<Record<ConditionTag, CareItem>> = {
   hipertensao: PRESSURE_CARE,
   pre_diabetes: GLUCOSE_CARE,
@@ -234,6 +253,11 @@ const CONDITION_CARE: Partial<Record<ConditionTag, CareItem>> = {
   gordura_figado: LIVER_CARE,
   hipotireoidismo_tratado: THYROID_CARE,
   obesidade: BMI_CARE,
+  diabetes_tipo_1_insulina: INSULIN_CARE,
+  doenca_renal: KIDNEY_CARE,
+  insuficiencia_cardiaca: HEART_CARE,
+  cancer_tratamento: TREATMENT_CARE,
+  outra: OTHER_CARE,
 };
 const CARE_BY_TEXT: ReadonlyMap<string, CareItem> = new Map(
   [
@@ -246,6 +270,15 @@ const CARE_BY_TEXT: ReadonlyMap<string, CareItem> = new Map(
     PEN_CARE,
     PEN_CARE_NO_WATER,
     UNDERWEIGHT_CARE,
+    KIDNEY_CARE,
+    HEART_CARE,
+    INSULIN_CARE,
+    TREATMENT_CARE,
+    OTHER_CARE,
+    PREGNANCY_CARE,
+    NURSING_CARE,
+    MINOR_CARE,
+    UNCUT_CARE,
   ].map((item) => [item.text, item]),
 );
 
@@ -257,15 +290,26 @@ export const UNDERWEIGHT_CARE_NOTE = UNDERWEIGHT_CARE.text;
 
 export interface CareNotesInput {
   conditionTags: readonly ConditionTag[];
+  /** Condição escrita à mão em perfis antigos, sem nada marcado na lista. */
+  hasTypedCondition?: boolean;
+  pregnancy?: string;
+  isMinor?: boolean;
+  /** Transtorno alimentar declarado. */
+  isUncut?: boolean;
   usesPen: boolean;
   /** Água só entra no conselho com "nao" (sem restrição de líquidos), como nas dicas do ciclo. */
   fluidRestriction: string;
   /** Objetivo "perder" com IMC abaixo de 18,5 (sem déficit). */
   underweightForLoss: boolean;
 }
-/** Os cuidados, um por chave (glicose uma vez só), na ordem: condições, caneta, IMC baixo. */
+/** Os cuidados, um por chave (glicose uma vez só), na ordem: fase da vida, condições, caneta, IMC baixo. */
 export function careItemsFor(input: CareNotesInput): CareItem[] {
   const items = [
+    ...(input.isMinor ? [MINOR_CARE] : []),
+    ...(input.pregnancy === "gestacao" ? [PREGNANCY_CARE] : []),
+    ...(input.pregnancy === "amamentacao" ? [NURSING_CARE] : []),
+    ...(input.isUncut ? [UNCUT_CARE] : []),
+    ...(input.hasTypedCondition ? [OTHER_CARE] : []),
     ...input.conditionTags.flatMap((tag) => {
       const item = CONDITION_CARE[tag];
       return item ? [item] : [];

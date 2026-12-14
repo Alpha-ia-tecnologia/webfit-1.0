@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { Smile } from "lucide-react";
+import { Smile } from "../icons";
 import { useApp } from "../../lib/context";
 import { wellbeingTrend, type CrossReading, type WellbeingDay } from "../../lib/wellbeing-trend";
-import { MoodFace } from "../hoje/MoodCard";
+import { MoodFace } from "../hoje/MoodFace";
 import { QuickEntryForm } from "../QuickEntryForm";
 import { Modal } from "../UI";
 import { InsightChips } from "./InsightChips";

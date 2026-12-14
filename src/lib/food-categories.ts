@@ -3,11 +3,10 @@
  * dos filtros da busca. O alimento é achado primeiro pelo id na TACO, então uma cópia salva
  * com nome ou categoria antigos (num prato, favorito ou registro) ainda recebe o ícone certo.
  */
-import foodsJson from "../data/foods.json";
 import type { Domain } from "../design/tokens";
 import type { FoodItem } from "../types";
 
-/** Nomes de ícones que existem no lucide-react e no lucide-react-native. */
+/** Nomes de ícones que existem no web e no app (ui/icons). */
 export type FoodIconName =
   | "Wheat"
   | "LeafyGreen"
@@ -77,14 +76,40 @@ export const FALLBACK_CATEGORY: FoodCategory = {
   tone: "neutral",
 };
 
-/** Categoria original de cada alimento da TACO, pelo id. */
-const TACO_CATEGORY = new Map(
-  (foodsJson as Pick<FoodItem, "id" | "category">[]).map((f) => [f.id, f.category]),
-);
+/**
+ * Categoria original de cada alimento da TACO pelo número do id. A TACO numera os alimentos por grupo,
+ * então 15 faixas bastam: carregar a tabela inteira (~200 KB) só para isto a punha no carregamento inicial
+ * (Diário › Qualidade do dia). tests/food-categories.test.ts confere as faixas contra src/data/foods.json.
+ */
+export const TACO_CATEGORY_RANGES: readonly (readonly [from: number, to: number, category: string])[] = [
+  [1, 63, "Cereais e derivados"],
+  [64, 162, "Verduras, hortaliças e derivados"],
+  [163, 258, "Frutas e derivados"],
+  [259, 272, "Gorduras e óleos"],
+  [273, 322, "Pescados e frutos do mar"],
+  [323, 445, "Carnes e derivados"],
+  [446, 469, "Leite e derivados"],
+  [470, 483, "Bebidas (alcoólicas e não alcoólicas)"],
+  [484, 490, "Ovos e derivados"],
+  [491, 510, "Produtos açucarados"],
+  [511, 519, "Miscelâneas"],
+  [520, 524, "Outros alimentos industrializados"],
+  [525, 556, "Alimentos preparados"],
+  [557, 586, "Leguminosas e derivados"],
+  [587, 597, "Nozes e sementes"],
+];
+
+/** Categoria da TACO para um id "taco-N" (undefined para outros ids ou fora das faixas). */
+export function tacoCategory(id: string): string | undefined {
+  const match = /^taco-(\d+)$/.exec(id);
+  if (!match) return undefined;
+  const n = Number(match[1]);
+  return TACO_CATEGORY_RANGES.find(([from, to]) => n >= from && n <= to)?.[2];
+}
 
 /** Categoria do alimento: pelo id na TACO, depois pela categoria da cópia, depois a genérica. */
 export function foodCategoryOf(food: Pick<FoodItem, "id" | "category">): FoodCategory {
-  const byId = TACO_CATEGORY.get(food.id);
+  const byId = tacoCategory(food.id);
   if (byId && FOOD_CATEGORIES[byId]) return FOOD_CATEGORIES[byId];
   return FOOD_CATEGORIES[food.category] ?? FALLBACK_CATEGORY;
 }

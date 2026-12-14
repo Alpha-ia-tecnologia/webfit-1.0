@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp } from "lucide-react-native";
+import { ChevronDown, ChevronUp } from "@/components/ui/icons";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { answerText, isShown } from "@shared/components/anamnese/progress";
@@ -9,7 +9,7 @@ import type { Draft } from "@shared/types";
 import { webAttrs } from "@/components/refeicao/web-a11y";
 import { AppText, Button, Card, Sheet } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { onDevice } from "./device-copy";
 
 type Props = {
@@ -30,7 +30,7 @@ export function AdjustSheet({ answers, isAnswered, onEditStep, onClose }: Props)
   const today = localDate();
   return (
     <Sheet visible title={ADJUST_TITLE} onClose={onClose}>
-      <AppText size={fontSize.sm} lineHeight={20} color={colors.muted}>
+      <AppText size={fontSize.base} color={colors.muted}>
         {REVIEW_DISCLAIMER}
       </AppText>
       {questionnaire.slice(0, lastStep).map((group, i) => {
@@ -73,24 +73,22 @@ function ReviewGroup({ title, filled, rows, defaultOpen, onEdit }: GroupProps) {
         onPress={() => setOpen(!isOpen)}
         style={({ pressed }) => [styles.head, pressed && styles.pressed]}
       >
-        <AppText heading size={fontSize.base} weight={700} color={colors.text2} style={styles.grow}>
+        <AppText heading size={fontSize.lg} style={styles.grow}>
           {title}
         </AppText>
-        <View style={styles.badge}>
-          <AppText size={fontSize.xs} weight={700} color={colors.green800}>
-            {`${filled} de ${rows.length}`}
-          </AppText>
-        </View>
+        <AppText size={fontSize.base} color={colors.muted}>
+          {`${filled} de ${rows.length}`}
+        </AppText>
         <Chevron size={18} color={colors.muted} />
       </Pressable>
       {isOpen ? (
         <>
           {rows.map((row) => (
             <View key={row.key} style={styles.row}>
-              <AppText size={fontSize.xs} color={colors.muted}>
+              <AppText size={fontSize.sm} color={colors.muted}>
                 {row.label}
               </AppText>
-              <AppText size={fontSize.sm} weight={600} color={colors.text2}>
+              <AppText size={fontSize.md}>
                 {row.answer}
               </AppText>
             </View>
@@ -103,15 +101,10 @@ function ReviewGroup({ title, filled, rows, defaultOpen, onEdit }: GroupProps) {
 }
 
 const useStyles = makeStyles((colors) => ({
-  head: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 },
+  head: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 52 },
   pressed: { opacity: 0.7 },
   grow: { flex: 1, minWidth: 0 },
-  badge: {
-    paddingVertical: 2,
-    paddingHorizontal: 8,
-    borderRadius: radius.pill,
-    backgroundColor: colors.mint50,
-  },
+
   row: {
     gap: 2,
     paddingVertical: 8,

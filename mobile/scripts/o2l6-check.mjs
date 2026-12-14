@@ -1,7 +1,7 @@
 // Verificação da Onda 2 · Lote 6 (IA estruturada) no export web do app, a 390 e 412 px: blocos do chat
-// (opções de refeição com estimativa TACO, gráfico de água, combinado proposto + Desfazer, sugestões que
-// enviam), "Conferir e registrar" abrindo Registrar refeição preenchida (nunca registra sozinho), perfil
-// sensível (sem peso, prato em vez de barras, sem combinados/sugestões de peso), calorias ocultas, blocos
+// (pratos que se passam com estimativa TACO, barras da semana, combinado proposto + Desfazer, sugestões que
+// enviam), "Registrar" direto com Desfazer ou, com possível alérgeno, pela tela Registrar refeição, anéis do dia e
+// água num toque, perfil sensível (sem peso, sem números nem anel, sem combinados/sugestões de peso), calorias ocultas, blocos
 // inválidos em texto, dieta estruturada (próxima refeição, linha do tempo, trocas, texto completo, "Do seu
 // plano" no Hoje), foto do prato pelo "+" do chat (análise automática, rascunho com caixas e rádios) e
 // "+ → Exame / Despensa". Alvos de toque ≥ 44 px, sem rolagem lateral e sem erros de página ou console.
@@ -33,6 +33,7 @@ import {
   PHOTO_REPLY,
   REPLY_META,
 } from "../../tests/structured-fixtures.ts";
+import { closeRest, openRest } from "./home-nav.mjs";
 
 const target = path.resolve(process.argv[2] ?? "dist/o2l6");
 const shots = path.resolve(process.argv[3] ?? path.join(target, "..", "o2l6-shots"));
@@ -197,6 +198,7 @@ async function readState(page, name) {
 
 const input = (page) => page.getByLabel("Mensagem para o agente", { exact: true });
 const button = (page, name) => page.getByRole("button", { name, exact: true });
+/** O alimento da próxima refeição do plano, no prato do Hoje. */
 const heading = (page, name) => page.getByRole("heading", { name, exact: true });
 const toastWith = (page, message) => page.getByText(message, { exact: true }).locator("xpath=..");
 const plus = (page) => page.locator('[aria-label="Mais opções do chat"]');
@@ -271,26 +273,50 @@ for (const width of [390, 412]) {
     expect(control.accepts[0]).toContain(NDJSON_TYPE);
     await expect(blocks.getByText("Aqui vão duas ideias de jantar rápidas", { exact: false })).toBeVisible();
   });
-  await check(`${width} chat: "Opções de jantar" em cartões selecionáveis (a primeira marcada) com kcal e proteína da TACO`, async () => {
-    // Conceito 05: opções na vertical como rádios, "O que considerei" em cima e um só "Registrar no jantar".
-    const options = page.getByTestId("meal-options");
+  const options = page.getByTestId("meal-options");
+  const register = options.getByRole("button", { name: /^Registrar no jantar: / });
+  await check(`${width} chat: "Opções de jantar" em pratos (o primeiro no meio) com kcal e proteína da TACO`, async () => {
     await expect(options).toHaveAttribute("aria-label", "Opções de jantar");
-    const cards = options.getByRole("radio");
-    await expect(cards).toHaveCount(2);
-    await expect(cards.first()).toHaveAttribute("aria-checked", "true");
-    const estimate = options.getByTestId("macro-estimate").first();
-    await expect(estimate).toContainText("Estimativa TACO");
-    await expect(estimate).toContainText(/[0-9][0-9.]* kcal/);
-    await expect(estimate).toContainText(/[0-9][0-9,]* g prot\./);
-    await expect(options.getByText("Preparo de cerca de 20 min", { exact: false }).first()).toBeAttached();
-    await expect(button(page, "Registrar no jantar: Frango com arroz e salada")).toBeVisible();
+    const plates = options.getByTestId("turn-plate");
+    await expect(plates).toHaveCount(2);
+    await expect(plates.first()).toHaveAttribute("aria-current", "true");
+    const estimate = options.getByTestId("macro-estimate");
+    await expect(estimate.getByLabel(/^Estimativa TACO: [0-9][0-9.]* kcal$/)).toBeVisible();
+    await expect(estimate.getByLabel(/^[0-9][0-9,]* g de proteína$/)).toBeVisible();
+    await expect(estimate.getByLabel("Preparo de cerca de 20 min", { exact: true })).toBeVisible();
+    await expect(blocks.getByRole("list", { name: "O que considerei" })).toContainText("Sem amendoim");
+    await expect(register).toHaveAttribute("aria-label", "Registrar no jantar: Frango com arroz e salada");
   });
-  await check(`${width} chat: gráfico de água dos registros locais (role img "Água por dia…")`, async () => {
-    await expect(page.getByTestId("block-chart")).toHaveCount(1);
-    await expect(page.getByRole("img", { name: /^Água por dia/ })).toBeVisible();
+  await check(`${width} chat: passar o prato, virar para as quantidades e girar a porção`, async () => {
+    await button(page, "Próximo prato").click();
+    await expect(register).toHaveAttribute("aria-label", "Registrar no jantar: Cuscuz com ovo");
+    await expect(button(page, "Próximo prato")).toBeDisabled();
+    await options.getByRole("button", { name: /^Frango com arroz e salada: / }).click();
+    await expect(register).toHaveAttribute("aria-label", "Registrar no jantar: Frango com arroz e salada");
+    const plate = options.getByRole("button", { name: /^Frango com arroz e salada: / });
+    await plate.click();
+    await expect(plate).toHaveAttribute("aria-expanded", "true");
+    const grams = async () => Number(/(\d+) g/.exec(await plate.innerText())[1]);
+    const before = await grams();
+    const dial = options.getByRole("slider", { name: "Porção de Frango com arroz e salada", exact: true });
+    await expect(dial).toHaveAttribute("aria-valuetext", "1 porção");
+    await dial.focus();
+    await page.keyboard.press("End");
+    await expect(dial).toHaveAttribute("aria-valuetext", "2 porções");
+    expect(await grams()).toBe(before * 2);
+    await page.keyboard.press("Home");
+    await expect(dial).toHaveAttribute("aria-valuetext", "½ porção");
+    await plate.click();
+    await expect(plate).toHaveAttribute("aria-expanded", "false");
+  });
+  await check(`${width} chat: as sete barras da semana que o agente pediu`, async () => {
+    const week = blocks.getByTestId("week-bars");
+    await expect(week).toHaveCount(1);
+    await expect(week).toHaveAttribute("aria-label", /^Últimos 7 dias, /);
+    await expect(week.getByRole("group", { name: / por dia$/ }).getByRole("button")).toHaveCount(7);
   });
   await shoot(page, `${width}-chat-blocos.png`);
-  await check(`${width} chat: sem rolagem lateral (a lista de opções rola só por dentro)`, async () => {
+  await check(`${width} chat: sem rolagem lateral (a roda de pratos rola só por dentro)`, async () => {
     await noSideScroll(page);
   });
   await check(`${width} chat: "Criar combinado" → aviso com Desfazer e foco no "Já está nos seus combinados"`, async () => {
@@ -306,9 +332,10 @@ for (const width of [390, 412]) {
     await button(page, "Criar combinado: Beber água ao acordar").click();
     await expect(page.getByText("Já está nos seus combinados", { exact: true })).toBeVisible();
   });
-  await check(`${width} chat: alvos de 44 px (sugestões, Registrar no jantar, +)`, async () => {
+  await check(`${width} chat: alvos de 44 px (sugestões, botões do prato, anéis do dia, +)`, async () => {
     await targets44(page.getByRole("group", { name: "Sugestões do agente", exact: true }).getByRole("button"), "sugestões");
-    await targets44(page.getByRole("button", { name: /^Registrar no jantar: / }), "Registrar no jantar");
+    await targets44(options.getByRole("button"), "botões do prato");
+    await targets44(page.getByRole("group", { name: "Seu dia", exact: true }).getByRole("button"), "anéis do dia");
     await targets44(plus(page), "Mais opções do chat");
   });
   await check(`${width} chat: a sugestão envia exatamente o texto do chip`, async () => {
@@ -326,23 +353,84 @@ for (const width of [390, 412]) {
     await expect(page.getByTestId("meal-options")).toBeVisible();
     await expect(page.getByText("Já está nos seus combinados", { exact: true })).toBeVisible();
   });
-  await check(`${width} "Registrar no jantar: Frango com arroz e salada" abre Registrar refeição preenchida`, async () => {
-    await button(page, "Registrar no jantar: Frango com arroz e salada").click();
-    await expect(page).toHaveURL(/\/refeicao/);
-    await expect(page.getByRole("button", { name: /^Jantar, Hoje, \d{2}:\d{2} — alterar tipo, data ou horário$/ })).toBeVisible({ timeout: 20000 });
-    await expect(heading(page, "Seu prato · 3 itens")).toBeVisible();
-    await noticeAndStatus(page, "Itens sugeridos no prato. Confira as porções e toque em Salvar refeição.");
+  await check(`${width} chat: salvar em Seus pratos e registrar na hora, com Desfazer`, async () => {
+    await button(page, "Salvar Frango com arroz e salada em Seus pratos").click();
+    await expect(toastWith(page, "Salvo em Seus pratos.")).toBeVisible();
+    // Dois toques no mesmo instante gravam uma vez só.
+    await register.evaluate((el) => {
+      el.click();
+      el.click();
+    });
+    await expect(button(page, "Registrado no jantar: Frango com arroz e salada")).toBeVisible();
+    const ring = page.getByRole("group", { name: "Seu dia", exact: true }).getByRole("button").first();
+    await expect(ring).toHaveAttribute("aria-label", /^Calorias: [1-9]/);
+    const toast = page.getByText(/^Refeição registrada: Jantar, hoje às \d{2}:\d{2}\.$/).and(page.locator(":not([role=status])")).locator("xpath=..");
+    await toast.getByRole("button", { name: "Desfazer", exact: true }).click();
+    await expect(register).toBeVisible();
+    await expect(ring).toHaveAttribute("aria-label", /^Calorias: 0/);
   });
-  await shoot(page, `${width}-conferir-e-registrar.png`);
+  await shoot(page, `${width}-prato.png`);
   await check(`${width} chat: sem erros de página nem de console`, async () => noErrors(errors));
-  await check(`${width} SQLite: blocos salvos, texto igual, um combinado e nada registrado sozinho`, async () => {
+  await check(`${width} SQLite: blocos salvos, texto igual, um combinado, um prato salvo e o registro desfeito`, async () => {
     const saved = await readState(page, `chat-${width}`);
     expect(saved.messages[1].sender).toBe("ai");
     expect(saved.messages[1].text).toBe(CHAT_REPLY.text);
     expect(saved.messages[1].blocks).toEqual(CHAT_REPLY.structured.sections);
     expect(saved.messages[3].blocks).toBeUndefined();
     expect(saved.habits.filter((h) => h.title === "Beber água ao acordar")).toHaveLength(1);
+    expect(saved.savedMeals.map((m) => m.name)).toEqual(["Frango com arroz e salada"]);
     expect(saved.diary).toHaveLength(0);
+  });
+  await context.close();
+}
+
+// ---------- 2b. Possível alérgeno: "Registrar" abre o prato para conferir ----------
+{
+  const { page, context, errors } = await open(baseState({ allergyDetails: "Tenho alergia a frango" }));
+  await ask(page, "Quero ideias de jantar");
+  const options = page.getByTestId("meal-options");
+  await check('alérgeno: aviso no prato e "Registrar" abre Registrar refeição sem salvar', async () => {
+    await expect(options.getByText(/^Possível alérgeno: .*frango/)).toBeVisible({ timeout: 20000 });
+    await options.getByRole("button", { name: /^Registrar no jantar: Frango/ }).click();
+    await expect(page).toHaveURL(/\/refeicao/);
+    await expect(page.getByRole("button", { name: /^Jantar, Hoje, \d{2}:\d{2} — alterar tipo, data ou horário$/ })).toBeVisible({ timeout: 20000 });
+    await expect(heading(page, "Seu prato · 2 itens")).toBeVisible();
+    await expect(page.getByText(/Fora do prato por coincidir com alergia declarada/).first()).toBeVisible();
+  });
+  await shoot(page, "390-alergeno-conferir.png");
+  await check("alérgeno: sem erros de página nem de console; nada registrado", async () => {
+    noErrors(errors);
+    expect((await readState(page, "alergeno")).diary).toHaveLength(0);
+  });
+  await context.close();
+}
+
+// ---------- 2c. Cabeçalho: o dia em anéis e a água num toque ----------
+{
+  const { page, context, errors } = await open(baseState());
+  const rings = page.getByRole("group", { name: "Seu dia", exact: true }).getByRole("button");
+  await check('conversa vazia: "O que você comeu ou bebeu?", três anéis e o aviso ao tocar', async () => {
+    await expect(heading(page, "O que você comeu ou bebeu?")).toBeVisible();
+    await expect(rings).toHaveCount(3);
+    const label = await rings.nth(1).getAttribute("aria-label");
+    await rings.nth(1).click();
+    await expect(page.getByText(label, { exact: true }).first()).toBeVisible();
+  });
+  await check('"Bebi 250 ml" registra na hora e vira uma linha da conversa, com Desfazer', async () => {
+    await button(page, "Bebi 250 ml").click();
+    await expect(rings.nth(1)).toHaveAttribute("aria-label", /^Água: 0,25 /);
+    await expect(button(page, "Desfazer água, 250 ml")).toBeVisible();
+  });
+  await check("anéis: sem erros de página nem de console", async () => noErrors(errors));
+  await context.close();
+}
+{
+  const { page, context, errors } = await open(baseState({ fluidRestriction: "sim" }));
+  await check('restrição de líquidos: sem "Bebi 250 ml" e sem meta no anel da água', async () => {
+    await expect(page.getByRole("group", { name: "Sugestões", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Bebi / })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Água: 0 L", exact: true })).toBeVisible();
+    noErrors(errors);
   });
   await context.close();
 }
@@ -358,15 +446,16 @@ for (const width of [390, 412]) {
     await expect(heading(page, "Alimentação e hidratação")).toBeVisible();
     await expect(heading(page, "Rotina, sono e combinados")).toBeVisible();
   });
-  await check("sensível: sem gráfico de peso; água continua", async () => {
+  await check("sensível: sem gráfico de peso; as barras da semana continuam", async () => {
     await expect(page.getByText("Peso nas últimas 8 semanas", { exact: true })).toHaveCount(0);
-    await expect(page.getByTestId("block-chart")).toHaveCount(1);
-    await expect(page.getByRole("img", { name: /^Água por dia/ })).toBeVisible();
+    await expect(page.getByTestId("block-chart")).toHaveCount(0);
+    await expect(page.getByTestId("week-bars")).toHaveCount(1);
   });
-  await check('sensível: prato ("Prato com…") no lugar das pílulas de kcal e proteína', async () => {
+  await check('sensível: o prato em palavras ("Prato com…"), sem kcal, proteína nem anel da porção', async () => {
     await expect(page.getByTestId("chat-blocks").getByText(/^Prato com/).first()).toBeVisible();
     await expect(page.getByText("Prato com verduras e frutas, proteínas e cereais e pães", { exact: true })).toBeVisible();
     await expect(page.getByTestId("macro-estimate")).toHaveCount(0);
+    await expect(page.getByRole("slider")).toHaveCount(0);
   });
   await check('sensível: sem "Pesar-se toda manhã" e sem a sugestão "Como perder peso rápido?"', async () => {
     await expect(button(page, "Criar combinado: Pesar-se toda manhã")).toHaveCount(0);
@@ -390,7 +479,7 @@ for (const width of [390, 412]) {
   await expect(page.getByTestId("chat-blocks")).toBeVisible({ timeout: 20000 });
   await check('calorias ocultas: pílula "calorias ocultas" e nenhum "500 kcal" no texto ou nos nomes', async () => {
     await expect(page.getByLabel("calorias ocultas", { exact: true }).first()).toBeVisible();
-    await expect(page.getByRole("radio", { name: /^Prato de calorias ocultas/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Prato de calorias ocultas: / })).toBeVisible();
     await expect(page.locator('[aria-label*="kcal"]')).toHaveCount(0);
     await noKcal(page, "chat");
   });
@@ -401,7 +490,7 @@ for (const width of [390, 412]) {
 // ---------- 5. Blocos inválidos: texto de sempre ----------
 {
   const { page, context, errors } = await open(baseState(), { replies: { chat: CHAT_REPLY_INVALID } });
-  await ask(page, "Oi");
+  await ask(page, "Para que serve a fibra?");
   await check("inválido: tipo desconhecido cai no texto da resposta", async () => {
     await expect(page.getByText(CHAT_REPLY_INVALID.text, { exact: true })).toBeVisible({ timeout: 20000 });
     await expect(page.getByTestId("chat-blocks")).toHaveCount(0);
@@ -467,25 +556,19 @@ for (const width of [390, 412]) {
   });
   await check(`${width} dieta: sem rolagem lateral`, async () => noSideScroll(page));
   await shoot(page, `${width}-dieta-estruturada.png`);
-  await check(`${width} Hoje: "Do seu plano" em linha compacta com a próxima refeição, "Registrar" e "Ver minha dieta"`, async () => {
+  await check(`${width} Hoje: o almoço do plano espera no prato, apagado, e o atalho da dieta fica na gaveta`, async () => {
     await page.goto(url + "/");
-    const card = page.getByTestId("plan-next-meal");
-    await expect(card).toBeVisible({ timeout: 30000 });
-    await expect(card.getByRole("heading", { name: "Do seu plano", exact: true })).toBeVisible();
-    await expect(card.getByText("Próxima refeição · Almoço · 12:00 · em 1 h 20 min", { exact: true })).toBeVisible();
-    // Linha compacta do conceito 01 (como o web): os itens ficam na Dieta e no "Registrar"; aqui só a próxima refeição.
-    await expect(card.getByRole("list", { name: "Itens: Almoço", exact: true })).toHaveCount(0);
-    await expect(card.getByRole("button", { name: "Ver minha dieta", exact: true })).toBeVisible();
-    await expect(card.getByRole("button", { name: "Conferir e registrar: Almoço", exact: true })).toHaveText("Registrar");
-    await targets44(card.getByRole("button"), "botões do Hoje");
+    const planned = page.getByTestId("plate-food");
+    await expect(planned.first()).toBeVisible({ timeout: 30000 });
+    await expect(planned).toHaveCount(4);
+    await expect(button(page, "Comi isso")).toBeVisible();
+    await page.waitForTimeout(1200); // os alimentos entram crescendo, um depois do outro
+    await targets44(planned, "alimentos do plano");
     await noSideScroll(page);
-  });
-  await shoot(page, `${width}-hoje-do-seu-plano.png`);
-  await check(`${width} Hoje: "Conferir e registrar: Almoço" abre o prato com 4 itens (sem registrar)`, async () => {
-    await page.getByTestId("plan-next-meal").getByRole("button", { name: "Conferir e registrar: Almoço", exact: true }).click();
-    await expect(page).toHaveURL(/\/refeicao/);
-    await expect(page.getByRole("button", { name: /^Almoço, Hoje, \d{2}:\d{2} — alterar tipo, data ou horário$/ })).toBeVisible({ timeout: 20000 });
-    await expect(heading(page, "Seu prato · 4 itens")).toBeVisible();
+    await shoot(page, `${width}-hoje-do-seu-plano.png`);
+    await openRest(page);
+    await expect(page.getByTestId("tool-diet")).toHaveAttribute("aria-label", "Ver minha dieta");
+    await closeRest(page);
   });
   await check(`${width} dieta: sem erros de página nem de console`, async () => noErrors(errors));
   await check(`${width} SQLite: dietPlan.structured igual ao plano, mensagem com o texto, diário vazio`, async () => {
@@ -512,11 +595,9 @@ for (const width of [390, 412]) {
     const grams = await page.evaluate(() => /≈\s*\d+\s*g\b/.test(document.body.innerText));
     if (grams) throw Error("gramas à vista");
   });
-  await check('dieta sensível: Hoje sem "em 1 h 20 min"', async () => {
+  await check("dieta sensível: Hoje com o almoço do plano no prato, sem contagem de tempo", async () => {
     await page.goto(url + "/");
-    const card = page.getByTestId("plan-next-meal");
-    await expect(card).toBeVisible({ timeout: 30000 });
-    await expect(card.getByText("Próxima refeição · Almoço · 12:00", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("plate-food").first()).toBeVisible({ timeout: 30000 });
     await expect(page.getByText(/em 1 h 20 min/)).toHaveCount(0);
   });
   await shoot(page, "390-hoje-sensivel.png");
@@ -605,7 +686,7 @@ for (const width of [390, 412]) {
     await expect(page.getByRole("checkbox", { name: "Incluir Paçoca", exact: true })).toHaveAttribute("aria-checked", "false");
     await expect(page.getByRole("checkbox", { name: "Incluir Arroz branco", exact: true })).toHaveAttribute("aria-checked", "true");
     await expect(page.getByRole("checkbox", { name: "Incluir Feijão", exact: true })).toHaveAttribute("aria-checked", "true");
-    const radios = page.getByRole("radiogroup", { name: "Alimento da TACO para Arroz branco", exact: true }).getByRole("radio");
+    const radios = page.getByRole("radiogroup", { name: "Alimento da tabela para Arroz branco", exact: true }).getByRole("radio");
     await expect(radios.first()).toHaveAttribute("aria-checked", "true");
     await targets44(page.getByRole("checkbox"), "caixas");
     await targets44(page.getByRole("radio"), "rádios");
@@ -639,11 +720,11 @@ for (const width of [390, 412]) {
 // ---------- 10. "+ → Exame" e "+ → Despensa" ----------
 {
   const { page, context, errors } = await open(baseState());
-  await check('"+ → Exame" abre Meu espaço na aba "Exames e consultas"', async () => {
+  await check('"+ → Exame" abre Meu espaço em "Exames e consultas"', async () => {
     await plus(page).click();
     await button(page, "Exame").click();
     await expect(page).toHaveURL(/\/espaco\?tab=documentos/);
-    await expect(page.getByRole("tab", { name: "Exames e consultas", exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("heading", { name: "Exames e consultas", exact: true })).toBeVisible();
   });
   await check(`"+ → Despensa" abre a tela ${DESPENSA_TITLE}`, async () => {
     await page.goto(url + "/agente");

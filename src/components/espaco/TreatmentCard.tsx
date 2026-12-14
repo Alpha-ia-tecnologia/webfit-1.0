@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Syringe } from "lucide-react";
+import { Syringe } from "../icons";
 import { relativeHeights } from "../../lib/charts";
 import { useApp } from "../../lib/context";
 import { localDate } from "../../lib/domain";

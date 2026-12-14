@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from "react";
-import { History, Star } from "lucide-react";
+import { Star } from "../icons";
 import { plural } from "../../lib/format";
 import type { FoodItem, MealItem } from "../../types";
 import { Empty, Field } from "../UI";
@@ -97,7 +97,6 @@ export function IdleSections({ notice, items, plateRef, frequent, foods, renderF
       {idleFrequent.length > 0 && (
         <section className="food-section" aria-labelledby="idle-frequent">
           <h2 id="idle-frequent" className="food-section-title">
-            <History size={16} aria-hidden="true" />
             Seus frequentes
           </h2>
           <ul className="food-list">{idleFrequent.map((f) => renderFood(f.food, f.grams))}</ul>

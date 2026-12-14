@@ -13,8 +13,10 @@ import { glyphForName } from "./food-glyph";
 export const CHAT_ROLES = ["nutricionista", "rotina", "analista_exames"] as const;
 export type ChatRole = (typeof CHAT_ROLES)[number];
 /** Igual a MEAL_CATEGORIES (src/lib/meals.ts); um teste garante. */
-export const BLOCK_MEALS = ["Café da manhã", "Almoço", "Lanche", "Jantar", "Ceia"] as const;
+export const BLOCK_MEALS = ["Café da manhã", "Lanche da manhã", "Almoço", "Lanche da tarde", "Lanche", "Jantar", "Ceia"] as const;
 export type BlockMeal = (typeof BLOCK_MEALS)[number];
+/** O que o agente pode devolver: "Lanche" sem período só é aceito em respostas já salvas. */
+export const AGENT_MEALS = BLOCK_MEALS.filter((meal) => meal !== "Lanche");
 /**
  * Sem métricas de kcal. Perfil sensível: sem peso_8s. semana_7d = cartão da semana (registros,
  * proteína, água e sono), desenhado só com os registros locais.
@@ -152,23 +154,11 @@ export function safeEmoji(value: string): string | null {
   return second?.codePointAt(0) === VARIATION_SELECTOR ? `${first}${second}` : first;
 }
 
-const SUMMARY_ITEMS = 3;
-
-/** Resumo de uma linha da opção: os 3 primeiros alimentos ("Tortilha integral, frango, alface"). */
-export function optionSummary(option: Pick<MealOption, "itens">): string {
-  return option.itens
-    .slice(0, SUMMARY_ITEMS)
-    .map((item, index) => {
-      const name = item.alimento.trim();
-      return index === 0 ? name : name.toLowerCase();
-    })
-    .filter(Boolean)
-    .join(", ");
-}
-
 const MEAL_PREP: Record<BlockMeal, string> = {
   "Café da manhã": "no café da manhã",
+  "Lanche da manhã": "no lanche da manhã",
   Almoço: "no almoço",
+  "Lanche da tarde": "no lanche da tarde",
   Lanche: "no lanche",
   Jantar: "no jantar",
   Ceia: "na ceia",

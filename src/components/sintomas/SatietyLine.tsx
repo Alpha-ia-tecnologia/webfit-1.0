@@ -76,7 +76,7 @@ export function SatietyLine({ entry }: { entry: DiaryEntry }) {
       {/* O mesmo botão nos dois estados: fechar a folha devolve o foco a ele. */}
       <button
         type="button"
-        className={current ? "satiety-chip" : "text-btn satiety-ask"}
+        className={current ? "satiety-chip" : "satiety-ask"}
         aria-label={current ? SATIETY_COPY.chipLabel(current, where) : SATIETY_COPY.askLabel(where)}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}

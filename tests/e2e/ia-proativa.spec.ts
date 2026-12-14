@@ -4,6 +4,7 @@ import { REPLY_META } from "../structured-fixtures";
 import { DAILY_COMMENT_KEY, DAILY_COMMENT_PREFIX } from "../../src/lib/daily-comment";
 import { localDate, shiftDate } from "../../src/lib/domain";
 import type { AgentReply, AppState, DiaryEntry, Profile } from "../../src/types";
+import { goTab } from "./home-nav";
 
 /**
  * IA proativa: o recado do dia (uma vez por dia, ao abrir o Hoje, pelo envio do chat; vira o título
@@ -42,8 +43,12 @@ async function mockApi(page: Page, { fail = false } = {}) {
 async function writeState(page: Page, state: AppState) {
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open("webfit-personal-v1", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("state");
+      const request = indexedDB.open("webfit-personal-v1", 2);
+      request.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!request.result.objectStoreNames.contains("state")) request.result.createObjectStore("state");
+        if (!request.result.objectStoreNames.contains("files")) request.result.createObjectStore("files");
+      };
       request.onerror = () => reject(request.error);
       request.onsuccess = () => {
         const db = request.result;
@@ -66,7 +71,7 @@ async function savedState(page: Page): Promise<AppState> {
   return page.evaluate(
     () =>
       new Promise<AppState>((resolve, reject) => {
-        const request = indexedDB.open("webfit-personal-v1", 1);
+        const request = indexedDB.open("webfit-personal-v1", 2);
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
           const db = request.result;
@@ -131,9 +136,9 @@ const meal = (date: string, time: string, calories: number): DiaryEntry =>
   entry(date, time, { calories, macros: { protein: 30, carbs: 100, fat: 20 }, items: [{ food: FOOD, grams: 200 }] });
 const water = (date: string, ml: number): DiaryEntry => entry(date, "10:00", { type: "agua", title: "Água", amountMl: ml });
 
-test("recado do dia: roda uma vez ao abrir o Hoje, vira o título do Resumo e aviso na conversa", async ({ page }) => {
+test("recado do dia: roda uma vez ao abrir o Hoje, vira a frase do dia e aviso na conversa", async ({ page }) => {
   const requests = await mockApi(page);
-  // Um registro hoje: o Resumo (e não "Comece seu dia") é a voz do Hoje.
+  // Um registro hoje: a frase do dia (e não o cumprimento) é a voz do Hoje.
   await seed(page, stateWith({ consentAi: true }, { diary: [meal(today, "08:00", 400)] }));
 
   await expect.poll(() => requests.length).toBe(1);
@@ -142,17 +147,18 @@ test("recado do dia: roda uma vez ao abrir o Hoje, vira o título do Resumo e av
   expect(requests[0].text).toMatch(/exatamente um bloco de texto/);
   const card = page.getByTestId("next-step");
   await expect(card).toHaveAttribute("data-source", "comment");
-  await expect(card.locator(".next-step-kicker")).toHaveText(/^Seu agente · \d{2}:\d{2}$/);
+  // Na tela, só a frase; quem falou, a que horas e o resto ficam na folha.
   const title = card.getByRole("button", { name: COMMENT_TEXT });
   await expect(title).toBeVisible();
-  // Sem parágrafo nem X no cartão: o detalhe fica na folha.
-  await expect(card).not.toContainText(/Dispensar|revisão/);
+  await expect(card).toHaveText(COMMENT_TEXT);
   await expect.poll(async () => (await savedState(page)).aiDailyCommentDate).toBe(today);
 
   // A folha do recado: a mesma frase, "Abrir a conversa" e dispensar.
   await title.click();
   const sheet = page.getByRole("dialog", { name: "Recado do seu agente" });
-  await expect(sheet.getByTestId("insight-sheet")).toHaveText(COMMENT_TEXT);
+  await expect(sheet.locator(".say-kicker").first()).toHaveText(/^Seu agente · \d{2}:\d{2}$/);
+  await expect(sheet.getByTestId("say-sheet")).toContainText(COMMENT_TEXT);
+  await expect(sheet).toContainText("Resposta de IA");
   await sheet.getByRole("button", { name: "Abrir a conversa", exact: true }).click();
   // Na conversa: o pedido técnico vira o aviso; a resposta aparece.
   await expect(page.getByTestId("daily-request")).toContainText(/Recado do dia · \d{2}:\d{2}/);
@@ -162,7 +168,7 @@ test("recado do dia: roda uma vez ao abrir o Hoje, vira o título do Resumo e av
   await expect(page.getByText(DAILY_COMMENT_PREFIX, { exact: false })).toHaveCount(0);
 
   // De volta ao Hoje e depois de recarregar: nenhum pedido novo no mesmo dia.
-  await page.getByRole("navigation").getByRole("button", { name: "Hoje", exact: true }).click();
+  await goTab(page, "Hoje");
   await Promise.all([page.waitForResponse("**/api/status"), page.reload()]);
   await expect(hoje(page)).toBeVisible();
   await expect(page.getByTestId("next-step")).toHaveAttribute("data-source", "comment");
@@ -172,7 +178,7 @@ test("recado do dia: roda uma vez ao abrir o Hoje, vira o título do Resumo e av
   await page.getByTestId("next-step").getByRole("button", { name: COMMENT_TEXT }).click();
   await page.getByRole("button", { name: "Dispensar o recado de hoje", exact: true }).click();
   await expect(page.locator(COMMENT_ON_SCREEN)).toHaveCount(0);
-  await expect(page.getByTestId("next-step").locator(".next-step-kicker")).toHaveText(/^Resumo · /);
+  await expect(page.getByTestId("next-step")).not.toContainText(COMMENT_TEXT);
   await expect.poll(async () => (await savedState(page)).signalDismissals[DAILY_COMMENT_KEY]).toBe(today);
   expect((await savedState(page)).messages).toHaveLength(2);
 });
@@ -207,27 +213,30 @@ test("recado do dia: falha em silêncio, sem nova tentativa no mesmo dia", async
   expect(requests).toHaveLength(1);
 });
 
-test("sinais: chips no Hoje e no Diário, folha com a pergunta pronta para o agente e pausa de 3 dias", async ({ page }) => {
+test("sinais: na folha da frase do Hoje e no Diário, com a pergunta pronta para o agente e pausa de 3 dias", async ({ page }) => {
   await mockApi(page);
   const diary = [1, 2, 3].flatMap((n) => [water(day(n), 500), meal(day(n), "08:00", 1100), meal(day(n), "13:00", 1100)]);
   // Sem consentimento: só os sinais (nenhum recado automático).
   await seed(page, stateWith({ consentAi: false }, { diary }));
 
-  // Hoje em branco: a linha de chips acima de "Comece seu dia"; sem kicker nem parágrafo na tela.
-  const chips = page.getByTestId("insight-chips");
-  const hojeChip = chips.locator('[data-signal="agua-baixa"]');
-  await expect(hojeChip).toHaveText("Água abaixo");
-  await expect(page.locator("main")).not.toContainText(/garrafa à vista/);
-  await hojeChip.click();
-  const sheet = page.getByRole("dialog", { name: "Água abaixo" });
+  // Hoje em branco: na tela só o cumprimento; o sinal é uma linha da folha que ele abre.
+  await expect(page.locator("main")).not.toContainText(/garrafa à vista|Pouca água nestes dias/);
+  const start = page.getByTestId("start-card").getByRole("button");
+  await start.click();
+  const hojeNote = page.getByTestId("say-sheet").locator('[data-chip="agua-baixa"]');
+  await expect(hojeNote).toHaveText("Pouca água nestes dias");
+  await hojeNote.click();
+  const sheet = page.getByRole("dialog", { name: "Pouca água nestes dias" });
   await expect(sheet).toContainText("3 dos últimos 5 dias");
   await expect(sheet.getByRole("button", { name: "Lembrar da água", exact: true })).toBeVisible();
   await sheet.getByRole("button", { name: "Dispensar por 3 dias", exact: true }).click();
-  await expect(page.locator('[data-signal="agua-baixa"]')).toHaveCount(0);
+  await expect(page.locator('[data-chip="agua-baixa"]')).toHaveCount(0);
   await expect.poll(async () => (await savedState(page)).signalDismissals["agua-baixa"]).toBe(today);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   // Diário (hoje): três dias acima da meta; a ação da folha abre o agente com a pergunta pronta.
-  await page.getByRole("navigation").getByRole("button", { name: "Diário", exact: true }).click();
+  await goTab(page, "Diário");
   const diaryChip = page.locator('[data-signal="energia-acima"]');
   await expect(diaryChip).toHaveText("3 dias acima da meta");
   await diaryChip.click();
@@ -241,8 +250,8 @@ test("sinais: nada de energia com calorias ocultas e nada para perfil calmo", as
   await mockApi(page);
   const diary = [1, 2, 3].flatMap((n) => [water(day(n), 500), meal(day(n), "08:00", 1100), meal(day(n), "13:00", 1100)]);
   await seed(page, stateWith({ hideCalories: true }, { diary }));
-  await page.getByRole("navigation").getByRole("button", { name: "Diário", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Meu diário" })).toBeVisible();
+  await goTab(page, "Diário");
+  await expect(page.getByRole("heading", { name: "Diário", exact: true, level: 1 })).toBeVisible();
   await expect(page.locator('[data-signal="energia-acima"]')).toHaveCount(0);
 
   await seed(page, stateWith({ pregnancy: "gestacao" }, { diary }));
@@ -301,9 +310,10 @@ test("comentário do dia: cópia no servidor igual à do aparelho libera o pedid
   await page.route("**/api/sync", (route) => route.fulfill({ json: { revision: state.revision + 1, updatedAt: new Date().toISOString() } }));
   await seed(page, state);
   await expect.poll(() => requests.length).toBe(1);
-  // Dia em branco: o recado é um chip acima de "Comece seu dia", com a frase na folha.
-  const chip = page.locator('[data-signal="comment"]');
-  await expect(chip).toHaveText("Recado do agente");
+  // Dia em branco: o recado é uma linha da folha do cumprimento, com a frase na folha dele.
+  await page.getByTestId("start-card").getByRole("button").click();
+  const chip = page.locator('[data-chip="comment"]');
+  await expect(chip).toHaveText(COMMENT_TEXT);
   await chip.click();
   await expect(page.getByRole("dialog", { name: "Recado do seu agente" })).toContainText(COMMENT_TEXT);
 });

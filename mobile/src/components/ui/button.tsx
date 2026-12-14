@@ -1,5 +1,4 @@
-import { LinearGradient } from "expo-linear-gradient";
-import type { LucideIcon } from "lucide-react-native";
+import type { AppIcon } from "@/components/ui/icons";
 import {
   Pressable,
   StyleSheet,
@@ -10,13 +9,8 @@ import {
 } from "react-native";
 import { webAttrs } from "@/components/refeicao/web-a11y";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import {
-  fontSize,
-  gradients,
-  horizontal,
-  radius,
-  shadows,
-} from "@/theme/tokens";
+import { fontSize, radius } from "@/theme/tokens";
+import { TABLE_STROKE } from "./icon-button";
 import { AppText } from "./text";
 
 export type ButtonVariant = "primary" | "secondary" | "danger" | "text" | "link";
@@ -26,10 +20,8 @@ type Props = {
   onPress?: () => void;
   variant?: ButtonVariant;
   size?: "md" | "sm" | "lg";
-  /** Cantos totalmente arredondados (rodapé da anamnese). */
-  pill?: boolean;
-  icon?: LucideIcon;
-  iconRight?: LucideIcon;
+  icon?: AppIcon;
+  iconRight?: AppIcon;
   /** Texto e link vermelhos para ações destrutivas (.text-btn.danger). */
   tone?: "default" | "danger";
   disabled?: boolean;
@@ -51,9 +43,7 @@ type Props = {
   style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
   testID?: string;
-  /** Texto maior e mais forte num CTA de destaque ("Registrar aplicação" da Seringa: 17 pt, 800). */
   labelSize?: number;
-  labelWeight?: 600 | 700 | 800;
 };
 
 /** Altura mínima de toque (pt) e altura visual de cada formato sem minHeight. */
@@ -61,13 +51,17 @@ const MIN_TOUCH = 44;
 const VISUAL_HEIGHT = { text: 32, link: 30, sm: 34, md: 41, lg: 52 };
 /** Borda transparente do botão: a camada do desenho a cobre (o absoluto começa dentro da borda). */
 const BORDER = 1;
+/** Botão cheio (.btn de mesa.css): alto e de canto menos redondo que uma pílula. */
+const TALL_HEIGHT = 50;
+const CORNER = 14;
 
 /**
  * Faixa transparente acima e abaixo do desenho para o toque chegar a 44 px. O react-native-web ignora
  * hitSlop no Pressable: a área é real (altura mínima) e a margem negativa devolve o espaço, sem mudar
  * o layout. Estilos do chamador que mudam a altura por padding ou height ficam como estão.
  */
-function touchPad(size: "md" | "sm" | "lg", variant: ButtonVariant, custom: ViewStyle): number {
+function touchPad(size: "md" | "sm" | "lg", variant: ButtonVariant, custom: ViewStyle, isTall: boolean): number {
+  if (isTall) return 0;
   if (
     custom.height !== undefined ||
     custom.padding !== undefined ||
@@ -93,13 +87,15 @@ function marginOf(custom: ViewStyle, side: "marginTop" | "marginBottom"): number
   return typeof value === "number" ? value : 0;
 }
 
-/** Botões .btn (gradiente), .btn-secondary, .btn-danger, .text-btn e .link-btn. */
+/**
+ * Botões .btn, .btn-secondary, .btn-danger, .text-btn e .link-btn: o principal é de cor cheia, o secundário tem o fundo
+ * claro dos painéis e nenhum tem contorno nem sombra.
+ */
 export function Button({
   label,
   onPress,
   variant = "primary",
   size = "md",
-  pill = false,
   icon: Icon,
   iconRight: IconRight,
   tone = "default",
@@ -114,7 +110,6 @@ export function Button({
   accessibilityLabel,
   testID,
   labelSize,
-  labelWeight,
 }: Props) {
   const styles = useStyles();
   const colors = useThemeColors();
@@ -124,19 +119,21 @@ export function Button({
   const isBusyOnly = busy && !disabled;
   const isFilled = variant === "primary" || variant === "danger";
   const isPlain = variant === "text" || variant === "link";
-  // Texto e link em verde 700 (5,5:1 no branco); o azul da marca não passa AA como texto (2,7:1).
   const foreground = isFilled
-    ? colors.white
+    ? variant === "primary"
+      ? colors.onAction
+      : colors.white
     : variant === "secondary"
-      ? colors.text2
+      ? colors.text
       : tone === "danger"
         ? colors.errorText
-        : colors.green700;
-  const iconSize = size === "lg" ? 18 : size === "sm" || isPlain ? 15 : 17;
+        : colors.text;
+  const iconSize = size === "sm" || isPlain ? 18 : 20;
   const custom = StyleSheet.flatten(style) ?? {};
   const corner =
-    typeof custom.borderRadius === "number" ? custom.borderRadius : pill ? radius.pill : size === "sm" ? radius.sm : radius.md;
-  const pad = touchPad(size, variant, custom);
+    typeof custom.borderRadius === "number" ? custom.borderRadius : size === "sm" ? radius.sm : CORNER;
+  const isTall = !isPlain && size !== "sm";
+  const pad = touchPad(size, variant, custom, isTall);
   const touch = pad
     ? {
         minHeight: MIN_TOUCH,
@@ -152,19 +149,10 @@ export function Button({
         styles.surface,
         { top: pad - BORDER, bottom: pad - BORDER, borderRadius: corner },
         variant === "secondary" && styles.secondary,
-        variant === "primary" && { boxShadow: shadows.button },
-        variant === "danger" && { boxShadow: shadows.danger },
+        variant === "primary" && styles.primary,
+        variant === "danger" && styles.danger,
       ]}
-    >
-      {isFilled && (
-        <LinearGradient
-          colors={variant === "danger" ? gradients.danger : gradients.button}
-          start={horizontal.start}
-          end={horizontal.end}
-          style={[StyleSheet.absoluteFill, { borderRadius: corner }]}
-        />
-      )}
-    </View>
+    />
   );
   return (
     <Pressable
@@ -184,6 +172,7 @@ export function Button({
         { borderRadius: corner },
         size === "sm" && styles.small,
         size === "lg" && styles.large,
+        isTall && styles.tall,
         isPlain && styles.plain,
         wide && styles.wide,
         pressed && !isInactive && styles.pressed,
@@ -194,16 +183,14 @@ export function Button({
       ]}
     >
       {surface}
-      {/* No export web, um <svg> solto ficaria sob o gradiente absoluto; a View o mantém por cima. */}
+      {/* No export web, um <svg> solto ficaria sob a camada absoluta do fundo; a View o mantém por cima. */}
       {Icon && (
         <View>
-          <Icon size={iconSize} color={foreground} />
+          <Icon size={iconSize} color={foreground} strokeWidth={TABLE_STROKE} />
         </View>
       )}
       <AppText
-        heading={!isPlain || variant === "link"}
-        weight={labelWeight ?? (variant === "link" ? 700 : 600)}
-        size={labelSize ?? (size === "lg" ? fontSize.md : size === "sm" || isPlain ? fontSize.xs : fontSize.sm)}
+        size={labelSize ?? (isTall ? fontSize.lg : fontSize.md)}
         color={foreground}
         align="center"
       >
@@ -211,7 +198,7 @@ export function Button({
       </AppText>
       {IconRight && (
         <View>
-          <IconRight size={iconSize - 2} color={foreground} />
+          <IconRight size={iconSize - 2} color={foreground} strokeWidth={TABLE_STROKE} />
         </View>
       )}
     </Pressable>
@@ -233,11 +220,10 @@ const useStyles = makeStyles((colors) => ({
   small: { paddingVertical: 8, paddingHorizontal: 12, gap: 6 },
   large: { minHeight: 52, paddingVertical: 14, paddingHorizontal: 24 },
   surface: { position: "absolute", left: -BORDER, right: -BORDER, borderWidth: BORDER, borderColor: "transparent" },
-  secondary: {
-    backgroundColor: colors.buttonSheen,
-    borderColor: colors.border,
-    boxShadow: shadows.soft,
-  },
+  secondary: { backgroundColor: colors.surface2 },
+  primary: { backgroundColor: colors.action },
+  danger: { backgroundColor: colors.rose700 },
+  tall: { minHeight: TALL_HEIGHT, paddingVertical: 10 },
   plain: { paddingVertical: 6, paddingHorizontal: 0, gap: 5 },
   wide: { alignSelf: "stretch" },
   pressed: { transform: [{ scale: 0.97 }] },

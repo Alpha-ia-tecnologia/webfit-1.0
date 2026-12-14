@@ -15,11 +15,12 @@ import {
   Sparkles,
   SunMoon,
   Target,
-  type LucideIcon,
-} from "lucide-react-native";
+  type AppIcon,
+} from "@/components/ui/icons";
 import { useState } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { BODY_PRIVACY_COPY } from "@shared/lib/body-privacy";
+import { AI_SHARE } from "@shared/lib/consent";
 import { fmtNumber } from "@shared/lib/format";
 import { sectionIndexOf } from "@shared/lib/profile-summary";
 import {
@@ -36,7 +37,7 @@ import { RestoreBackup } from "@/components/restore-backup";
 import { AppText, Button, Card, Disclosure, Field, Sheet, TextField } from "@/components/ui";
 import { useApp } from "@/state/app-context";
 import { makeStyles, RN_DARK_MODE_ENABLED, useTheme, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone, type ColorScheme, type ThemeColors } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { AppearanceSheet } from "./appearance-sheet";
 import { ServerCard } from "./server-card";
 import { AccountCard } from "./account-card";
@@ -50,15 +51,14 @@ type StateSwitchKey = "adaptiveTargets" | "aiDailyComment";
 type SwitchKey = ProfileSwitchKey | StateSwitchKey;
 const isStateKey = (key: SwitchKey): key is StateSwitchKey =>
   key === "adaptiveTargets" || key === "aiDailyComment";
-const CHOICES: [SwitchKey, LucideIcon, string][] = [
+const CHOICES: [SwitchKey, AppIcon, string][] = [
   ["hideCalories", EyeOff, "Ocultar calorias nas telas e respostas"],
   ["hideBodyNumbers", Ruler, BODY_PRIVACY_COPY.switchLabel],
   ["remindersEnabled", Bell, "Lembretes dentro do aplicativo"],
 ];
-const AI_LABEL = "Permitir envio do contexto ao DeepSeek e/ou à OpenAI ao usar IA";
 const ADAPTIVE_LABEL = "Ajuste dinâmico das metas";
 const DAILY_COMMENT_LABEL = "Comentários automáticos da IA";
-const privacyLines = (serverSync: boolean, hasAccount: boolean): [LucideIcon, string][] => [
+const privacyLines = (serverSync: boolean, hasAccount: boolean): [AppIcon, string][] => [
   [
     HardDrive,
     hasAccount
@@ -70,13 +70,6 @@ const privacyLines = (serverSync: boolean, hasAccount: boolean): [LucideIcon, st
   [Sparkles, "A IA só recebe seu contexto quando você autoriza e pede uma resposta."],
   [Download, "Exporte um backup para não perder o histórico."],
 ];
-function backupTones(colors: ThemeColors, scheme: ColorScheme): Record<"ok" | "attention", { fg: string; bg: string }> {
-  const attention = themeDomainTone(scheme).attention;
-  return {
-    ok: { fg: colors.green800, bg: colors.mint50 },
-    attention: { fg: attention.fg, bg: attention.bg },
-  };
-}
 /** Até esta largura o inventário fica em 2 colunas (como o web até 420 px). */
 const NARROW_WIDTH = 420;
 const IN_ANAMNESE = "Na anamnese";
@@ -91,8 +84,7 @@ export function SettingsTab({
   onExport: () => void;
 }) {
   const styles = useStyles();
-  const { scheme, colors, pref: themePref } = useTheme();
-  const backupTone = backupTones(colors, scheme);
+  const { colors, pref: themePref } = useTheme();
   const { state, commit, notify, reset, cancelAi, aiReady, aiProviders, account } = useApp();
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -119,7 +111,7 @@ export function SettingsTab({
     );
     setPending(({ [key]: _done, ...rest }) => rest);
   };
-  const switchRow = (key: SwitchKey, icon: LucideIcon, label: string) => (
+  const switchRow = (key: SwitchKey, icon: AppIcon, label: string) => (
     <SwitchRow
       key={key}
       icon={icon}
@@ -146,7 +138,7 @@ export function SettingsTab({
   return (
     <>
       <Card>
-        <AppText heading size={fontSize.lg} weight={700} accessibilityRole="header">
+        <AppText heading size={fontSize["2xl"]} accessibilityRole="header">
           Suas escolhas
         </AppText>
         <SettingGroup>
@@ -185,11 +177,11 @@ export function SettingsTab({
         </SettingGroup>
       </Card>
       <Card>
-        <AppText heading size={fontSize.lg} weight={700} accessibilityRole="header">
+        <AppText heading size={fontSize["2xl"]} accessibilityRole="header">
           Agente e IA
         </AppText>
         <SettingGroup>
-          {switchRow("consentAi", Sparkles, AI_LABEL)}
+          {switchRow("consentAi", Sparkles, AI_SHARE.label)}
           {switchRow("aiDailyComment", MessageCircle, DAILY_COMMENT_LABEL)}
           <StatusRow icon={Bot} label="Agente" status={status.label} tone={status.tone} testID="agent-status" />
         </SettingGroup>
@@ -201,16 +193,16 @@ export function SettingsTab({
       {account && <AccountCard account={account} />}
       <ServerSyncCard />
       <Card style={styles.dataCard}>
-        <AppText heading size={fontSize.lg} weight={700} accessibilityRole="header">
+        <AppText heading size={fontSize["2xl"]} accessibilityRole="header">
           Onde ficam meus dados?
         </AppText>
         <View style={styles.lines}>
           {privacyLines(state.serverSync, !!account).map(([Icon, text]) => (
             <View key={text} style={styles.line}>
               <View style={styles.lineIcon}>
-                <Icon size={18} color={colors.green700} />
+                <Icon size={18} color={colors.text} />
               </View>
-              <AppText color={colors.text2} style={styles.grow}>
+              <AppText style={styles.grow}>
                 {text}
               </AppText>
             </View>
@@ -218,12 +210,12 @@ export function SettingsTab({
         </View>
         {backup && (
           <View
-            style={[styles.backup, { backgroundColor: backupTone[backup.tone].bg }]}
+            style={styles.backup}
             accessible
             accessibilityLabel={backup.label}
           >
-            <ShieldCheck size={16} color={backupTone[backup.tone].fg} />
-            <AppText size={fontSize.sm} weight={600} color={backupTone[backup.tone].fg}>
+            <ShieldCheck size={20} color={colors.text} />
+            <AppText size={fontSize.md}>
               {backup.label}
             </AppText>
           </View>
@@ -242,32 +234,31 @@ export function SettingsTab({
           <RestoreBackup />
         </View>
         <Disclosure title="Saiba mais sobre seus dados">
-          <AppText size={fontSize.sm} color={colors.text2} lineHeight={20}>
+          <AppText size={fontSize.md}>
             As respostas, mensagens, registros e arquivos ficam no armazenamento deste aparelho.
             Não há conta nem sincronização entre dispositivos; a cópia no servidor só existe se
             você ligá-la acima.
           </AppText>
-          <AppText size={fontSize.sm} color={colors.text2} lineHeight={20}>
+          <AppText size={fontSize.md}>
             Desinstalar o aplicativo ou limpar seus dados apaga o histórico. Exporte uma cópia
             quando precisar preservá-lo.
           </AppText>
-          <AppText size={fontSize.sm} color={colors.text2} lineHeight={20}>
+          <AppText size={fontSize.md}>
             Ao usar a IA com sua autorização, o contexto da anamnese, registros recentes e arquivos
-            escolhidos são enviados ao DeepSeek e/ou à OpenAI, conforme a configuração, inclusive
-            ao provedor de reserva em caso de falha, por meio do servidor do WebFit, que encaminha
-            a solicitação e não grava seu conteúdo.
+            escolhidos são enviados. {AI_SHARE.receiver} {AI_SHARE.voice} O servidor do WebFit
+            encaminha a solicitação e não grava seu conteúdo.
           </AppText>
-          <AppText size={fontSize.sm} color={colors.text2} lineHeight={20}>
+          <AppText size={fontSize.md}>
             O arquivo exportado contém os dados e anexos, sem proteção por senha. Guarde-o em um
             local de sua confiança.
           </AppText>
         </Disclosure>
       </Card>
-      <Card style={styles.dangerCard}>
-        <AppText heading size={fontSize.lg} weight={700} accessibilityRole="header">
+      <Card>
+        <AppText heading size={fontSize["2xl"]} accessibilityRole="header">
           Apagar dados
         </AppText>
-        <AppText size={fontSize.xs} color={colors.muted} lineHeight={19}>
+        <AppText size={fontSize.sm} color={colors.muted}>
           Remove tudo deste aparelho{state.serverSync ? " e a cópia no servidor" : ""}. Não apaga
           backups exportados nem o que já foi enviado à IA.
         </AppText>
@@ -296,7 +287,7 @@ export function SettingsTab({
           />
         }
       >
-        <AppText color={colors.text2} lineHeight={21}>
+        <AppText lineHeight={21}>
           Esta ação apaga sua anamnese, diário, medidas, combinados, conversas, exames e consultas
           deste aparelho{state.serverSync ? ", e também a cópia no servidor" : ""}. Ela não apaga
           cópias exportadas nem dados já enviados ao provedor de IA.
@@ -323,42 +314,26 @@ function InventoryTile({ item }: { item: InventoryItem }) {
       accessible
       accessibilityLabel={`${item.label}: ${fmtNumber(item.count)}`}
     >
-      <AppText size={fontSize.xs} color={colors.muted} numberOfLines={1}>
+      <AppText size={fontSize.sm} color={colors.muted} numberOfLines={1}>
         {item.label}
       </AppText>
-      <AppText heading size={fontSize.lg} weight={700} style={styles.tabular}>
+      <AppText heading size={fontSize.xl} style={styles.tabular}>
         {fmtNumber(item.count)}
       </AppText>
     </View>
   );
 }
 
-const useStyles = makeStyles((colors, scheme) => ({
+const useStyles = makeStyles(() => ({
   grow: { flex: 1, minWidth: 0 },
   dataCard: { gap: 14 },
   lines: { gap: 10 },
   line: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   lineIcon: { paddingTop: 2 },
-  backup: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: radius.pill,
-  },
-  inventory: { gap: 8 },
-  inventoryRow: { flexDirection: "row", gap: 8 },
-  tile: {
-    flex: 1,
-    minWidth: 0,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface2,
-  },
+  backup: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 6 },
+  inventory: { gap: 14 },
+  inventoryRow: { flexDirection: "row", gap: 16 },
+  tile: { flex: 1, minWidth: 0 },
   tabular: { fontVariant: ["tabular-nums"] },
   dataActions: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  dangerCard: { borderColor: themeDomainTone(scheme).danger.border },
 }));

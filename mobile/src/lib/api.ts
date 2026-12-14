@@ -2,7 +2,7 @@ import { fetch as streamingFetch } from "expo/fetch";
 import * as Network from "expo-network";
 import Storage from "expo-sqlite/kv-store";
 import { Platform } from "react-native";
-import type { AiProviders } from "@shared/lib/agent-presentation";
+import { parseProviders, type AiProviders } from "@shared/lib/agent-presentation";
 import {
   AGENT_OFFLINE,
   AGENT_UNAVAILABLE,
@@ -13,12 +13,14 @@ import {
   type AgentProgress,
 } from "@shared/lib/agent-stream";
 import {
+  allowsCredentials,
+  defaultSchemeFor,
   isLoopbackUrl,
   shortcutUrls,
   subnetUrls,
   type DiscoveredServer,
 } from "@shared/lib/server-discovery";
-import { createHttpSyncRequest, type SyncRequest } from "@shared/lib/server-sync";
+import { createHttpSyncRequest, keyValueSyncBaseStore, type SyncRequest } from "@shared/lib/server-sync";
 import type { AccountInfo, ServerMode } from "@shared/lib/account";
 import { agentReplySchema, type AgentReply } from "@shared/types";
 import { clearSession, readSession, writeSession } from "./session-store";
@@ -42,13 +44,20 @@ const URL_PATTERN = /^(?:(https?):\/\/)?([a-z0-9.-]+|\[[0-9a-f:]+\])(?::(\d{1,5}
 export const DEFAULT_API_URL = normalizeApiUrl(process.env.EXPO_PUBLIC_API_URL ?? "http://127.0.0.1:3000");
 let apiUrl = DEFAULT_API_URL;
 
-/** Aceita host, host:porta ou URL completa e devolve "http://host:porta" sem barra final. */
+/**
+ * Aceita host, host:porta ou URL completa e devolve "esquema://host:porta" sem barra final. Sem esquema, a rede
+ * local (IP privado, .local) fica em http e qualquer outro endereço vai por https.
+ */
 export function normalizeApiUrl(input: string): string {
   const match = URL_PATTERN.exec(input.trim());
   if (!match) throw new Error("Informe um endereço válido, por exemplo 192.168.0.10:3000.");
-  const [, scheme = "http", host, port] = match;
-  return `${scheme.toLowerCase()}://${host}${port ? `:${port}` : ""}`;
+  const [, scheme, host, port] = match;
+  return `${(scheme ?? defaultSchemeFor(host)).toLowerCase()}://${host}${port ? `:${port}` : ""}`;
 }
+
+/** Endereço público em http: nada da conta nem dos dados de saúde sai por ele. */
+export const INSECURE_SERVER =
+  "Este endereço usa http sem criptografia. Para usar a conta e a cópia, informe o endereço com https://.";
 
 export function getApiUrl(): string {
   return apiUrl;
@@ -124,7 +133,12 @@ export async function saveSession(session: { token: string; account: AccountInfo
   sessionToken = session.token;
 }
 
-const bearerHeader = (): Record<string, string> => (sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {});
+/** A sessão só vai para https ou para a rede local (nunca em texto puro pela internet). */
+const sessionFor = (url: string) => (allowsCredentials(url) ? sessionToken : "");
+const bearerHeader = (): Record<string, string> => {
+  const token = sessionFor(apiUrl);
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
 
 function parseAccount(value: unknown): AccountInfo | null {
   if (!value || typeof value !== "object") return null;
@@ -132,13 +146,6 @@ function parseAccount(value: unknown): AccountInfo | null {
   return typeof id === "string" && typeof email === "string"
     ? { id, email, name: typeof name === "string" ? name : "", role: role === "owner" ? "owner" : "member" }
     : null;
-}
-
-/** Mesma validação do app web: só aceita os dois indicadores booleanos. */
-function parseProviders(value: unknown): AiProviders | null {
-  if (!value || typeof value !== "object") return null;
-  const { deepseek, openai } = value as { deepseek?: unknown; openai?: unknown };
-  return typeof deepseek === "boolean" && typeof openai === "boolean" ? { deepseek, openai } : null;
 }
 
 export async function fetchStatus(): Promise<AgentStatus> {
@@ -184,9 +191,26 @@ export async function fetchStatus(): Promise<AgentStatus> {
   return status;
 }
 
-/** Pedidos de /api/sync no endereço atual, com o token da sessão (o mesmo cliente do app web). */
+/** Base da cópia no servidor neste aparelho (server-sync.ts), na mesma chave-valor do endereço. */
+export const syncBaseStore = keyValueSyncBaseStore({
+  get: (key) => Storage.getItemAsync(key),
+  set: (key, value) => Storage.setItemAsync(key, value),
+  remove: async (key) => {
+    await Storage.removeItemAsync(key);
+  },
+});
+
+/**
+ * Pedidos de /api/sync e /api/auth no endereço atual, com o token da sessão (o mesmo cliente do app web).
+ * Num endereço público em http, nada sai: nem a senha (entrar, cadastrar) nem a cópia do estado.
+ */
 export function createSyncRequest(getToken: () => string): SyncRequest {
-  return createHttpSyncRequest(() => apiUrl, getToken, getSessionToken);
+  const request = createHttpSyncRequest(() => apiUrl, getToken, () => sessionFor(apiUrl));
+  return async (path, init) => {
+    if (!allowsCredentials(apiUrl) && (path.startsWith("/api/auth/") || path.startsWith("/api/sync")))
+      return { status: 400, data: { error: INSECURE_SERVER } };
+    return request(path, init);
+  };
 }
 
 /** Guarda o endereço que respondeu e o nome do computador, para a reconexão automática. */
@@ -251,6 +275,8 @@ export async function callAgent(
   signal: AbortSignal,
   onProgress: (progress: AgentProgress) => void = () => undefined,
 ): Promise<AgentReply> {
+  // Perfil, refeições e fotos não vão por http para fora da rede local.
+  if (!allowsCredentials(apiUrl)) throw new Error(INSECURE_SERVER);
   const staged = CAN_STREAM && payload.mode !== "pantry_photo" && payload.mode !== "shopping_photo";
   // Sem rede ou servidor fora do ar: aviso de conexão, não o erro cru do Android; o cancelamento é trocado por quem chama.
   const offline = (): never => {

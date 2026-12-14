@@ -3,7 +3,7 @@ import { webAttrs } from "@/components/refeicao/web-a11y";
 import { AppText } from "@/components/ui";
 import { selectionHaptic } from "@/lib/haptics";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 
 /** Alvo de toque real (o react-native-web ignora hitSlop). */
 const MIN_TOUCH = 44;
@@ -29,7 +29,7 @@ export function ToggleRow<T extends string>({ label, caption, options, value, on
   return (
     <View style={styles.field}>
       {caption ? (
-        <AppText size={fontSize.sm} weight={600} color={colors.text2}>
+        <AppText size={fontSize.md}>
           {caption}
         </AppText>
       ) : null}
@@ -56,7 +56,7 @@ export function ToggleRow<T extends string>({ label, caption, options, value, on
                 disabled && styles.disabled,
               ]}
             >
-              <AppText size={fontSize.sm} weight={isOn ? 700 : 600} color={isOn ? colors.green800 : colors.text2} align="center">
+              <AppText size={fontSize.md} color={isOn ? colors.text : colors.muted} align="center">
                 {text}
               </AppText>
             </Pressable>
@@ -69,24 +69,16 @@ export function ToggleRow<T extends string>({ label, caption, options, value, on
 
 const useStyles = makeStyles((colors) => ({
   field: { gap: 7 },
-  row: {
-    flexDirection: "row",
-    gap: 4,
-    padding: 3,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-  },
+  row: { flexDirection: "row", gap: 2, padding: 0 },
   option: {
     flex: 1,
     minHeight: MIN_TOUCH,
     paddingHorizontal: 8,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: radius.sm,
+    borderRadius: 10,
   },
-  optionOn: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.mint200 },
+  optionOn: { backgroundColor: colors.surface2 },
   pressed: { opacity: 0.8 },
   disabled: { opacity: 0.45 },
 }));

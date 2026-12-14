@@ -234,15 +234,15 @@ test("metas manuais prevalecem e os macros em branco derivam da meta informada",
   assert.equal(protein.carbs, 192);
 });
 
-test("restrições clínicas continuam sem metas automáticas, mesmo com caneta", () => {
+test("doença renal com caneta: há meta, com corte mais leve e proteína contida", () => {
   const goals = goalsFor(withPen({ conditionTags: ["doenca_renal"] }), DATE);
-  assert.equal(goals.calories, null);
-  assert.equal(goals.protein, null);
-  assert.equal(goals.carbs, null);
-  assert.equal(goals.fat, null);
-  assert.equal(goals.strategy, null);
-  assert.deepEqual(goals.careNotes, []);
-  assert.ok(goals.reason);
+  const common = goalsFor(withPen(), DATE);
+  assert.equal(goals.strategy, "deficit");
+  assert.equal(goals.reason, null);
+  assert.ok(goals.calories! > common.calories!);
+  assert.ok(goals.expenditure! - goals.calories! <= GOAL_RULES.gentle.penMax);
+  assert.ok(goals.protein! < common.protein! / 2);
+  assert.ok(goals.careNotes.length > 1);
   // Com meta manual, os macros derivam dela mesmo sob restrição.
   const manual = goalsFor(
     withPen({ conditions: "Diabetes tipo 2", manualCalories: 1600 }),
@@ -252,7 +252,7 @@ test("restrições clínicas continuam sem metas automáticas, mesmo com caneta"
   assert.equal(manual.protein, 130);
 });
 
-test("condições da lista: as com ajustes mantêm metas e cuidados; as que pedem avaliação bloqueiam", () => {
+test("condições da lista: as com ajustes mantêm metas e cuidados; as que pedem acompanhamento têm corte leve ou nenhum", () => {
   const listed = (conditionTags: ConditionTag[], conditions = "") => ({
     ...base(),
     goal: "perder" as const,
@@ -271,8 +271,10 @@ test("condições da lista: as com ajustes mantêm metas e cuidados; as que pede
   ]);
   for (const tag of BLOCKING_CONDITION_TAGS) {
     const goals = goalsFor(listed(["hipertensao", tag], "Detalhes"), DATE);
-    assert.equal(goals.calories, null, tag);
-    assert.deepEqual(goals.careNotes, [], tag);
+    const cut = goals.expenditure! - goals.calories!;
+    if (tag === "cancer_tratamento") assert.equal(cut, 0, tag);
+    else assert.ok(cut > 0 && cut <= GOAL_RULES.gentle.max, tag);
+    assert.ok(goals.careNotes.includes(CARE_NOTES_CLOSING), tag);
   }
   // "Nenhuma" libera as metas; com a lista marcada, o texto dos detalhes não decide.
   const none = goalsFor(listed(["nenhuma"], "Asma leve na infância"), DATE);
@@ -296,16 +298,17 @@ test("caneta com restrição de líquidos: o cuidado das metas não pede para be
   assert.deepEqual(goalsFor(withPen(), DATE).careNotes, [PEN_CARE_NOTE, CARE_NOTES_CLOSING]);
 });
 
-test("perfis antigos (sem a lista): o texto livre decide como antes", () => {
+test("perfis antigos (sem a lista): o texto livre só deixa o corte mais leve", () => {
   const legacy = (conditions: string) => ({
     ...base(),
+    goal: "perder" as const,
     conditionTags: [],
     conditions,
   });
-  assert.notEqual(goalsFor(legacy("Nenhuma"), DATE).calories, null);
-  assert.notEqual(goalsFor(legacy("não"), DATE).calories, null);
-  assert.equal(goalsFor(legacy("Hipertensão"), DATE).calories, null);
-  assert.equal(goalsFor(legacy("Prefiro não informar"), DATE).calories, null);
+  const common = goalsFor(legacy("Nenhuma"), DATE).calories!;
+  assert.equal(goalsFor(legacy("não"), DATE).calories, common);
+  assert.ok(goalsFor(legacy("Hipertensão"), DATE).calories! > common);
+  assert.ok(goalsFor(legacy("Prefiro não informar"), DATE).calories! > common);
 });
 
 test("cuidados nunca trazem números, dados do corpo nem dose", () => {
@@ -703,7 +706,7 @@ test("metas diárias respeitam o histórico e permanecem indefinidas antes do pr
   assert.equal(dailyTargets(first, "2026-09-01").proteinBoost, 0);
 });
 
-test("perfis calmos ou sensíveis e metas nulas (avaliação individual) nunca têm ajuste", () => {
+test("perfis com cuidado têm meta, mas ela nunca muda pelo dia anterior", () => {
   for (const change of [
     // Perfil antigo (só texto livre) e condição da lista que pede avaliação.
     { conditionTags: [], conditions: "Diabetes tipo 2" },
@@ -715,14 +718,11 @@ test("perfis calmos ou sensíveis e metas nulas (avaliação individual) nunca t
   ]) {
     const p = { ...base(), ...change };
     const target = dailyTargets(stateWith(p, day(YESTERDAY, 350, 5)), DATE);
-    assert.equal(target.calories, null);
-    assert.equal(target.protein, null);
-    assert.equal(target.carbs, null);
-    assert.equal(target.fat, null);
+    assert.ok(target.calories && target.protein, JSON.stringify(change));
+    assert.equal(target.reason, null);
     assert.equal(target.adjustment, 0);
     assert.equal(target.proteinBoost, 0);
     assert.equal(target.adjustmentNote, null);
-    assert.ok(target.reason);
   }
   // Perfil atual sensível com metas antigas no histórico: o cuidado de hoje vale.
   const old = base();

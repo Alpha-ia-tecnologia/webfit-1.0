@@ -1,3 +1,5 @@
+import { portionTargets } from "../server/graph/prepare";
+import { fitPortions } from "../src/lib/portion-fit";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { requestSchema } from "../server/agent";
@@ -315,12 +317,15 @@ test("dieta estruturada: JSON validado, texto renderizado e perfil sensível sem
   assert.match(calls[0].instructions, /FORMATO DA DIETA: responda apenas com o JSON/);
   assert.match(calls[1].instructions, /MODO DIETA[\s\S]*RASCUNHOS ESTRUTURADOS/);
   assert.match(textOf(calls[1]), /### Almoço · 12:00/);
-  assert.equal(result.text, renderDietText(DIET_PLAN_V2));
+  // O app acerta as gramas na meta (tests/portion-fit.test.ts); os alimentos são os que o agente escolheu.
+  const fitted = fitPortions(DIET_PLAN_V2, portionTargets(input().context), (input().context.anamnese as { allergyDetails: string }).allergyDetails);
+  assert.notDeepEqual(fitted, DIET_PLAN_V2);
+  assert.equal(result.text, renderDietText(fitted));
   assert.ok(result.text.includes(PLAN_TIMES_NOTE));
-  assert.deepEqual(result.structured, { kind: "diet", plan: DIET_PLAN_V2 });
+  assert.deepEqual(result.structured, { kind: "diet", plan: fitted });
   assert.equal(result.meta.llmCalls, 2);
   const plan = createDietPlan(result, stateFixture().profile!);
-  assert.deepEqual(plan.structured, DIET_PLAN_V2);
+  assert.deepEqual(plan.structured, fitted);
 
   const sensitive = input();
   (sensitive.context.anamnese as Record<string, unknown>).eatingDisorder = "sim";

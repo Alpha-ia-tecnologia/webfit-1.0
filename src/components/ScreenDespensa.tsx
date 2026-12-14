@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { Plus, Search } from "./icons";
 import { useApp } from "../lib/context";
 import { DESPENSA_TITLE } from "../lib/copy";
 import { localDate } from "../lib/dates";
@@ -131,7 +131,6 @@ export function ScreenDespensa() {
     >
       <RecipeActionsContext.Provider value={deduct.recipeActions}>
         <UseFirstCard
-          variant="hero"
           items={state.pantry}
           today={today}
           hide={hide}

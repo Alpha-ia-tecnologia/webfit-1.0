@@ -1,14 +1,10 @@
-import { LinearGradient } from "expo-linear-gradient";
-import type { LucideIcon } from "lucide-react-native";
+import type { AppIcon } from "@/components/ui/icons";
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { makeStyles, useTheme, useThemeColors } from "@/theme/theme";
-import { fontSize, gradients, horizontal, radius, themeDomainTone, type Domain, type DomainTones, type ThemeColors } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize, radius, type Domain, type ThemeColors } from "@/theme/tokens";
 import { IconTile } from "./icon-tile";
 import { AppText } from "./text";
-
-/** Cor do preenchimento: um domínio (comida verde, água azul, corpo índigo, mente…) ou o gradiente da marca. */
-export type MeterTone = Domain | "gradient";
 
 /** Acima disto, "segments" vira barra contínua (ex.: 95/115 g). */
 export const MAX_SEGMENTS = 12;
@@ -20,22 +16,13 @@ const HIDDEN = {
   importantForAccessibility: "no-hide-descendants",
 } as const;
 
-/** Preenchimento por tom (o FILL do SegmentMeter do web). */
-function fillOf(tone: Domain, colors: ThemeColors, domain: DomainTones): string {
-  switch (tone) {
-    case "water":
-      return colors.sky500;
-    case "food":
-      return colors.green500;
-    case "body":
-      return colors.indigo500;
-    case "attention":
-      return colors.amber500;
-    case "neutral":
-      return colors.slate400;
-    default:
-      return domain[tone].fg;
-  }
+/** Cor do preenchimento: kcal em tomate, água em azul e o resto em tinta (ou apagado, no neutro). */
+export type MeterTone = Domain | "kcal";
+function fillOf(tone: MeterTone, colors: ThemeColors): string {
+  if (tone === "kcal") return colors.tomato;
+  if (tone === "water") return colors.waterDeep;
+  if (tone === "attention") return colors.sun;
+  return tone === "neutral" ? colors.border : colors.text;
 }
 
 type Props = {
@@ -48,7 +35,7 @@ type Props = {
    * value/total (proteína 95/115 g, gasto × meta). Padrão: segments quando total é inteiro até MAX_SEGMENTS.
    */
   mode?: "segments" | "bar";
-  /** Segmentos do fim desenhados só com contorno âmbar (ingrediente que falta). */
+  /** Segmentos do fim desenhados só com contorno (ingrediente que falta). */
   missing?: number;
   tone?: MeterTone;
   /** sm 4 px · md 6 px · lg 8 px (altura). */
@@ -66,11 +53,11 @@ const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(mi
  */
 export function SegmentMeter({ value, total, mode, missing = 0, tone = "food", size = "md", label, testID }: Props) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
+  const colors = useThemeColors();
   const safeTotal = Math.max(0, total);
   const isSegments =
     (mode ?? (Number.isInteger(safeTotal) && safeTotal > 0 && safeTotal <= MAX_SEGMENTS ? "segments" : "bar")) === "segments";
-  const fill = tone === "gradient" ? null : fillOf(tone, colors, themeDomainTone(scheme));
+  const fill = fillOf(tone, colors);
   const height = HEIGHT[size];
   const a11y = label ? ({ accessible: true, accessibilityRole: "image", accessibilityLabel: label } as const) : HIDDEN;
   if (!isSegments) {
@@ -78,13 +65,7 @@ export function SegmentMeter({ value, total, mode, missing = 0, tone = "food", s
     const width = `${ratio * 100}%` as const;
     return (
       <View {...a11y} testID={testID} style={[styles.track, { height }]}>
-        {ratio > 0 ? (
-          fill ? (
-            <View style={[styles.fill, { width, backgroundColor: fill }]} />
-          ) : (
-            <LinearGradient colors={gradients.brand} start={horizontal.start} end={horizontal.end} style={[styles.fill, { width }]} />
-          )
-        ) : null}
+        {ratio > 0 ? <View style={[styles.fill, { width, backgroundColor: fill }]} /> : null}
       </View>
     );
   }
@@ -97,8 +78,7 @@ export function SegmentMeter({ value, total, mode, missing = 0, tone = "food", s
         const isOn = i < filled;
         const isMissing = !isOn && i >= count - missed;
         return (
-          <View key={i} style={[styles.segment, { height }, isMissing ? styles.missing : isOn ? (fill ? { backgroundColor: fill } : null) : styles.empty]}>
-            {isOn && !fill ? <LinearGradient colors={gradients.brand} start={horizontal.start} end={horizontal.end} style={styles.fill} /> : null}
+          <View key={i} style={[styles.segment, { height }, isMissing ? styles.missing : isOn ? { backgroundColor: fill } : styles.empty]}>
           </View>
         );
       })}
@@ -107,7 +87,7 @@ export function SegmentMeter({ value, total, mode, missing = 0, tone = "food", s
 }
 
 type RowProps = {
-  icon?: LucideIcon;
+  icon?: AppIcon;
   tone: Domain;
   label: string;
   /** Valor à direita ("6/7 dias", "95/115 g por dia"); em texto vira 14 px cinza, ou passe um nó com o número forte. */
@@ -126,7 +106,7 @@ export function ProgressRow({ icon, tone, label, value, children, testID }: RowP
       {icon ? <IconTile tone={tone} size="md" icon={icon} /> : null}
       <View style={styles.progressBody}>
         <View style={styles.progressHead}>
-          <AppText size={fontSize.md} weight={600} numberOfLines={1} style={styles.shrink}>
+          <AppText size={fontSize.md} numberOfLines={1} style={styles.shrink}>
             {label}
           </AppText>
           {typeof value === "string" ? (
@@ -144,13 +124,13 @@ export function ProgressRow({ icon, tone, label, value, children, testID }: RowP
 }
 
 const useStyles = makeStyles((colors) => ({
-  track: { width: "100%", minWidth: 0, borderRadius: radius.pill, overflow: "hidden", backgroundColor: colors.surface2 },
+  track: { width: "100%", minWidth: 0, borderRadius: radius.pill, overflow: "hidden", backgroundColor: colors.borderSoft },
   fill: { height: "100%", borderRadius: radius.pill },
   row: { flexDirection: "row", alignItems: "center", gap: 4, width: "100%", minWidth: 0 },
   segment: { flex: 1, minWidth: 4, borderRadius: radius.pill, overflow: "hidden" },
-  empty: { backgroundColor: colors.surface2 },
-  /** Ingrediente que falta: só o contorno âmbar (a pílula "Falta: …" diz o nome). */
-  missing: { borderWidth: 1.5, borderColor: colors.amber500 },
+  empty: { backgroundColor: colors.borderSoft },
+  /** Ingrediente que falta: só o contorno (a linha "Falta: …" diz o nome). */
+  missing: { borderWidth: 1.5, borderColor: colors.border },
   progressRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, minWidth: 0 },
   progressBody: { flex: 1, minWidth: 0, gap: 8 },
   progressHead: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8, minWidth: 0 },

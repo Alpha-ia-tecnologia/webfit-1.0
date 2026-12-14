@@ -13,13 +13,15 @@ import {
   saveState,
 } from "../src/lib/storage";
 import { initialState } from "../src/lib/domain";
-import { stateFixture } from "./fixtures";
+import { stateFixture, stateWithAttachments } from "./fixtures";
+import { isAttachmentRef } from "../src/lib/attachments";
 import { withGlobals } from "./fixtures";
 
 /**
- * IndexedDB mínimo o bastante para o padrão de storage.ts: um banco, um object store
- * ("state"), chave fixa ("current"). Persiste em memória por instância (`makeFakeIndexedDB()`),
- * então cada teste que precisa de estado isolado cria a sua.
+ * IndexedDB mínimo o bastante para o padrão de storage.ts: um banco com versão, object stores
+ * ("state" e "files"), transações sobre um ou mais deles, get/put/delete/getAllKeys/clear. Persiste
+ * em memória por instância (`makeFakeIndexedDB()`), então cada teste que precisa de estado isolado
+ * cria a sua. Como no IndexedDB real, nada é gravado se a transação aborta.
  */
 type Handler = (() => void) | null;
 interface FakeRequest {
@@ -33,10 +35,13 @@ interface FakeGetRequest {
   onerror: Handler;
   result: unknown;
 }
+type Stores = Map<string, Map<string, unknown>>;
 
-function makeTransaction(storesForDb: Map<string, Map<string, unknown>>, storeName: string) {
-  const store = storesForDb.get(storeName);
-  if (!store) throw new Error(`fake indexedDB: sem object store "${storeName}"`);
+function makeTransaction(storesForDb: Stores, names: string | string[]) {
+  const scope = new Set(Array.isArray(names) ? names : [names]);
+  for (const name of scope) if (!storesForDb.has(name)) throw new Error(`fake indexedDB: sem object store "${name}"`);
+  // Gravações ficam numa cópia e só valem no fim (abortar descarta tudo).
+  const working = new Map([...scope].map((name) => [name, new Map(storesForDb.get(name))]));
   let pending = 0;
   let aborted = false;
   let settled = false;
@@ -49,20 +54,24 @@ function makeTransaction(storesForDb: Map<string, Map<string, unknown>>, storeNa
       settle();
     },
     objectStore: (name: string) => {
-      if (name !== storeName) throw new Error(`fake indexedDB: object store inesperado ${name}`);
+      const store = working.get(name);
+      if (!store) throw new Error(`fake indexedDB: object store fora da transação ${name}`);
+      const request = (produce: () => unknown): FakeGetRequest => {
+        const r: FakeGetRequest = { onsuccess: null, onerror: null, result: undefined };
+        pending++;
+        queueMicrotask(() => {
+          r.result = produce();
+          r.onsuccess?.();
+          pending--;
+          queueMicrotask(settle);
+        });
+        return r;
+      };
       return {
-        get: (key: string): FakeGetRequest => {
-          const request: FakeGetRequest = { onsuccess: null, onerror: null, result: undefined };
-          pending++;
-          queueMicrotask(() => {
-            request.result = structuredClone(store.get(key));
-            request.onsuccess?.();
-            pending--;
-            queueMicrotask(settle);
-          });
-          return request;
-        },
+        get: (key: string) => request(() => structuredClone(store.get(key))),
+        getAllKeys: () => request(() => [...store.keys()]),
         put: (value: unknown, key: string) => void store.set(key, structuredClone(value)),
+        delete: (key: string) => void store.delete(key),
         clear: () => void store.clear(),
       };
     },
@@ -70,18 +79,20 @@ function makeTransaction(storesForDb: Map<string, Map<string, unknown>>, storeNa
   function settle() {
     if (settled || pending > 0) return;
     settled = true;
-    if (aborted) tx.onabort?.();
-    else tx.oncomplete?.();
+    if (aborted) return tx.onabort?.();
+    for (const [name, store] of working) storesForDb.set(name, store);
+    tx.oncomplete?.();
   }
-  // Sem nenhum get() pendente (ex.: clearState), completa no próximo ciclo mesmo assim.
+  // Sem nenhum pedido pendente (ex.: clearState), completa no próximo ciclo mesmo assim.
   queueMicrotask(() => queueMicrotask(settle));
   return tx;
 }
 
 function makeFakeIndexedDB() {
-  const databases = new Map<string, Map<string, Map<string, unknown>>>();
+  const databases = new Map<string, { version: number; stores: Stores }>();
   return {
-    open: (name: string): FakeRequest => {
+    databases,
+    open: (name: string, version = 1): FakeRequest => {
       const request: FakeRequest = {
         onupgradeneeded: null,
         onsuccess: null,
@@ -89,18 +100,20 @@ function makeFakeIndexedDB() {
         result: undefined,
       };
       queueMicrotask(() => {
-        const isNew = !databases.has(name);
-        if (isNew) databases.set(name, new Map());
-        const storesForDb = databases.get(name);
-        if (!storesForDb) throw new Error("fake indexedDB: banco não encontrado");
+        const found = databases.get(name) ?? { version: 0, stores: new Map() };
+        databases.set(name, found);
         const db = {
-          createObjectStore: (storeName: string) => void storesForDb.set(storeName, new Map()),
-          transaction: (storeName: string) => makeTransaction(storesForDb, storeName),
+          objectStoreNames: { contains: (store: string) => found.stores.has(store) },
+          createObjectStore: (store: string) => void found.stores.set(store, new Map()),
+          transaction: (stores: string | string[]) => makeTransaction(found.stores, stores),
           close: () => {},
           onversionchange: null as Handler,
         };
         request.result = db;
-        if (isNew) request.onupgradeneeded?.();
+        if (version > found.version) {
+          request.onupgradeneeded?.();
+          found.version = version;
+        }
         request.onsuccess?.();
       });
       return request;
@@ -109,8 +122,8 @@ function makeFakeIndexedDB() {
 }
 
 /** Roda `run` com um IndexedDB de mentira instalado (e devolve o global de antes ao final). */
-function withFakeIndexedDB<T>(run: () => Promise<T>): Promise<T> {
-  return withGlobals({ indexedDB: makeFakeIndexedDB() }, run);
+function withFakeIndexedDB<T>(run: () => Promise<T>, fake = makeFakeIndexedDB()): Promise<T> {
+  return withGlobals({ indexedDB: fake }, run);
 }
 
 function withStorage(storage: unknown, run: () => void) {
@@ -476,4 +489,56 @@ test("readPantryPhoto: resultado grande demais mesmo reduzido sobe aviso para fo
 
 test("bônus: initialState() sozinho nunca é uma gravação válida sem revisão 1 (documenta a regra de saveState)", () => {
   assert.notEqual(initialState().revision, 1);
+});
+
+test("anexos fora do registro: gravados uma vez, remontados ao ler e apagados quando ninguém usa", async () => {
+  const fake = makeFakeIndexedDB();
+  await withFakeIndexedDB(async () => {
+    const state = { ...stateWithAttachments(), revision: 1 };
+    await saveState(state);
+    const stores = fake.databases.get("webfit-personal-v1")!.stores;
+    const record = stores.get("state")!.get("current") as typeof state;
+    assert.ok(isAttachmentRef(record.diary[0].imageUrl));
+    assert.ok(isAttachmentRef(record.exams[0].data));
+    // Duas refeições com a mesma foto + um exame: dois anexos.
+    assert.equal(stores.get("files")!.size, 2);
+    assert.deepEqual(await loadState(), state);
+    assert.deepEqual(await readRaw(), state);
+
+    // Sem a foto repetida e sem o exame: o anexo do exame sai; o da foto que ficou continua.
+    const next = { ...state, revision: 2, diary: state.diary.slice(1), exams: [] };
+    await saveState(next);
+    assert.equal(stores.get("files")!.size, 1);
+    assert.deepEqual(await loadState(), next);
+    await clearState();
+    assert.equal(stores.get("files")!.size, 0);
+  }, fake);
+});
+
+test("registro antigo (v1, anexos dentro) abre igual e a próxima gravação separa os anexos", async () => {
+  const fake = makeFakeIndexedDB();
+  const state = { ...stateWithAttachments(), revision: 3 };
+  // Banco da versão anterior: só o depósito "state", com o estado inteiro.
+  fake.databases.set("webfit-personal-v1", { version: 1, stores: new Map([["state", new Map<string, unknown>([["current", state]])]]) });
+  await withFakeIndexedDB(async () => {
+    assert.deepEqual(await loadState(), state);
+    await saveState({ ...state, revision: 4 });
+    const stores = fake.databases.get("webfit-personal-v1")!.stores;
+    assert.ok(isAttachmentRef((stores.get("state")!.get("current") as typeof state).diary[0].imageUrl));
+    assert.equal(stores.get("files")!.size, 2);
+    assert.deepEqual(await loadState(), { ...state, revision: 4 });
+  }, fake);
+});
+
+test("conflito de aba com anexos: nada muda, nem o registro nem os anexos", async () => {
+  const fake = makeFakeIndexedDB();
+  await withFakeIndexedDB(async () => {
+    const state = { ...stateWithAttachments(), revision: 1 };
+    await saveState(state);
+    const stores = fake.databases.get("webfit-personal-v1")!.stores;
+    const before = new Map(stores.get("files")!);
+    await assert.rejects(saveState({ ...state, revision: 5, exams: [] }), /outra aba/);
+    assert.deepEqual(new Map(stores.get("files")!), before);
+    assert.deepEqual(await loadState(), state);
+  }, fake);
 });

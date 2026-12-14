@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "../icons";
 import { recipeStatus } from "../../lib/pantry";
 import {
   RECIPE_QUESTIONS_HINT,
@@ -71,7 +71,7 @@ function Generation({
       {(!isLatest || isStale) && (
         <div className="recipe-gen-top">
           {!isLatest && <p className="recipe-gen-head">{recipeGeneratedLabel(recipe.createdAt)}</p>}
-          {status !== "current" && <span className="status-pill neutral">{STATUS_LABEL[status]}</span>}
+          {status !== "current" && <span className="status-pill">{STATUS_LABEL[status]}</span>}
         </div>
       )}
       {isStale && (

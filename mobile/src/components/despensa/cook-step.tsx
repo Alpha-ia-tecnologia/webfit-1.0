@@ -1,4 +1,4 @@
-import { Sun } from "lucide-react-native";
+import { Sun } from "@/components/ui/icons";
 import type { Ref } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
 import { COOK_COPY, newTimer, type StepTimer as Timer } from "@shared/lib/cook-timer";
@@ -6,12 +6,12 @@ import { srOnly } from "@/components/refeicao/web-a11y";
 import { AppText } from "@/components/ui";
 import { useIosAnnouncement } from "@/lib/announce";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 import { StepExtras } from "./recipe-chips";
 import { StepTimer, type TimerAction } from "./step-timer";
 import type { KeepAwakeState } from "./use-keep-awake";
 
-/** Abaixo desta largura o texto do passo fica em 24 px; a partir dela, 28 px (D4: sem token de 26). */
+/** Abaixo desta largura o texto do passo desce um degrau (o @media 390px do web). */
 const WIDE_STEP_TEXT = 390;
 const MIN_TOUCH = 44;
 
@@ -42,37 +42,40 @@ export function CookStep({ step, total, text, extras, timerMin, timer, now, awak
   const styles = useStyles();
   const colors = useThemeColors();
   const { width } = useWindowDimensions();
-  const textSize = width < WIDE_STEP_TEXT ? fontSize["2xl"] : fontSize["3xl"];
+  const textSize = width < WIDE_STEP_TEXT ? fontSize["4xl"] : fontSize["5xl"];
   // Timer iniciado, pausado ou no fim: região viva no Android e no web; no iOS, o leitor de tela fala.
   useIosAnnouncement(announcement);
   return (
     <View testID="recipe-step-mode" style={styles.root}>
-      <View ref={headingRef} accessible accessibilityRole="header" tabIndex={-1} accessibilityLiveRegion="polite">
-        <AppText heading size={fontSize.lg} weight={800} color={colors.white}>
-          {`Passo ${step + 1} de ${total}`}
-        </AppText>
+      <View style={styles.top}>
+        <View ref={headingRef} accessible accessibilityRole="header" tabIndex={-1} accessibilityLiveRegion="polite">
+          <AppText heading size={fontSize.lg} color={colors.muted}>
+            {`Passo ${step + 1} de ${total}`}
+          </AppText>
+        </View>
+        {awake === "on" ? (
+          <View role="status" style={styles.awake}>
+            <Sun size={16} color={colors.muted} />
+            <AppText size={fontSize.base} color={colors.muted}>
+              {COOK_COPY.awake}
+            </AppText>
+          </View>
+        ) : null}
       </View>
       <View style={styles.progress} aria-hidden importantForAccessibility="no-hide-descendants">
         {Array.from({ length: total }, (_, i) => (
           <View key={i} style={[styles.segment, i <= step && styles.segmentOn]} />
         ))}
       </View>
-      <AppText size={textSize} weight={500} lineHeight={Math.round(textSize * 1.35)} color={colors.white} testID="recipe-step-text">
+      <AppText size={textSize} lineHeight={textSize * 1.3} testID="recipe-step-text">
         {text}
       </AppText>
       <StepExtras extras={extras} />
       {timerMin !== null ? (
         <StepTimer minutes={timerMin} timer={timer ?? newTimer(timerMin)} now={now} onAction={onTimer} />
       ) : null}
-      {awake === "on" ? (
-        <View role="status" style={styles.awake}>
-          <Sun size={13} color={colors.onFillMint} />
-          <AppText size={fontSize.xs} weight={700} color={colors.onFillMint}>
-            {COOK_COPY.awake}
-          </AppText>
-        </View>
-      ) : awake === "unavailable" ? (
-        <AppText size={fontSize.xs} color={colors.onFillText} testID="cook-awake-hint">
+      {awake === "unavailable" ? (
+        <AppText size={fontSize.base} color={colors.muted} align="center" testID="cook-awake-hint">
           {COOK_COPY.awakeHint}
         </AppText>
       ) : null}
@@ -82,7 +85,7 @@ export function CookStep({ step, total, text, extras, timerMin, timer, now, awak
         onPress={onFullRecipe}
         style={({ pressed }) => [styles.link, pressed && styles.pressed]}
       >
-        <AppText size={fontSize.sm} weight={700} color={colors.onFillMint}>
+        <AppText size={fontSize.md}>
           Ver receita completa
         </AppText>
       </Pressable>
@@ -94,22 +97,12 @@ export function CookStep({ step, total, text, extras, timerMin, timer, now, awak
 }
 
 const useStyles = makeStyles((colors) => ({
-  root: { gap: 16 },
-  progress: { flexDirection: "row", gap: 4 },
-  segment: { flex: 1, height: 4, borderRadius: radius.pill, backgroundColor: colors.onFillOverlay },
-  segmentOn: { backgroundColor: colors.onFillMint },
-  awake: {
-    flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 6,
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderRadius: radius.pill,
-    backgroundColor: colors.onFillChip,
-    borderWidth: 1,
-    borderColor: colors.onFillBorder,
-  },
-  link: { alignSelf: "flex-start", minHeight: MIN_TOUCH, justifyContent: "center" },
+  root: { gap: 22 },
+  top: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  progress: { flexDirection: "row", gap: 4, marginTop: -8 },
+  segment: { flex: 1, height: 3, borderRadius: 2, backgroundColor: colors.borderSoft },
+  segmentOn: { backgroundColor: colors.text },
+  awake: { flexDirection: "row", alignItems: "center", gap: 6 },
+  link: { alignSelf: "center", minHeight: MIN_TOUCH, justifyContent: "center" },
   pressed: { opacity: 0.7 },
 }));

@@ -66,7 +66,8 @@ test("mapa completo: todo prato pronto da TACO e toda categoria têm entrada", (
     .filter((f) => f.category === "Alimentos preparados")
     .map((f) => f.id);
   assert.equal(prepared.length, 32);
-  assert.deepEqual(Object.keys(PREPARED_GROUPS).sort(), [...prepared].sort());
+  const listed = Object.keys(PREPARED_GROUPS).filter((id) => id.startsWith("taco-"));
+  assert.deepEqual(listed.sort(), [...prepared].sort());
   for (const category of [...Object.values(FOOD_CATEGORIES), FALLBACK_CATEGORY])
     assert.ok(category.key in CATEGORY_GROUP, category.key);
 });

@@ -1,5 +1,5 @@
 import type { DiaryEntry, FoodItem, MealItem, PantryItem } from "../types";
-import type { BlockMeal } from "./agent-blocks";
+import type { BlockMeal, PlannedItem } from "./agent-blocks";
 import { allergenIn, allergenTokens, normalizeText } from "./allergens";
 import { localDate, shiftDate, WEEKDAYS, weekdayOf } from "./dates";
 import { mealCategoryOf } from "./diary-day";
@@ -12,7 +12,9 @@ import {
   type DietSlot,
 } from "./diet-plan";
 import { fmtNumber, fmtShortDate, plural } from "./format";
-import { matchTaco, plannedPreset, resolvePlanned } from "./taco-match";
+import { matchMeals } from "./meal-schedule";
+import { equivalentPortion } from "./portion-fit";
+import { matchTaco, plannedPreset, resolvePlanned, type EstimateSource } from "./taco-match";
 import { expiringSoon } from "./use-first";
 
 /**
@@ -113,8 +115,9 @@ export function itemOptions(item: DietItem, tokens: readonly string[]): string[]
 }
 
 /**
- * Item i usa opts[step % opts.length]; trocado → { alimento: pick, medidaCaseira: "", gramas: null,
- * trocas: [original.alimento, ...original.trocas] sem o pick }. step % n = 0 → o próprio objeto original.
+ * Item i usa opts[step % opts.length]; trocado → { alimento: pick, porção que vale o mesmo que a do
+ * original (equivalentPortion; sem ela, medidaCaseira "" e gramas null), trocas: [original.alimento,
+ * ...original.trocas] sem o pick }. step % n = 0 → o próprio objeto original.
  * Sem nenhuma troca, devolve a própria refeição (mesmo objeto).
  */
 export function variantMeal(
@@ -127,10 +130,11 @@ export function variantMeal(
     const k = ((step % opts.length) + opts.length) % opts.length;
     if (k === 0) return { item, swap: null };
     const pick = opts[k];
+    const portion = equivalentPortion(item, pick);
     const swapped: DietItem = {
       alimento: pick,
-      medidaCaseira: "",
-      gramas: null,
+      medidaCaseira: portion?.medidaCaseira ?? "",
+      gramas: portion?.gramas ?? null,
       trocas: [item.alimento, ...item.trocas].filter((name) => !sameFood(name, pick)),
     };
     return { item: swapped, swap: { item: index, replaces: item.alimento } };
@@ -211,7 +215,7 @@ function mealsByTime(plan: DietPlanV2): { meal: DietMeal; index: number }[] {
 /**
  * Regra de contagem igual a nextPlannedMeal: refeições em ordem de horário (sem horário ao fim,
  * na ordem do plano); a k-ésima refeição registrada em `date` de uma categoria (mealCategoryOf,
- * por horário) marca a k-ésima do plano.
+ * por horário) marca a k-ésima do plano. Um "Lanche" antigo marca o primeiro lanche em aberto.
  */
 export function planDayStatus(
   plan: DietPlanV2,
@@ -223,14 +227,14 @@ export function planDayStatus(
     .sort((a, b) => a.time.localeCompare(b.time) || a.createdAt.localeCompare(b.createdAt))
     .map((entry) => ({ category: mealCategoryOf(entry), time: entry.time }));
   const ordered = mealsByTime(plan);
+  const matched = matchMeals(
+    ordered.map(({ meal }) => SLOT_CATEGORY[meal.slot]),
+    logged.map((e) => e.category),
+  );
   const marks = new Map(
-    ordered.map(({ meal, index }, position) => {
-      const category = SLOT_CATEGORY[meal.slot];
-      const earlier = ordered
-        .slice(0, position)
-        .filter((other) => SLOT_CATEGORY[other.meal.slot] === category).length;
-      const entry = logged.filter((e) => e.category === category)[earlier];
-      return [index, entry?.time ?? null] as const;
+    ordered.map(({ index }, position) => {
+      const match = matched[position] ?? null;
+      return [index, match === null ? null : logged[match].time] as const;
     }),
   );
   const registeredAt = plan.refeicoes.map((_, index) => marks.get(index) ?? null);
@@ -298,8 +302,11 @@ export function macroGramsText(grams: { protein: number; carbs: number; fat: num
 }
 
 /** Nome acessível da barra: "Estimativa TACO: proteínas 9 g, carboidratos 21 g, gorduras 7 g". */
-export function macroGramsLabel(grams: { protein: number; carbs: number; fat: number }): string {
-  return `Estimativa TACO: proteínas ${fmtNumber(grams.protein)} g, carboidratos ${fmtNumber(grams.carbs)} g, gorduras ${fmtNumber(grams.fat)} g`;
+export function macroGramsLabel(
+  grams: { protein: number; carbs: number; fat: number },
+  source: EstimateSource = "TACO",
+): string {
+  return `Estimativa ${source}: proteínas ${fmtNumber(grams.protein)} g, carboidratos ${fmtNumber(grams.carbs)} g, gorduras ${fmtNumber(grams.fat)} g`;
 }
 
 /** Tipo de uma dica do plano (texto livre do agente), para o ícone do atalho "Para facilitar". */
@@ -335,19 +342,18 @@ export function shoppingTileText(count: number): string {
 }
 
 /** "log" só quando todo item é ok na TACO (sem ausente nem alergênico); senão "review" com plannedPreset. */
-export function planMealAction(
-  meal: DietMeal,
+export function plannedAction(
+  category: BlockMeal,
+  itens: readonly PlannedItem[],
   opts: { allergyDetails: string; foods?: readonly FoodItem[] },
 ): PlanMealAction {
-  const category = SLOT_CATEGORY[meal.slot];
-  const resolved = resolvePlanned(meal.itens, opts);
+  const resolved = resolvePlanned(itens, opts);
   const preset = plannedPreset(category, resolved);
   const allOk = resolved.every((r) => r.status === "ok" && r.food !== null);
   return allOk && preset.items.length
     ? { kind: "log", category, items: preset.items }
     : { kind: "review", category, preset };
 }
-
 /** "Almoço com trocas: arroz integral cozido e lentilha cozida." | "Almoço como no plano original." */
 export function swapStatus(meal: DietMeal, swaps: readonly SwapMark[]): string {
   const label = SLOT_LABEL[meal.slot];

@@ -1,0 +1,430 @@
+/* Frente do Meu espaço: a pessoa, o anel das metas, os copos da água, os ícones e os atalhos. */
+.space {
+  display: grid;
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+}
+.space-side {
+  min-width: 0;
+}
+.space-back {
+  margin-left: -10px;
+}
+
+/* ---------- a pessoa ---------- */
+.person {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-top: 8px;
+}
+.person-avatar {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--wf-mesa-avatar);
+  color: var(--wf-mesa-ink);
+  font-size: var(--wf-fs-3xl);
+  line-height: 1;
+}
+.person-avatar svg {
+  position: absolute;
+  inset: -6px;
+}
+.person-avatar circle {
+  fill: none;
+  stroke: var(--wf-mesa-line);
+  stroke-width: 2.5;
+}
+.person-avatar .person-arc {
+  stroke: var(--wf-mesa-ink);
+  stroke-linecap: round;
+}
+.person-text {
+  flex: 1;
+  min-width: 0;
+}
+.person-text h2 {
+  overflow: hidden;
+  font-size: var(--wf-fs-3xl);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.person-text p {
+  font-size: var(--wf-fs-md);
+  color: var(--wf-text-muted);
+}
+.person-open {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-right: -10px;
+  border-radius: 14px;
+}
+/* O toque vale na linha inteira. */
+.person-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+/* ---------- o que falta confirmar ---------- */
+.space-alerts {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  border-block: 1px solid var(--wf-mesa-line);
+}
+.space-alerts li + li {
+  border-top: 1px solid var(--wf-mesa-line);
+}
+.space-alerts button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 52px;
+  font-size: var(--wf-fs-md);
+  text-align: left;
+}
+.space-alerts svg:first-child {
+  color: var(--wf-tone-attention-fg);
+}
+.space-alerts svg:last-child {
+  color: var(--wf-mesa-ink-off);
+}
+
+/* ---------- o anel das metas ---------- */
+.goal-ring {
+  position: relative;
+  width: min(318px, 100%);
+  margin: 22px auto 0;
+  aspect-ratio: 1;
+  container-type: inline-size;
+}
+.goal-ring > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ring-slice {
+  fill: none;
+}
+.ring-slice.is-protein {
+  stroke: var(--wf-mesa-protein);
+}
+.ring-slice.is-carbs {
+  stroke: var(--wf-mesa-carbs);
+}
+.ring-slice.is-fat {
+  stroke: var(--wf-mesa-fat);
+}
+.ring-knob {
+  cursor: grab;
+  outline: none;
+  touch-action: none;
+}
+.ring-knob:active {
+  cursor: grabbing;
+}
+.ring-hit {
+  fill: transparent;
+}
+.ring-grip {
+  fill: var(--wf-mesa-panel);
+  stroke: var(--wf-mesa-ink);
+  stroke-width: 2.5;
+}
+.ring-knob path {
+  fill: none;
+  stroke: var(--wf-mesa-ink);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.ring-knob:focus-visible .ring-grip {
+  stroke-width: 6;
+}
+/* Só os botões do miolo recebem o toque: o resto é do anel. */
+.ring-center {
+  position: absolute;
+  inset: 20% 18% 14%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  pointer-events: none;
+  font-size: var(--wf-fs-md);
+  line-height: 1.2;
+  color: var(--wf-text-muted);
+}
+.ring-center > svg {
+  color: var(--wf-mesa-ink-off);
+}
+.ring-center output {
+  font-size: min(17cqw, var(--wf-fs-6xl));
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--wf-text);
+}
+.ring-center div {
+  display: flex;
+  gap: 24px;
+  margin-top: 4px;
+}
+.ring-center button,
+.ring-corner {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  color: var(--wf-mesa-ink);
+  pointer-events: auto;
+}
+.ring-center button:active,
+.ring-corner:active {
+  background: var(--wf-surface-2);
+}
+.ring-corner {
+  position: absolute;
+  top: -10px;
+  color: var(--wf-mesa-ink-2);
+}
+.ring-corner.is-how {
+  left: -20px;
+}
+.ring-corner.is-edit {
+  right: -20px;
+}
+.ring-macros {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ring-macros li {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.ring-macros img {
+  width: 32px;
+  height: 32px;
+}
+.ring-macros strong {
+  font-size: var(--wf-fs-2xl);
+  font-weight: 400;
+  line-height: 1.15;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.ring-macros small {
+  font-size: var(--wf-fs-base);
+  color: var(--wf-text-muted);
+}
+.ring-note,
+.ring-calm > p:first-child {
+  margin-top: 16px;
+  font-size: var(--wf-fs-md);
+  color: var(--wf-text-muted);
+}
+.ring-calm-kcal {
+  margin-top: 14px;
+  font-size: var(--wf-fs-md);
+  color: var(--wf-text-muted);
+}
+.ring-calm-kcal strong {
+  font-size: var(--wf-fs-4xl);
+  font-weight: 400;
+  color: var(--wf-text);
+}
+.ring-calm .link-btn {
+  min-height: 48px;
+  margin-top: 6px;
+}
+
+/* ---------- a água em copos ---------- */
+.water-goal {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--wf-mesa-line);
+}
+.water-goal > svg {
+  flex: none;
+}
+.water-cups {
+  display: flex;
+  flex: 1;
+  gap: 3px;
+  align-items: center;
+  min-width: 0;
+  height: 52px;
+  border-radius: 8px;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.water-cups.is-still {
+  cursor: default;
+}
+.water-cups i {
+  flex: 1;
+  height: 36px;
+  clip-path: polygon(0 0, 100% 0, 82% 100%, 18% 100%);
+  background: var(--wf-mesa-line);
+  transition: background 0.15s;
+}
+.water-cups .is-full {
+  background: var(--wf-mesa-water-deep);
+}
+.water-goal strong {
+  min-width: 66px;
+  font-size: var(--wf-fs-2xl);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* ---------- o que o app sabe ---------- */
+.space-facts {
+  display: grid;
+  --fit: var(--columns);
+  grid-template-columns: repeat(var(--fit), minmax(0, 1fr));
+  row-gap: 14px;
+  margin: 14px 0 0;
+  padding: 16px 0 0;
+  list-style: none;
+  border-top: 1px solid var(--wf-mesa-line);
+}
+.space-facts button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  width: 100%;
+  min-height: 76px;
+  font-size: var(--wf-fs-base);
+  line-height: 1.15;
+  text-align: center;
+}
+.space-facts button > span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.space-facts img {
+  width: 38px;
+  height: 38px;
+}
+.space-facts i {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  border-radius: 50%;
+  background: var(--wf-mesa-page);
+  color: var(--wf-mesa-tomato);
+}
+.space-facts em {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 100%;
+  font-style: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* ---------- atalhos ---------- */
+.space-tools {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 1px solid var(--wf-mesa-line);
+}
+.space-tools button {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 76px;
+  border-radius: 14px;
+  font-size: var(--wf-fs-base);
+}
+.space-tools button:active {
+  background: var(--wf-surface-2);
+}
+
+/* ---------- folhas ---------- */
+.goals-how-sheet > p {
+  font-size: var(--wf-fs-md);
+  color: var(--wf-text-muted);
+}
+.goals-how-origin span {
+  display: block;
+  font-size: var(--wf-fs-xl);
+  color: var(--wf-text);
+}
+.goals-how-sheet > button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+}
+.appointment-sheet .next-appointment {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+.appointment-sheet .link-btn {
+  align-self: center;
+  min-height: 48px;
+}
+
+@media (max-width: 359px) {
+  .space-facts {
+    --fit: min(var(--columns), 4);
+  }
+  .water-goal strong {
+    min-width: 56px;
+    font-size: var(--wf-fs-xl);
+  }
+}
+@media (min-width: 1100px) {
+  .space {
+    grid-template-columns: 360px minmax(0, 1fr);
+    gap: 56px;
+    max-width: 900px;
+  }
+  .space-side:last-child > :first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .water-cups i {
+    transition: none;
+  }
+}

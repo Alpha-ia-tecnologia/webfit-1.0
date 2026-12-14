@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from "react";
-import { Plus, Star, Trash2 } from "lucide-react";
+import { Plus, StarFilled, Trash2 } from "../icons";
 import { mealTotals } from "../../lib/domain";
 import { fmtNumber, plural } from "../../lib/format";
 import { onePerCategory } from "../../lib/food-categories";
@@ -79,7 +79,7 @@ export function DishCards({
               </span>
               <h3 className="dish-title">
                 {dish.kind === "favorito" && (
-                  <Star size={14} className="dish-star" aria-hidden="true" />
+                  <StarFilled size={14} className="dish-star" aria-hidden="true" />
                 )}
                 {dish.title}
               </h3>

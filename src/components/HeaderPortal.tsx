@@ -12,12 +12,14 @@ import { createPortal } from "react-dom";
 export type HeaderSlot = "lead" | "center" | "actions";
 
 export interface HeaderOptions {
-  /** Linha sob o título (status do agente). */
-  subtitle?: string;
   /** Tira o sino do cabeçalho (a tela põe as próprias ações no lugar). */
   hideBell?: boolean;
+  /** Abas: o título fica só para leitores de tela (o cabeçalho do agente é o avatar e os anéis). */
+  hideTitle?: boolean;
   /** Telas empilhadas: "start" = título grande à esquerda (Despensa). */
   align?: "center" | "start";
+  /** Título no lugar do da tela (uma parte dela aberta: "Exames e consultas" no Meu espaço). */
+  title?: string;
 }
 
 /** Opções já somadas de todas as partes montadas (o App desenha a partir disto). */
@@ -35,14 +37,15 @@ export const HeaderSlotsContext = createContext<HeaderSlotsValue | null>(null);
 
 type OwnedOptions = Record<string, HeaderOptions & { hasCenter?: boolean }>;
 
-/** Soma das opções: o subtítulo mais recente vale; sino some e alinhamento "start" se alguém pedir. */
+/** Soma das opções: sino some, título escondido ou trocado e alinhamento "start" se alguém pedir. */
 export function mergeHeaderOptions(owners: OwnedOptions): HeaderState {
   const list = Object.values(owners);
   return {
-    subtitle: list.map((o) => o.subtitle).filter(Boolean).at(-1),
     hideBell: list.some((o) => o.hideBell),
+    hideTitle: list.some((o) => o.hideTitle),
     align: list.some((o) => o.align === "start") ? "start" : "center",
     hasCenter: list.some((o) => o.hasCenter),
+    title: list.find((o) => o.title)?.title,
   };
 }
 
@@ -53,23 +56,24 @@ export function sameOptions(
 ): boolean {
   return (
     !!a &&
-    a.subtitle === b.subtitle &&
     !!a.hideBell === !!b.hideBell &&
+    !!a.hideTitle === !!b.hideTitle &&
     (a.align ?? "center") === (b.align ?? "center") &&
-    !!a.hasCenter === !!b.hasCenter
+    !!a.hasCenter === !!b.hasCenter &&
+    a.title === b.title
   );
 }
 
 /** Opções do cabeçalho enquanto o componente estiver montado (desfeitas ao sair da tela). */
-export function useHeaderOptions({ subtitle, hideBell, align }: HeaderOptions): void {
+export function useHeaderOptions({ hideBell, hideTitle, align, title }: HeaderOptions): void {
   const slots = useContext(HeaderSlotsContext);
   const owner = useId();
   const setOptions = slots?.setOptions;
   useLayoutEffect(() => {
     if (!setOptions) return;
-    setOptions(owner, { subtitle, hideBell, align });
+    setOptions(owner, { hideBell, hideTitle, align, title });
     return () => setOptions(owner, null);
-  }, [setOptions, owner, subtitle, hideBell, align]);
+  }, [setOptions, owner, hideBell, hideTitle, align, title]);
 }
 
 /** Leva `children` para um espaço do cabeçalho do App; fora do App (ou sem o espaço), não desenha. */

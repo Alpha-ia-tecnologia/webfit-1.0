@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { RotateCcw } from "lucide-react-native";
+import { RotateCcw } from "@/components/ui/icons";
 import { useState } from "react";
 import { View } from "react-native";
 import { toNumber } from "@shared/components/anamnese/inputs";
@@ -68,7 +68,7 @@ export function GoalsSheet({ onClose }: { onClose: () => void }) {
         </View>
       }
     >
-      <AppText size={fontSize.sm} color={colors.muted} lineHeight={19}>
+      <AppText size={fontSize.base} color={colors.muted}>
         Em branco, cada meta segue a estimativa da anamnese; os valores que você informar
         prevalecem.
       </AppText>

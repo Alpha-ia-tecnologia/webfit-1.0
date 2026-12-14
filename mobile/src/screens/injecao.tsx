@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Info, ScanLine } from "lucide-react-native";
+import { Info, ScanLine } from "@/components/ui/icons";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, View, type Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -340,9 +340,9 @@ function InjecaoContent() {
   const warning = recentWarning && (
     <Notice tone="attention">
       <View style={styles.warn}>
-        <Info size={18} color={colors.amber700} />
+        <Info size={18} color={colors.text} />
         <View style={styles.warnBody}>
-          <AppText size={fontSize.base} color={colors.text2} lineHeight={21}>
+          <AppText size={fontSize.md}>
             {recentInjectionText(recentWarning, today)}
           </AppText>
           <View style={styles.warnActions}>
@@ -391,7 +391,7 @@ function InjecaoContent() {
             {seed.isStale && (
               <View style={styles.stale}>
                 <Info size={18} color={colors.muted} />
-                <AppText size={fontSize.sm} color={colors.text2} lineHeight={19} style={styles.grow}>
+                <AppText size={fontSize.md} style={styles.grow}>
                   {STALE_RECIPE_TEXT}
                 </AppText>
               </View>
@@ -446,7 +446,7 @@ function InjecaoContent() {
               onSide={pickSide}
               hint={siteHint}
             />
-            <Card>
+            <Card style={styles.when}>
               <WhenRow day={day} time={time} onDay={setDay} onTime={setTime} />
               <NoteRow notes={notes} onNotes={setNotes} />
             </Card>
@@ -536,15 +536,8 @@ const useStyles = makeStyles((colors) => ({
   content: { padding: 16, paddingBottom: 24, gap: 14 },
   grow: { flex: 1, minWidth: 0 },
   center: { alignSelf: "center" },
-  stale: {
-    flexDirection: "row",
-    gap: 10,
-    padding: 14,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface3,
-  },
+  when: { gap: 4, paddingVertical: 4 },
+  stale: { flexDirection: "row", gap: 10, paddingVertical: 14, paddingHorizontal: 16, borderRadius: radius.md, backgroundColor: colors.surface2 },
   warn: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
   warnBody: { flex: 1, gap: 2 },
   warnActions: { flexDirection: "row", flexWrap: "wrap", columnGap: 12 },

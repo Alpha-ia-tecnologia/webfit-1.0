@@ -5,23 +5,28 @@ import {
   type PointerEvent,
 } from "react";
 import {
+  Apple,
+  Check,
   Coffee,
   Moon,
+  Plus,
   Soup,
   Sun,
   Utensils,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "../icons";
 import { STEPPER_FIELDS, TIME_PRESETS } from "../../data/anamneseOptions";
 import type { Question } from "../../data/questionnaire";
 import {
-  DAY_POINTS,
   DAY_SPAN,
   dayPointAtPercent,
+  dayPoints,
   dayTimelineModel,
   moveDayPoint,
   PAGE_STEP,
   sleepMismatch,
+  SNACK_POINTS,
+  snackStart,
   TIME_STEP,
   type DayPoint,
   type DayPointKey,
@@ -33,15 +38,21 @@ import { CoherenceChip } from "./CoherenceChip";
 import { Stepper } from "./Stepper";
 import { TimePicker } from "./TimePicker";
 
-const ICONS: Record<DayPoint["icon"], LucideIcon> = {
+const ICONS: Record<DayPoint["icon"], AppIcon> = {
   sun: Sun,
   coffee: Coffee,
+  apple: Apple,
   utensils: Utensils,
   soup: Soup,
   moon: Moon,
 };
-/** Acordar e dormir ficam acima da trilha; as refeições, abaixo (evita colisões). */
-const TOP_ROW: ReadonlySet<DayPointKey> = new Set(["wakeTime", "sleepTime"]);
+/** Acordar, dormir e os lanches ficam acima da trilha; as três refeições, abaixo (evita colisões). */
+const TOP_ROW: ReadonlySet<DayPointKey> = new Set([
+  "wakeTime",
+  "morningSnackTime",
+  "afternoonSnackTime",
+  "sleepTime",
+]);
 const KEY_DELTA: Readonly<Record<string, number>> = {
   ArrowLeft: -TIME_STEP,
   ArrowDown: -TIME_STEP,
@@ -53,7 +64,6 @@ const KEY_DELTA: Readonly<Record<string, number>> = {
   Home: -DAY_SPAN,
   End: DAY_SPAN,
 };
-const TIMELINE_KEYS = [...DAY_POINTS.map((p) => p.key), "sleepHours"] as const;
 
 /**
  * Linha do dia (05:00 à 01:00): acordar, refeições e dormir como pontos arrastáveis, com as
@@ -82,7 +92,10 @@ export function DayTimeline({
   const meals = fields.find((f) => f.key === "mealsPerDay");
   const labelOf = (key: string) =>
     fields.find((f) => f.key === key)?.label ?? key;
-  const errorKeys = TIMELINE_KEYS.filter((key) => errors[key]);
+  const line = dayPoints(answers);
+  const errorKeys = [...line.map((p) => p.key), "sleepHours"].filter(
+    (key) => errors[key],
+  );
   const isFilled = model.points.every((p) => p.time !== "");
   const commit = (key: DayPointKey, next: string) => {
     if (next === String(answers[key] ?? "").slice(0, 5)) return;
@@ -114,7 +127,7 @@ export function DayTimeline({
     dragging.current = null;
     setActive(null);
   };
-  const sheetPoint = DAY_POINTS.find((p) => p.key === sheet);
+  const sheetPoint = line.find((p) => p.key === sheet);
   return (
     // eslint-disable-next-line jsx-a11y/role-supports-aria-props -- o CSS de erro e o foco no primeiro campo inválido (ScreenAnamnese) leem este aria-invalid
     <div
@@ -151,9 +164,9 @@ export function DayTimeline({
                 </span>
               ))}
             </div>
-            {model.points.map((point, i) => {
+            {model.points.map((point) => {
               if (point.percent === null) return null;
-              const Icon = ICONS[DAY_POINTS[i].icon];
+              const Icon = ICONS[point.icon];
               const offset = Math.round((point.percent / 100) * DAY_SPAN);
               return (
                 <div
@@ -222,6 +235,38 @@ export function DayTimeline({
           {labelOf(key)}: {errors[key]}
         </p>
       ))}
+      <div className="dt-snacks" role="group" aria-labelledby="dt-snacks-title">
+        <span id="dt-snacks-title" className="dt-snacks-title">
+          Você faz lanches?
+        </span>
+        <div className="dt-snacks-row">
+          {SNACK_POINTS.map((snack) => {
+            const time = String(answers[snack.key] ?? "").slice(0, 5);
+            return (
+              <button
+                key={snack.key}
+                type="button"
+                className="dt-snack"
+                aria-pressed={time !== ""}
+                onClick={() =>
+                  onChange(snack.key, time ? "" : snackStart(answers, snack.key))
+                }
+              >
+                {time ? (
+                  <Check size={16} aria-hidden="true" />
+                ) : (
+                  <Plus size={16} aria-hidden="true" />
+                )}
+                {snack.label}
+              </button>
+            );
+          })}
+        </div>
+        <p className="hint">
+          Cada lanche ligado entra no seu dia com o próprio horário, no Hoje, no
+          Diário e nos lembretes.
+        </p>
+      </div>
       <Stepper
         id="anamnese-mealsPerDay"
         name="mealsPerDay"
@@ -233,7 +278,7 @@ export function DayTimeline({
         onChange={(value) => onChange("mealsPerDay", value)}
       />
       <p className="hint">Arraste os pontos ou toque num horário para ajustar.</p>
-      {DAY_POINTS.map((point) => (
+      {line.map((point) => (
         <input
           key={point.key}
           className="q-mirror"

@@ -1,4 +1,4 @@
-import { Syringe } from "lucide-react";
+import { Syringe } from "../icons";
 import { circumference, donutArcs } from "../../lib/charts";
 import { useApp } from "../../lib/context";
 import { plural } from "../../lib/format";

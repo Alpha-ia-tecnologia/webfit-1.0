@@ -42,6 +42,13 @@ const time = z.preprocess(
   (v) => (typeof v === "string" ? v.trim().slice(0, 5) : v),
   z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Informe um horário válido."),
 );
+/** Horário de algo que a pessoa pode não fazer (um lanche): vazio quando está desligado. */
+const optionalTime = z.preprocess(
+  (v) => (typeof v === "string" ? v.trim().slice(0, 5) : (v ?? "")),
+  z.union([z.literal(""), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)], {
+    error: "Informe um horário válido.",
+  }),
+);
 const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -164,6 +171,9 @@ export const profileSchema = z
     breakfastTime: time,
     lunchTime: time,
     dinnerTime: time,
+    // Lanches ligados um a um; vazio = não faz. Perfis e backups antigos carregam vazio.
+    morningSnackTime: optionalTime.default(""),
+    afternoonSnackTime: optionalTime.default(""),
   })
   .superRefine((p, ctx) => {
     // Perfis antigos têm só o texto livre; nos novos, a lista é a resposta.
@@ -418,6 +428,7 @@ export {
   kitchenBasicSchema,
   kitchenBasicsSchema,
   RECIPE_LIMITS,
+  AGENT_RECIPE_MEALS,
   RECIPE_MEALS,
   recipeCardSchema,
   recipeSetSchema,
@@ -467,6 +478,74 @@ export const recipeSchema = z.object({
   recipeSet: recipeSetSchema.optional().catch(undefined),
 });
 export type SavedRecipe = z.infer<typeof recipeSchema>;
+/** O que a conversa anotou sozinha ou depois do "sim"; `id` é o do registro no diário, nas medidas ou nos combinados. */
+export const chatRecordSchema = z.object({
+  kind: z.enum(["agua", "refeicao", "medida", "combinado", "lembrete", "gosto"]),
+  id: z.string().min(1).max(100),
+  label: z.string().min(1).max(200),
+  /** Só no lembrete de uma vez: quando ele toca. */
+  date: dateSchema.optional(),
+  time: time.optional(),
+  /** Só no peso que entrou por cima do de mais cedo: "Desfazer" devolve este. */
+  before: z.number().optional(),
+  /** Lembrete desfeito: os outros registros saem de onde estão, e a conversa lê de lá. */
+  undone: z.literal(true).optional(),
+});
+export type ChatRecord = z.infer<typeof chatRecordSchema>;
+/** Alimento dito na conversa: `said` é como a pessoa falou; `isGuess`, porção que ela não disse. */
+export const chatAskItemSchema = mealItemSchema.extend({
+  said: z.string().max(60).optional(),
+  isGuess: z.literal(true).optional(),
+});
+export type ChatAskItem = z.infer<typeof chatAskItemSchema>;
+const askBase = {
+  /** Aberta espera sem prazo; o registro fica com a data e a hora em que a pessoa contou. */
+  status: z.enum(["open", "done", "dropped"]),
+  date: dateSchema,
+  time,
+};
+export const CHAT_ASK_ITEMS_MAX = 12;
+/** A pergunta que espera o "sim" antes de gravar. */
+export const chatAskSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("refeicao"),
+    ...askBase,
+    category: z.string().min(1).max(50),
+    items: z.array(chatAskItemSchema).min(1).max(CHAT_ASK_ITEMS_MAX),
+    /** Ditos e não achados na tabela de alimentos. */
+    missing: z.array(z.string().max(60)).max(6).default([]),
+  }),
+  z.object({ kind: z.literal("agua"), ...askBase, ml: z.number().int().positive().max(5000) }),
+  z.object({ kind: z.literal("medida"), ...askBase, weight: z.number().min(20).max(350) }),
+  z.object({ kind: z.literal("gosto"), ...askBase, food: z.string().min(1).max(60) }),
+]);
+export type ChatAsk = z.infer<typeof chatAskSchema>;
+/** O que falta a pessoa dizer, para a próxima mensagem curta ("Às 17h", "300 ml", "Arroz e feijão") fazer sentido. */
+export const chatExpectsSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("agua"), date: dateSchema }),
+  z.object({ kind: z.literal("refeicao"), category: z.string().min(1).max(50), date: dateSchema, time }),
+  z.object({ kind: z.literal("lembrete"), title: z.string().min(1).max(60), isDaily: z.boolean() }),
+]);
+export type ChatExpects = z.infer<typeof chatExpectsSchema>;
+/** A parte da conversa que o app resolve sozinho, sem IA; em texto, a mensagem continua legível sem isto. */
+export const chatTurnSchema = z.object({
+  /** Mensagem falada: o aparelho transcreveu e só o texto foi guardado. */
+  isVoice: z.literal(true).optional(),
+  records: z.array(chatRecordSchema).max(10).optional(),
+  ask: chatAskSchema.optional(),
+  /** Esta pergunta corrige a de antes; as outras daquela mensagem continuam valendo. */
+  isFix: z.literal(true).optional(),
+  expects: chatExpectsSchema.optional(),
+  /** Quanto falta hoje, desenhado com os registros do momento. */
+  gauge: z.enum(["water", "protein", "calories"]).optional(),
+  /** Para onde a conversa aponta quando não é ela que faz. */
+  go: z.enum(["samu", "cvv", "alergias", "metas", "aplicacao", "lembretes"]).optional(),
+  /** Respostas prontas para esta pergunta. */
+  replies: z.array(z.string().min(1).max(60)).max(3).optional(),
+});
+export type ChatTurn = z.infer<typeof chatTurnSchema>;
+/** Teto do JSON guardado, igual ao da migração 0019. */
+export const CHAT_TURN_MAX_CHARS = 20_000;
 export const chatSchema = z.object({
   id: z.string(),
   sender: z.enum(["ai", "user"]),
@@ -476,6 +555,11 @@ export const chatSchema = z.object({
   meta: agentMetaSchema.optional(),
   /** Blocos visuais da resposta (SIS-02); o texto segue sendo a versão legível e o histórico. */
   blocks: chatSectionsSchema.optional().catch(undefined),
+  /** Registros, pergunta aberta e atalhos da conversa local; inválido vira undefined e o texto continua valendo. */
+  turn: chatTurnSchema
+    .refine((turn) => JSON.stringify(turn).length <= CHAT_TURN_MAX_CHARS)
+    .optional()
+    .catch(undefined),
 });
 export type ChatMessage = z.infer<typeof chatSchema>;
 export const examSchema = z.object({
@@ -632,6 +716,17 @@ export type TreatmentStock = z.infer<typeof treatmentStockSchema>;
 /** Como a meta calórica foi obtida; null quando não há meta. */
 export type GoalStrategy =
   "manual" | "manutencao" | "deficit" | "superavit" | null;
+export type GoalBlockerKey =
+  | "birthDate"
+  | "sex"
+  | "pregnancy"
+  | "eatingDisorder"
+  | "conditions";
+/** O que muda a meta automática: uma resposta que falta ou uma que pede mais cautela. */
+export interface GoalBlocker {
+  key: GoalBlockerKey;
+  kind: "missing" | "care";
+}
 export interface Goals {
   basal: number | null;
   expenditure: number | null;
@@ -641,9 +736,12 @@ export interface Goals {
   carbs: number | null;
   fat: number | null;
   source: string;
+  /** Por que não há meta (goalReasonText): só num rascunho sem data de nascimento. */
   reason: string | null;
+  /** Respostas que pedem cautela ou faltam (goalBlockers); vazio quando a meta segue só o objetivo e o corpo. */
+  blockers: GoalBlocker[];
   strategy: GoalStrategy;
-  /** Explicação curta do déficit, superávit ou piso aplicado. */
+  /** Explicação curta do déficit, superávit, piso ou cuidado aplicado, e das respostas que faltam. */
   note: string | null;
   /** Cuidados do perfil (condições, caneta, IMC baixo): só texto, sem números, dados do corpo ou dose. */
   careNotes: string[];
@@ -652,7 +750,7 @@ export interface NotificationItem {
   id: string;
   title: string;
   description: string;
-  type: "agua" | "refeicao" | "medicao" | "habito" | "injecao" | "despensa";
+  type: "agua" | "refeicao" | "medicao" | "habito" | "injecao" | "despensa" | "conversa";
   read: boolean;
   time: string;
 }
@@ -688,6 +786,13 @@ export interface ToastMessage {
   action?: ToastAction;
   progress?: ToastProgress;
 }
+/** Kcal ativas lidas no relógio e digitadas à mão: uma leitura por dia (src/lib/activity.ts). */
+export const activityReadingSchema = z.object({
+  date: dateSchema,
+  activeKcal: z.number().int().min(1).max(5000),
+  updatedAt: z.string().max(40),
+});
+export type ActivityReading = z.infer<typeof activityReadingSchema>;
 export const stateSchema = z.object({
   version: z.literal(1),
   revision: z.number().int().min(0),
@@ -751,6 +856,8 @@ export const stateSchema = z.object({
     .refine((r) => Object.keys(r).length <= 200, "Sinais dispensados demais.")
     .default({})
     .catch({}),
+  // Leituras do relógio, separadas do diário e das metas; estados e backups anteriores carregam lista vazia.
+  activityReadings: z.array(activityReadingSchema).max(4000).default([]),
   updatedAt: z.string(),
 });
 export type AppState = z.infer<typeof stateSchema>;

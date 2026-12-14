@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Check, FlaskConical, Info, PenLine, RefreshCw, Syringe, type LucideIcon } from "lucide-react";
+import { Check, FlaskConical, Info, PenLine, RefreshCw, Syringe, type AppIcon } from "../icons";
 import type { SafetyItem, SafetyKey } from "../../lib/injection";
 import "./Recipe.css";
 
-const ICONS: Record<SafetyKey, LucideIcon> = {
+const ICONS: Record<SafetyKey, AppIcon> = {
   conc: FlaskConical,
   syringe: Syringe,
   needle: RefreshCw,

@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { CalendarClock, ChevronDown } from "lucide-react";
+import { CalendarClock, ChevronDown } from "../icons";
 import { localTime, shiftDate } from "../../lib/domain";
 import { fmtShortDate } from "../../lib/format";
 import { Field } from "../UI";

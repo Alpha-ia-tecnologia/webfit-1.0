@@ -1,4 +1,4 @@
-import { Package, Syringe } from "lucide-react-native";
+import { Package, Syringe } from "@/components/ui/icons";
 import { useState } from "react";
 import { View } from "react-native";
 import { relativeHeights } from "@shared/lib/charts";
@@ -11,8 +11,8 @@ import { StockSummary } from "@/components/injecao/stock";
 import { StockSheet, type StockSheetMode } from "@/components/injecao/stock-sheet";
 import { AppText, Button, Card, FlatCards, Sheet, SheetNotice, useSheetNotice } from "@/components/ui";
 import { useApp } from "@/state/app-context";
-import { makeStyles, useTheme } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize, radius } from "@/theme/tokens";
 
 /** Altura da maior barra dos degraus (px); as outras são proporcionais, com piso de 16%. */
 const BAR_MAX = 72;
@@ -30,8 +30,7 @@ type Props = {
  */
 export function TreatmentCard({ variant = "card", onLeave }: Props) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const tone = themeDomainTone(scheme).medication;
+  const colors = useThemeColors();
   const { state, openInjection, notify } = useApp();
   const [stockMode, setStockMode] = useState<StockSheetMode | null>(null);
   // Na folha, o aviso do estoque (com o "Desfazer") aparece dentro dela: o da janela principal ficaria coberto.
@@ -47,30 +46,28 @@ export function TreatmentCard({ variant = "card", onLeave }: Props) {
   return (
     <Card testID="treatment-card">
       <View style={styles.titleRow}>
-        <View style={styles.icon}>
-          <Syringe size={18} color={tone.fg} />
-        </View>
+        <Syringe size={24} color={colors.text} />
         {isSheet ? (
-          <AppText size={fontSize.sm} weight={600} color={colors.text2} style={styles.grow}>
+          <AppText size={fontSize.md} style={styles.grow}>
             {summary}
           </AppText>
         ) : (
-          <AppText heading size={fontSize.lg} weight={700} accessibilityRole="header">
+          <AppText heading size={fontSize["2xl"]} accessibilityRole="header">
             Meu tratamento
           </AppText>
         )}
       </View>
       {isSheet ? null : (
-        <AppText size={fontSize.sm} weight={600} color={colors.text2}>
+        <AppText size={fontSize.md}>
           {summary}
         </AppText>
       )}
       {model.nextLine && (
-        <AppText size={fontSize.sm} color={colors.text2}>
+        <AppText size={fontSize.md}>
           {model.nextLine}
         </AppText>
       )}
-      <AppText heading size={fontSize.base} weight={800} accessibilityRole="header">
+      <AppText heading size={fontSize.lg} accessibilityRole="header">
         Degraus de dose
       </AppText>
       {model.steps.length ? (
@@ -78,23 +75,23 @@ export function TreatmentCard({ variant = "card", onLeave }: Props) {
           {model.steps.map((step, i) => (
             <View key={`${step.from}-${i}`} style={styles.step}>
               <View style={styles.track}>
-                <AppText size={fontSize.xs} weight={800} color={colors.text} align="center">
+                <AppText size={fontSize.sm} align="center">
                   {fmtMg(step.doseMg)}
                 </AppText>
                 <View style={[styles.bar, { height: (BAR_MAX * (heights[i] ?? 0)) / 100 }]} />
               </View>
-              <AppText size={fontSize.xs} color={colors.muted} align="center" lineHeight={16}>
+              <AppText size={fontSize.sm} color={colors.muted} align="center">
                 desde {fmtDayMonth(step.from)} · {step.count}×
               </AppText>
             </View>
           ))}
         </View>
       ) : (
-        <AppText size={fontSize.sm} color={colors.muted}>
+        <AppText size={fontSize.base} color={colors.muted}>
           Seus degraus aparecem depois do primeiro registro.
         </AppText>
       )}
-      <AppText heading size={fontSize.base} weight={800} accessibilityRole="header">
+      <AppText heading size={fontSize.lg} accessibilityRole="header">
         Estoque
       </AppText>
       {stock ? (
@@ -132,19 +129,10 @@ const useStyles = makeStyles((colors, scheme) => ({
   titleRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   grow: { flex: 1, minWidth: 0 },
   start: { alignSelf: "flex-start" },
-  icon: { width: 32, height: 32, borderRadius: 10, backgroundColor: themeDomainTone(scheme).medication.bg, alignItems: "center", justifyContent: "center" },
-  steps: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 8,
-    padding: 12,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface3,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-  },
+
+  steps: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
   step: { flex: 1, minWidth: 0, alignItems: "center", gap: 4 },
   /** Rótulo em mg logo acima de cada barra; a trilha reserva a barra mais alta e o rótulo. */
   track: { height: BAR_MAX + 22, width: "100%", justifyContent: "flex-end", alignItems: "center", gap: 4 },
-  bar: { width: "70%", maxWidth: 36, borderRadius: radius.xs, backgroundColor: themeDomainTone(scheme).medication.fg },
+  bar: { width: "70%", maxWidth: 36, borderRadius: radius.xs, backgroundColor: colors.border },
 }));

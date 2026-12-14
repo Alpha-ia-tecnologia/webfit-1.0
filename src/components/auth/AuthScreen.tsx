@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from "react";
-import { KeyRound, LogIn, UserPlus } from "lucide-react";
 import {
   AUTH_COPY,
   logIn,
@@ -12,10 +11,9 @@ import { Brand, Card, Field } from "../UI";
 import "./AuthScreen.css";
 
 type View = "login" | "signup" | "reset";
-const VIEWS: { id: View; label: string; icon: typeof LogIn }[] = [
-  { id: "login", label: AUTH_COPY.login, icon: LogIn },
-  { id: "signup", label: AUTH_COPY.signup, icon: UserPlus },
-  { id: "reset", label: AUTH_COPY.forgot, icon: KeyRound },
+const VIEWS: { id: View; label: string }[] = [
+  { id: "login", label: AUTH_COPY.login },
+  { id: "signup", label: AUTH_COPY.signup },
 ];
 
 /**
@@ -84,7 +82,7 @@ export function AuthScreen({
       </header>
       <Card className="auth-card">
         <div className="auth-views" role="group" aria-label="Como você quer entrar">
-          {VIEWS.map(({ id, label, icon: Icon }) => (
+          {VIEWS.map(({ id, label }) => (
             <button
               key={id}
               type="button"
@@ -92,7 +90,6 @@ export function AuthScreen({
               aria-pressed={view === id}
               onClick={() => choose(id)}
             >
-              <Icon size={16} aria-hidden="true" />
               {label}
             </button>
           ))}
@@ -161,6 +158,16 @@ export function AuthScreen({
           <button type="submit" className="btn" disabled={busy}>
             {busy ? "Aguarde…" : submitLabel}
           </button>
+          {view !== "signup" && (
+            <button
+              type="button"
+              className="text-btn auth-forgot"
+              aria-pressed={view === "reset"}
+              onClick={() => choose("reset")}
+            >
+              {AUTH_COPY.forgot}
+            </button>
+          )}
         </form>
       </Card>
       <p className="auth-privacy">

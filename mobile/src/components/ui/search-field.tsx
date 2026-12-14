@@ -1,8 +1,8 @@
-import { Search, X } from "lucide-react-native";
+import { Search, X } from "@/components/ui/icons";
 import { useRef, useState } from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontFamily, fontSize, radius, shadows } from "@/theme/tokens";
+import { fontFamily, fontSize, textSize } from "@/theme/tokens";
 
 /** Botão "Limpar busca": 36 px visíveis dentro de 44 px de toque, sem mudar a altura do campo. */
 const CLEAR_SIZE = 36;
@@ -39,7 +39,7 @@ export function SearchField({
   const isLarge = size === "lg";
   return (
     <View style={[styles.box, isLarge && styles.large, isFocused && styles.focused]}>
-      <Search size={isLarge ? 20 : 16} color={colors.muted} />
+      <Search size={isLarge ? 22 : 20} color={colors.muted} />
       <TextInput
         ref={input}
         value={value}
@@ -70,7 +70,7 @@ export function SearchField({
         >
           {({ pressed }) => (
             <View style={[styles.clear, pressed && styles.clearPressed]}>
-              <X size={16} color={colors.text2} />
+              <X size={18} color={colors.text} />
             </View>
           )}
         </Pressable>
@@ -79,42 +79,34 @@ export function SearchField({
   );
 }
 
-const useStyles = makeStyles((colors) => ({
+const useStyles = makeStyles((colors, scheme) => ({
   box: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingLeft: 12,
+    paddingLeft: 14,
     paddingRight: 6,
-    borderRadius: radius.input,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    borderColor: "transparent",
+    backgroundColor: colors.surface2,
   },
-  large: {
-    gap: 10,
-    minHeight: 58,
-    paddingLeft: 16,
-    paddingRight: 8,
-    borderRadius: 20,
-    borderWidth: 2,
-    boxShadow: shadows.searchField,
-  },
-  focused: { borderColor: colors.green600, boxShadow: shadows.searchFocus },
+  large: { gap: 10, minHeight: 54, paddingLeft: 16, paddingRight: 8, borderRadius: 14 },
+  focused: { borderColor: colors.text },
   input: {
     flex: 1,
     minWidth: 0,
     minHeight: 44,
     paddingVertical: 0,
     color: colors.text,
-    fontFamily: fontFamily(400),
-    fontSize: fontSize.base,
+    fontFamily: fontFamily(400, false, scheme),
+    fontSize: textSize(fontSize.base, scheme),
     // O contorno de foco fica na caixa inteira, não no campo. "solid" com largura 0: o contorno
     // "auto" do Chrome ignora a largura e desenharia o anel dentro da caixa.
     outlineStyle: "solid",
     outlineWidth: 0,
   },
-  inputLarge: { minHeight: 52, fontSize: fontSize.lg },
+  inputLarge: { minHeight: 52, fontSize: textSize(fontSize.lg, scheme) },
   clearHit: {
     width: CLEAR_HIT,
     height: CLEAR_HIT,
@@ -128,7 +120,7 @@ const useStyles = makeStyles((colors) => ({
     borderRadius: CLEAR_SIZE / 2,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.surface2,
+    backgroundColor: "transparent",
   },
   clearPressed: { backgroundColor: colors.border },
 }));

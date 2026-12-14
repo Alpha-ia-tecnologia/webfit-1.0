@@ -1,0 +1,79 @@
+.plan-bar {
+  display: grid;
+  gap: 8px;
+}
+/* O que fica vazio até o fim é a diferença entre comer e gastar. */
+.plan-bar-track {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 56px;
+  border-radius: 14px;
+  background: var(--wf-mesa-panel-2);
+}
+.plan-bar-part {
+  display: grid;
+  flex-shrink: 1;
+  place-items: center;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  padding: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--wf-mesa-tomato) 18%, var(--wf-mesa-page));
+  transform-origin: left center;
+  transition: background 0.2s var(--wf-ease);
+  animation: plan-bar-in 0.5s var(--wf-ease) calc(var(--i) * 90ms) both;
+}
+.plan-bar-part:first-child {
+  border-radius: 14px 4px 4px 14px;
+}
+.plan-bar-part .food-art {
+  width: 30px;
+  height: 30px;
+  transition: transform 0.25s var(--wf-ease);
+}
+.plan-bar-part[aria-pressed="true"] {
+  background: var(--wf-mesa-tomato);
+}
+.plan-bar-part[aria-pressed="true"] .food-art {
+  transform: scale(1.2);
+}
+.plan-bar-part:focus-visible {
+  outline: 3px solid var(--wf-mesa-ink);
+  outline-offset: -3px;
+}
+@keyframes plan-bar-in {
+  from {
+    opacity: 0;
+    transform: scaleX(0.2);
+  }
+}
+.plan-bar-goal {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--wf-mesa-ink);
+  pointer-events: none;
+}
+.plan-bar-spent {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: 0;
+  color: var(--wf-mesa-ink-2);
+  font-size: var(--wf-fs-md);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-bar-part {
+    animation: none;
+  }
+  .plan-bar-part,
+  .plan-bar-part .food-art {
+    transition: none;
+  }
+}

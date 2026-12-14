@@ -1,8 +1,8 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "../icons";
 import type { AdjustmentView } from "../../lib/balance-explain";
 
 /**
- * Ajuste dinâmico do dia em linhas estruturadas: `Meta-base 1.806 → hoje 1.953`, o delta em pílula com o
+ * Ajuste dinâmico do dia em linhas estruturadas: `Meta-base 1.806 → hoje 1.953`, o delta com o
  * motivo numa linha e, se houver, `Proteína +9 g`. Usado em "Como calculamos" e na folha do chip de ajuste
  * do Hoje; lido em sequência, continua uma frase.
  */

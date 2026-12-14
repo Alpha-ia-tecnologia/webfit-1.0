@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { ArrowRightLeft, Salad } from "lucide-react";
+import { ArrowRightLeft, Salad } from "../icons";
 import { allergenIn } from "../../lib/allergens";
 import { PLAN_DAY_COPY } from "../../lib/diet-week";
 import { glyphForFood, glyphForName } from "../../lib/food-glyph";
@@ -22,7 +22,7 @@ type Props = {
 
 /**
  * Item do plano na refeição aberta (Dieta): emoji, nome, medida caseira em destaque e as gramas em
- * segundo plano; "⇄ Trocar" só quando há trocas revisadas (abre a lista, sem IA). Os números
+ * segundo plano; as setas de troca só quando há trocas revisadas (abrem a lista, sem IA). Os números
  * nutricionais ficam na barra da refeição (TACO), nunca aqui.
  */
 export function PlanItemRow({ entry, swaps, replaces, allergyTokens, showGrams }: Props) {
@@ -61,8 +61,7 @@ export function PlanItemRow({ entry, swaps, replaces, allergyTokens, showGrams }
           aria-controls={listId}
           onClick={() => setOpen(!isOpen)}
         >
-          <ArrowRightLeft size={15} aria-hidden="true" />
-          {PLAN_DAY_COPY.itemSwap}
+          <ArrowRightLeft size={20} aria-hidden="true" />
         </button>
       )}
       {swaps.length > 0 && (

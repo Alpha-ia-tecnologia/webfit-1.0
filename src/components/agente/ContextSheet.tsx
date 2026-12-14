@@ -8,13 +8,14 @@ import {
   Ruler,
   ShieldCheck,
   Syringe,
-} from "lucide-react";
+} from "../icons";
 import { useApp } from "../../lib/context";
 import {
   agentContextChips,
   providerLabel,
   type ContextChip,
 } from "../../lib/agent-presentation";
+import { AI_SHARE } from "../../lib/consent";
 
 /** O aviso que saiu do rodapé do chat (conceito 05): revisão automática, nunca humana. */
 const REVIEW_NOTICE = "Revisão automática, sem revisão humana · apoio educativo";
@@ -74,9 +75,7 @@ export function ContextSheet({ onClose }: { onClose: () => void }) {
             identificadores em mensagens e arquivos.
           </p>
           <p>
-            A DeepSeek e/ou a OpenAI processam o pedido conforme a configuração
-            do serviço. Se ambas estiverem configuradas, a OpenAI pode receber o
-            mesmo conteúdo como alternativa. Você pode desativar o
+            {AI_SHARE.receiver} {AI_SHARE.voice} Você pode desativar o
             compartilhamento em Meu espaço.
           </p>
         </details>

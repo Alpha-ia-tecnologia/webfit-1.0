@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { CircleCheck, Target } from "lucide-react";
+import { CircleCheck, Target } from "../icons";
 import type { Question } from "../../data/questionnaire";
 import type { Draft } from "../../types";
 import { ChoiceCards } from "./ChoiceCards";

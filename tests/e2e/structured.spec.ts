@@ -16,6 +16,7 @@ import { createDietPlan } from "../../src/lib/diet";
 import { initialState, localDate } from "../../src/lib/domain";
 import type { AgentReply, AppState, Profile } from "../../src/types";
 import { ANAMNESE_FINISH_LABEL, DESPENSA_TITLE } from "../../src/lib/copy";
+import { goTab, openQuick } from "./home-nav";
 
 /**
  * IA estruturada (Onda 2 · Lote 6): blocos do chat (SIS-02), dieta estruturada (AGENTE-02) e
@@ -69,8 +70,12 @@ async function seed(page: Page, state: AppState) {
   ).toBeVisible();
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open("webfit-personal-v1", 1);
-      req.onupgradeneeded = () => req.result.createObjectStore("state");
+      const req = indexedDB.open("webfit-personal-v1", 2);
+      req.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!req.result.objectStoreNames.contains("state")) req.result.createObjectStore("state");
+        if (!req.result.objectStoreNames.contains("files")) req.result.createObjectStore("files");
+      };
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const db = req.result;
@@ -100,7 +105,7 @@ async function savedState(page: Page): Promise<AppState> {
   return page.evaluate(
     () =>
       new Promise<AppState>((resolve, reject) => {
-        const req = indexedDB.open("webfit-personal-v1", 1);
+        const req = indexedDB.open("webfit-personal-v1", 2);
         req.onerror = () => reject(req.error);
         req.onsuccess = () => {
           const db = req.result;
@@ -133,10 +138,7 @@ function stateWithDiet(reply: AgentReply, changes: Partial<Profile> = {}): AppSt
 }
 
 async function openChat(page: Page) {
-  await page
-    .getByRole("navigation")
-    .getByRole("button", { name: "Meu agente", exact: true })
-    .click();
+  await goTab(page, "Meu agente");
   await expect(page.getByLabel("Mensagem para o agente")).toBeVisible();
 }
 
@@ -159,21 +161,21 @@ test("chat por blocos: opções com estimativa TACO, gráfico local, combinado c
 
   const blocks = page.getByTestId("chat-blocks");
   await expect(blocks).toBeVisible();
-  // Opções em cartões selecionáveis (conceito 05): a primeira já marcada, kcal e proteína da TACO.
+  // Opções num prato sobre o pano: a primeira no meio, kcal e proteína da tabela.
   const options = page.getByTestId("meal-options");
   await expect(options).toHaveAccessibleName("Opções de jantar");
-  const cards = options.getByRole("radio");
-  await expect(cards).toHaveCount(2);
-  await expect(cards.first()).toBeChecked();
-  const estimate = options.getByTestId("macro-estimate").first();
-  await expect(estimate).toBeVisible();
+  const plates = options.locator(".turn-plate");
+  await expect(plates).toHaveCount(2);
+  await expect(plates.first()).toHaveAttribute("aria-current", "true");
+  const estimate = options.getByTestId("macro-estimate");
   await expect(estimate).toContainText("Estimativa TACO");
   // Os números exatos da estimativa ficam em tests/taco-match.test.ts: importar taco-match aqui traria o
   // foods.json por import, que o carregador do Playwright recusa no Node 24 (como no registro.spec).
   await expect(estimate).toContainText(/\d[\d.]* kcal/);
-  await expect(estimate).toContainText(/\d[\d,]* g prot\./);
+  await expect(estimate).toContainText(/\d[\d,]* g de proteína/);
   await expect(blocks.getByRole("list", { name: "O que considerei" })).toContainText("Sem amendoim");
-  await expect(blocks.getByRole("img", { name: /^Água por dia/ })).toBeVisible();
+  // Gráfico de água pedido pelo agente: as barras abrem na água, se houver registro.
+  await expect(blocks.getByTestId("week-bars")).toBeVisible();
 
   // Combinado proposto: só entra quando a pessoa confirma, e pode ser desfeito. Um duplo toque
   // no mesmo tique (antes de qualquer render) grava uma vez só: uma revisão, um combinado.
@@ -232,40 +234,81 @@ test("chat por blocos: opções com estimativa TACO, gráfico local, combinado c
   await expect(page.getByRole("group", { name: "Sugestões do agente" })).toHaveCount(0);
 });
 
-test("chat: a opção escolhida vai para Seus pratos e 'Registrar no jantar' abre o prato sem salvar", async ({
+test("chat: passar o prato, girar a porção, ver as quantidades, salvar em Seus pratos e registrar com Desfazer", async ({
   page,
 }) => {
   await mockAgent(page, () => CHAT_REPLY);
   await seed(page, readyState());
   await openChat(page);
   await ask(page, "Ideias de jantar?");
-  // Escolher outra opção muda o botão único; voltar para a primeira também.
-  await page.getByRole("radio", { name: /^Cuscuz com ovo/ }).check();
-  await expect(
-    page.getByRole("button", { name: /^Registrar no jantar: Cuscuz com ovo$/ }),
-  ).toBeVisible();
-  await page.getByRole("radio", { name: /^Frango com arroz e salada/ }).check();
-  await page
-    .getByRole("button", { name: "Salvar Frango com arroz e salada em Seus pratos", exact: true })
-    .click();
+  const options = page.getByTestId("meal-options");
+  const register = options.getByRole("button", { name: /^Registrar no jantar: / });
+  await expect(register).toHaveAccessibleName("Registrar no jantar: Frango com arroz e salada");
+  // Passar para o lado troca a opção do botão; tocar no prato vizinho também.
+  await options.getByRole("button", { name: "Próximo prato" }).click();
+  await expect(register).toHaveAccessibleName("Registrar no jantar: Cuscuz com ovo");
+  await expect(options.getByRole("button", { name: "Próximo prato" })).toBeDisabled();
+  await options.getByRole("button", { name: /^Frango com arroz e salada: / }).click();
+  await expect(register).toHaveAccessibleName("Registrar no jantar: Frango com arroz e salada");
+
+  // O verso do prato diz quanto de cada alimento, e a borda muda a porção.
+  const plate = options.getByRole("button", { name: /^Frango com arroz e salada: / });
+  await plate.click();
+  await expect(plate).toHaveAttribute("aria-expanded", "true");
+  const grams = async () => Number(/(\d+) g/.exec(await plate.innerText())![1]);
+  const before = await grams();
+  const dial = options.getByRole("slider", { name: "Porção de Frango com arroz e salada" });
+  await expect(dial).toHaveAttribute("aria-valuetext", "1 porção");
+  await dial.focus();
+  await page.keyboard.press("End");
+  await expect(dial).toHaveAttribute("aria-valuetext", "2 porções");
+  expect(await grams()).toBe(before * 2);
+
+  await options.getByRole("button", { name: "Salvar Frango com arroz e salada em Seus pratos", exact: true }).click();
   await expect(page.getByText("Salvo em Seus pratos.", { exact: true })).toBeVisible();
   await expect
     .poll(async () => (await savedState(page)).savedMeals.map((m) => m.name))
     .toEqual(["Frango com arroz e salada"]);
-  await page
-    .getByRole("button", { name: /^Registrar no jantar: Frango com arroz e salada$/ })
-    .click();
+
+  await register.click();
+  await expect(options.getByRole("button", { name: /^Registrado no jantar/ })).toBeVisible();
+  await expect.poll(async () => (await savedState(page)).diary.length).toBe(1);
+  const [entry] = (await savedState(page)).diary;
+  expect(entry).toMatchObject({ date: localDate(), categoryTag: "Jantar" });
+  expect(entry!.items![0]!.grams).toBe(before * 2);
+  await page.getByRole("button", { name: "Desfazer", exact: true }).click();
+  await expect.poll(async () => (await savedState(page)).diary.length).toBe(0);
+  await expect(register).toBeVisible();
+});
+
+test("chat: opção com possível alérgeno avisa e 'Registrar' abre o prato para conferir, sem salvar", async ({ page }) => {
+  await mockAgent(page, () => CHAT_REPLY);
+  await seed(page, readyState({ allergyDetails: "Tenho alergia a frango" }));
+  await openChat(page);
+  await ask(page, "Ideias de jantar?");
+  const options = page.getByTestId("meal-options");
+  await expect(options.getByText(/^Possível alérgeno: .*frango/)).toBeVisible();
+  await options.getByRole("button", { name: /^Registrar no jantar: Frango/ }).click();
   await expect(page.getByRole("heading", { name: "Registrar refeição", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Jantar, Hoje/ })).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Seu prato · 3 itens", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page
-      .locator(".notice")
-      .filter({ hasText: "Itens sugeridos no prato. Confira as porções e toque em Salvar refeição." }),
-  ).toBeVisible();
+  await expect(page.locator(".notice").filter({ hasText: "Fora do prato por coincidir com alergia declarada" })).toBeVisible();
   expect((await savedState(page)).diary).toHaveLength(0);
+});
+
+test("cabeçalho do agente: os anéis dizem o dia e 'Bebi 250 ml' registra na hora", async ({ page }) => {
+  await mockAgent(page, () => TEXT_REPLY);
+  await seed(page, readyState());
+  await openChat(page);
+  const rings = page.getByRole("group", { name: "Seu dia" });
+  await expect(rings.getByRole("button")).toHaveCount(3);
+  await expect(rings.getByRole("button", { name: "Água: 0 de 2 L" })).toBeVisible();
+  await page.getByRole("button", { name: "Bebi 250 ml", exact: true }).click();
+  const water = rings.getByRole("button", { name: "Água: 0,25 de 2 L" });
+  await expect(water).toBeVisible();
+  await water.click();
+  await expect(page.getByText("Água: 0,25 de 2 L", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /^O que o agente considera/ }).click();
+  await expect(page.getByRole("dialog", { name: "O que o agente considera" })).toBeVisible();
 });
 
 test("chat em perfil sensível: sem peso, prato em vez de macros, sem combinado de pesagem nem chip de perda de peso", async ({
@@ -282,6 +325,7 @@ test("chat em perfil sensível: sem peso, prato em vez de macros, sem combinado 
   await expect(page.getByText("Peso nas últimas 8 semanas")).toHaveCount(0);
   await expect(blocks.getByText(/^Prato com/).first()).toBeVisible();
   await expect(page.getByTestId("macro-estimate")).toHaveCount(0);
+  await expect(blocks.getByRole("slider")).toHaveCount(0);
   await expect(blocks).not.toContainText(/kcal/);
   await expect(
     page.getByRole("button", { name: "Criar combinado: Beber água ao acordar" }),
@@ -305,7 +349,7 @@ test("chat com calorias ocultas: pílula no texto e nenhum kcal em nomes, rótul
   const blocks = page.getByTestId("chat-blocks");
   await expect(blocks).toBeVisible();
   await expect(blocks.getByText("calorias ocultas", { exact: true }).first()).toBeVisible();
-  await expect(blocks.getByRole("radio", { name: /^Prato de calorias ocultas/ })).toBeVisible();
+  await expect(blocks.getByRole("button", { name: /^Prato de calorias ocultas: / })).toBeVisible();
   await expect(blocks).not.toContainText(/kcal/);
   await expect(page.getByText(/500 kcal/)).toHaveCount(0);
   await expect(page.locator('[aria-label*="kcal"]')).toHaveCount(0);
@@ -315,7 +359,7 @@ test("chat com blocos inválidos mostra a resposta em texto", async ({ page }) =
   await mockAgent(page, () => CHAT_REPLY_INVALID);
   await seed(page, readyState());
   await openChat(page);
-  await ask(page, "Olá");
+  await ask(page, "Como organizo minha semana?");
   await expect(page.getByText(CHAT_REPLY_INVALID.text, { exact: true })).toBeVisible();
   await expect(page.getByTestId("chat-blocks")).toHaveCount(0);
   const saved = await savedState(page);
@@ -359,18 +403,14 @@ test("dieta estruturada: próxima refeição, linha do tempo com trocas, estimat
   expect(saved.dietPlan?.text).toBe(DIET_REPLY.text);
   expect(saved.messages[1]?.text).toBe(DIET_REPLY.text);
 
-  await page.getByRole("navigation").getByRole("button", { name: "Hoje", exact: true }).click();
-  const card = page.getByTestId("plan-next-meal");
-  await expect(card.getByRole("heading", { name: "Do seu plano", exact: true })).toBeVisible();
-  await expect(card).toContainText("Próxima refeição · Almoço · 12:00 · em 1 h 20 min");
-  await expect(page.getByRole("button", { name: "Ver minha dieta", exact: true })).toBeVisible();
-  await card.getByRole("button", { name: "Conferir e registrar: Almoço", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Registrar refeição", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Almoço, Hoje/ })).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: "Seu prato · 4 itens", exact: true }),
-  ).toBeVisible();
+  await goTab(page, "Hoje");
+  // O almoço do plano espera no prato, sem registrar nada; "Comi isso" anota os quatro alimentos.
+  const planned = page.getByRole("group", { name: "Almoço no prato" }).getByRole("button", { name: /, \d/ });
+  await expect(planned).toHaveCount(4);
   expect((await savedState(page)).diary).toHaveLength(0);
+  await page.getByRole("button", { name: "Comi isso", exact: true }).click();
+  await expect.poll(async () => (await savedState(page)).diary.length).toBe(1);
+  expect((await savedState(page)).diary[0]?.items).toHaveLength(4);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await fitsWidth(page)).toBe(true);
 });
@@ -381,10 +421,7 @@ test("dieta estruturada em perfil sensível: prato no lugar das macros, sem gram
   await page.clock.setFixedTime(MORNING);
   await mockAgent(page, () => TEXT_REPLY);
   await seed(page, stateWithDiet(DIET_REPLY_SENSITIVE, { eatingDisorder: "sim" }));
-  const card = page.getByTestId("plan-next-meal");
-  await expect(card).toContainText("Próxima refeição · Almoço · 12:00");
-  await expect(page.getByText(/em 1 h 20 min/)).toHaveCount(0);
-  await card.getByRole("button", { name: "Ver minha dieta", exact: true }).click();
+  await page.getByRole("button", { name: "Ver minha dieta", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Minha dieta", exact: true })).toBeVisible();
   await expect(page.getByTestId("next-meal")).toBeVisible();
   await expect(page.getByRole("img", { name: /^Prato com/ }).first()).toBeVisible();
@@ -406,10 +443,7 @@ test("plano salvo antes do perfil atual: troca alérgena ganha selo e o texto se
     page,
     stateWithDiet(DIET_REPLY, { eatingDisorder: "sim", allergyDetails: "Tenho alergia a lentilha" }),
   );
-  await page
-    .getByTestId("plan-next-meal")
-    .getByRole("button", { name: "Ver minha dieta", exact: true })
-    .click();
+  await page.getByRole("button", { name: /^Ver minha dieta/ }).click();
   await expect(page.getByRole("heading", { name: "Minha dieta", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Trocar feijão carioca cozido: 1 opção", exact: true }).click();
   const lentil = page.locator(".diet-swaps li", { hasText: "lentilha cozida" });
@@ -448,7 +482,7 @@ test("foto do prato: rascunho com confiança, alérgeno desmarcado e itens adici
 }) => {
   const requests = await mockAgent(page, () => PHOTO_REPLY);
   await seed(page, readyState());
-  await page.getByRole("button", { name: "Registro rápido", exact: true }).click();
+  await openQuick(page);
   await page.getByRole("button", { name: "Refeição", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Registrar refeição", exact: true })).toBeVisible();
   await page.getByLabel("Foto do prato", { exact: true }).setInputFiles(PHOTO);
@@ -462,7 +496,7 @@ test("foto do prato: rascunho com confiança, alérgeno desmarcado e itens adici
   await expect(pacoca.getByText("Possível alérgeno", { exact: true })).toBeVisible();
   await expect(draft.getByLabel("Incluir Paçoca", { exact: true })).not.toBeChecked();
   await expect(draft.getByLabel("Incluir Arroz branco", { exact: true })).toBeChecked();
-  await expect(draft.getByRole("group", { name: "Alimento da TACO para Feijão" })).toBeVisible();
+  await expect(draft.getByRole("group", { name: "Alimento da tabela para Feijão" })).toBeVisible();
   await draft.getByRole("button", { name: "Adicionar 2 à refeição", exact: true }).click();
   const plate = page.getByRole("heading", { name: "Seu prato · 2 itens", exact: true });
   await expect(plate).toBeVisible();
@@ -516,10 +550,6 @@ test("chat '+': menu acima do botão, foto do prato com análise automática, de
   await openChat(page);
   await trigger.click();
   await page.getByRole("menuitem", { name: "Exame" }).click();
-  await expect(page.getByRole("heading", { name: "Meu espaço", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Exames e consultas" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(page.getByRole("heading", { name: "Exames e consultas", exact: true, level: 1 })).toBeVisible();
   expect(requests.filter((r) => r.mode === "photo")).toHaveLength(1);
 });

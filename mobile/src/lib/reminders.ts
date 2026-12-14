@@ -1,6 +1,7 @@
 import * as Notifications from "expo-notifications";
 import { useEffect } from "react";
 import { Platform } from "react-native";
+import { planMenus } from "@shared/lib/plan-menu";
 import { planReminders, type ReminderType } from "@shared/lib/reminder-plan";
 import type { AppState } from "@shared/types";
 import { themeColors } from "@/theme/tokens";
@@ -57,7 +58,7 @@ async function replaceReminders(state: AppState): Promise<boolean> {
     });
   if (!(await ensureNotificationPermission())) return false;
   try {
-    for (const item of planReminders(state, new Date())) {
+    for (const item of planReminders(state, new Date(), planMenus(state))) {
       if (item.fireAt <= Date.now()) continue;
       await Notifications.scheduleNotificationAsync({
         identifier: item.id,
@@ -96,17 +97,19 @@ export function syncReminders(state: AppState): Promise<boolean> {
   return next;
 }
 
-/** Tela que cada tipo de lembrete abre ao ser tocado (mesmo destino do app web). */
+/** Tela que cada tipo de lembrete abre ao ser tocado. A refeição abre o Hoje, onde o balão já tem "Comi isso". */
 export const routeForReminder = (type: ReminderType) =>
   type === "medicao"
     ? "/evolucao"
-    : type === "habito"
+    : type === "habito" || type === "refeicao"
       ? "/"
       : type === "injecao"
         ? "/injecao"
         : type === "despensa"
           ? "/despensa"
-          : "/diario";
+          : type === "conversa"
+            ? "/agente"
+            : "/diario";
 
 /** Reage ao toque em uma notificação, inclusive a que abriu o app. */
 export function useReminderTap(onTap: (type: ReminderType) => void) {

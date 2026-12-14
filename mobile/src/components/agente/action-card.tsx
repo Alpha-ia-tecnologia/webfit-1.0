@@ -1,28 +1,28 @@
-import { Check, Clock, ListChecks, Plus, Utensils } from "lucide-react-native";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Pressable, View } from "react-native";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { View } from "react-native";
 import type { ChatBlock, HabitBlock } from "@shared/lib/agent-blocks";
 import { localDate, uid } from "@shared/lib/domain";
-import { resolvePlanned } from "@shared/lib/taco-match";
+import { habitIcon } from "@shared/lib/habit-icon";
 import { habitSchema } from "@shared/types";
-import { PlannedItems } from "@/components/dieta/planned-items";
-import { usePlannedMealRegister } from "@/components/dieta/use-planned-meal";
 import { webAttrs } from "@/components/refeicao/web-a11y";
-import { AppText, Button } from "@/components/ui";
+import { AppText } from "@/components/ui";
+import { Phosphor } from "@/components/ui/icons";
 import { focusNode } from "@/lib/focus";
 import { successHaptic } from "@/lib/haptics";
 import { useApp } from "@/state/app-context";
-import { makeStyles, useTheme, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize } from "@/theme/tokens";
+import { MealTurn } from "./meal-turn";
+import { DonePill, PromptPill } from "./prompt-pill";
+import { SquareButton } from "./square-button";
 
 type ActionBlock = Extract<ChatBlock, { tipo: "acao" }>;
-type RegisterBlock = Extract<ActionBlock, { acao: "registrar_refeicao" }>;
 
 /** O mesmo combinado, ignorando espaços e maiúsculas. */
 const sameTitle = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** "15:00" → "15h"; "07:30" → "7h30" (rótulo curto do chip, shortHour do web). */
-export function shortHour(time: string): string {
+function shortHour(time: string): string {
   const [hour = "", minute = ""] = time.split(":");
   const h = String(Number(hour));
   return minute === "00" ? `${h}h` : `${h}h${minute}`;
@@ -74,160 +74,66 @@ function useHabitCreate(block: HabitBlock, done: RefObject<View | null>) {
   return { exists, isBusy, create };
 }
 
-function Eyebrow({ label }: { label: string }) {
-  const colors = useThemeColors();
-  return (
-    <AppText size={fontSize["2xs"]} weight={700} upper tracking={0.06} color={colors.muted}>
-      {label}
-    </AppText>
-  );
-}
-
-/** Combinado proposto em cartão (mensagens sem o cartão da semana): só vira combinado quando a pessoa confirma. */
+/** Proposta de combinado numa linha: o "+" cria (com Desfazer) e vira o visto. */
 function HabitProposal({ block }: { block: HabitBlock }) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const domainTone = themeDomainTone(scheme);
+  const colors = useThemeColors();
   const done = useRef<View>(null);
   const { exists, isBusy, create } = useHabitCreate(block, done);
+  const note = exists ? "Já está nos seus combinados" : `todo dia às ${shortHour(block.horario)}`;
   return (
-    <View style={styles.card}>
-      <View style={styles.head}>
-        <View style={[styles.icon, { backgroundColor: domainTone.habit.bg }]}>
-          <ListChecks size={18} color={domainTone.habit.fg} />
-        </View>
-        <View style={styles.headCopy}>
-          <Eyebrow label="Proposta de combinado" />
-          <AppText heading size={fontSize.md} weight={700} accessibilityRole="header">
-            {block.titulo}
-          </AppText>
-        </View>
-      </View>
-      <View style={styles.meta}>
-        <Clock size={14} color={colors.muted} />
-        <AppText size={fontSize.sm} color={colors.text2}>
-          {`Todos os dias às ${block.horario}`}
+    <View style={styles.line} testID="habit-line">
+      <Phosphor name={habitIcon(block.titulo)} size={28} color={colors.text} />
+      <View ref={done} accessible accessibilityLabel={`${block.titulo}, ${note}`} {...webAttrs({ tabIndex: -1 })} style={styles.copy}>
+        <AppText size={fontSize.lg} lineHeight={fontSize.lg * 1.25}>
+          {block.titulo}
+        </AppText>
+        <AppText size={fontSize.md} color={colors.muted} lineHeight={fontSize.md * 1.3}>
+          {note}
         </AppText>
       </View>
       {exists ? (
-        <View ref={done} style={styles.done} accessible {...webAttrs({ tabIndex: -1 })}>
-          <Check size={16} color={colors.green700} />
-          <AppText size={fontSize.sm} weight={600} color={colors.green800}>
-            Já está nos seus combinados
-          </AppText>
-        </View>
+        <Phosphor name="check" size={24} color={colors.text} style={styles.check} />
       ) : (
-        <Button label="Criar combinado" accessibilityLabel={`Criar combinado: ${block.titulo}`} size="sm" busy={isBusy} onPress={() => void create()} />
+        <SquareButton icon="plus" label={`Criar combinado: ${block.titulo}`} isBusy={isBusy} onPress={() => void create()} />
       )}
     </View>
   );
 }
 
-/**
- * Combinado proposto como chip do cartão da semana (HabitChip do web, conceito 05): "+ Garrafa de 1 L às 15h"; depois
- * de criar, "✓ Garrafa de 1 L · nos combinados" com o foco nele.
- */
+/** O mesmo combinado em pílula, embaixo da semana: "Garrafa de 1 L às 15h" e, depois, "… · nos combinados". */
 export function HabitChip({ block }: { block: HabitBlock }) {
-  const styles = useStyles();
-  const colors = useThemeColors();
   const done = useRef<View>(null);
   const { exists, isBusy, create } = useHabitCreate(block, done);
-  if (exists)
-    return (
-      <View style={styles.chipHit}>
-        <View ref={done} accessible {...webAttrs({ tabIndex: -1 })} style={[styles.chip, styles.chipDone]}>
-          <Check size={15} color={colors.green800} />
-          <AppText size={fontSize.sm} weight={700} color={colors.green800} numberOfLines={1}>
-            {`${block.titulo} · nos combinados`}
-          </AppText>
-        </View>
-      </View>
-    );
+  if (exists) return <DonePill ref={done} text={`${block.titulo} · nos combinados`} />;
   return (
-    <Pressable
-      accessibilityRole="button"
+    <PromptPill
+      icon="plus"
+      text={`${block.titulo} às ${shortHour(block.horario)}`}
       accessibilityLabel={`Criar combinado: ${block.titulo}`}
-      accessibilityState={{ disabled: isBusy, busy: isBusy }}
-      disabled={isBusy}
+      isBusy={isBusy}
       onPress={() => void create()}
-      style={styles.chipHit}
-    >
-      {({ pressed }) => (
-        <View style={[styles.chip, styles.chipSky, pressed && styles.chipPressed, isBusy && styles.busy]}>
-          <Plus size={16} color={colors.sky700} />
-          <AppText size={fontSize.sm} weight={700} color={colors.sky700} numberOfLines={1}>
-            {`${block.titulo} às ${shortHour(block.horario)}`}
-          </AppText>
-        </View>
-      )}
-    </Pressable>
+    />
   );
 }
 
-/** Registro proposto pela nutricionista: abre Registrar refeição preenchida para a pessoa conferir. */
-function RegisterProposal({ block, allergyDetails }: { block: RegisterBlock; allergyDetails: string }) {
-  const styles = useStyles();
-  const domainTone = themeDomainTone(useTheme().scheme);
-  const register = usePlannedMealRegister();
-  const resolved = useMemo(() => resolvePlanned(block.itens, { allergyDetails }), [block.itens, allergyDetails]);
-  return (
-    <View style={styles.card}>
-      <View style={styles.head}>
-        <View style={[styles.icon, { backgroundColor: domainTone.food.bg }]}>
-          <Utensils size={18} color={domainTone.food.fg} />
-        </View>
-        <View style={styles.headCopy}>
-          <Eyebrow label="Proposta de registro" />
-          <AppText heading size={fontSize.md} weight={700} accessibilityRole="header">
-            {block.refeicao}
-          </AppText>
-        </View>
-      </View>
-      <PlannedItems resolved={resolved} />
-      <Button
-        label="Conferir e registrar"
-        accessibilityLabel={`Conferir e registrar: ${block.refeicao}`}
-        size="sm"
-        onPress={() => register(block.refeicao, block.itens)}
-      />
-    </View>
-  );
-}
-
-/** Cartão de ação do chat: o agente só propõe; a pessoa confirma aqui. */
-export function ActionCard({ block, allergyDetails }: { block: ActionBlock; allergyDetails: string }) {
-  return block.acao === "criar_habito" ? <HabitProposal block={block} /> : <RegisterProposal block={block} allergyDetails={allergyDetails} />;
+/** Ações propostas pelo agente: nada é executado sem a confirmação da pessoa. */
+export function ActionCard({ block, sensitive }: { block: ActionBlock; sensitive: boolean }) {
+  if (block.acao === "criar_habito") return <HabitProposal block={block} />;
+  const option = { nome: block.refeicao, emoji: "", minutos: null, itens: block.itens };
+  return <MealTurn block={{ tipo: "opcoes_refeicao", titulo: null, refeicao: block.refeicao, opcoes: [option] }} sensitive={sensitive} />;
 }
 
 const useStyles = makeStyles((colors) => ({
-  card: {
-    alignSelf: "stretch",
-    gap: 10,
-    padding: 14,
-    borderRadius: radius.card,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-  },
-  head: { flexDirection: "row", alignItems: "center", gap: 10 },
-  icon: { width: 36, height: 36, borderRadius: radius.sm, alignItems: "center", justifyContent: "center" },
-  headCopy: { flex: 1, minWidth: 0, gap: 2 },
-  meta: { flexDirection: "row", alignItems: "center", gap: 6 },
-  done: {
+  line: {
     flexDirection: "row",
     alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 6,
-    minHeight: 32,
-    paddingHorizontal: 10,
-    borderRadius: radius.pill,
-    backgroundColor: colors.mint50,
+    gap: 14,
+    minHeight: 64,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.borderSoft,
   },
-  /** Chip de 36 px dentro de um alvo de 44. */
-  chipHit: { minHeight: 44, justifyContent: "center", flexShrink: 0 },
-  chip: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 36, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1 },
-  chipSky: { backgroundColor: colors.sky50, borderColor: colors.sky100 },
-  chipDone: { backgroundColor: colors.mint50, borderColor: colors.mint200 },
-  chipPressed: { transform: [{ scale: 0.97 }] },
-  busy: { opacity: 0.6 },
+  copy: { flex: 1, minWidth: 0 },
+  check: { marginRight: 12 },
 }));

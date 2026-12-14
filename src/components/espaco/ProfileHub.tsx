@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronRight, CircleAlert } from "lucide-react";
+import { ChevronRight, Phosphor } from "../icons";
 import { useApp } from "../../lib/context";
 import {
   attentionItems,
@@ -11,61 +11,37 @@ import { GROUP_ICON } from "../anamnese/icons";
 import { IconTile } from "../IconTile";
 import { ProfileSectionSheet } from "./ProfileSectionSheet";
 
-/**
- * "Precisa de atenção" (ANAMNESE-X1): alergias e restrição de líquidos como "não sei" e medição
- * antiga, em âmbar (nunca vermelho), acima do mosaico do perfil de saúde.
- */
+/** O que pede confirmação, uma linha por assunto (nunca em vermelho): o toque leva à pergunta ou à balança. */
 export function ProfileAttention() {
   const { state, navigate, openAnamneseSection } = useApp();
-  const profile = state.profile;
-  if (!profile) return null;
-  const attention = attentionItems(profile);
-  if (!attention.length) return null;
-  const act = (item: AttentionItem) =>
-    item.target.kind === "section"
-      ? openAnamneseSection(item.target.index)
-      : navigate("evolucao");
+  const items = state.profile ? attentionItems(state.profile) : [];
+  if (!items.length) return null;
+  const act = ({ target }: AttentionItem) =>
+    target.kind === "section" ? openAnamneseSection(target.index) : navigate("evolucao");
   return (
-    <div
-      className="profile-attention"
-      role="group"
-      aria-labelledby="profile-attention-title"
-    >
-      <h3 id="profile-attention-title">
-        <CircleAlert size={17} aria-hidden="true" />
-        {PROFILE_HUB_COPY.attention}
-      </h3>
-      <ul>
-        {attention.map((item) => (
-          <li key={item.key}>
-            <p>{item.text}</p>
-            <button
-              type="button"
-              className="btn-secondary btn-sm"
-              aria-label={item.actionAria}
-              onClick={() => act(item)}
-            >
-              {item.actionLabel}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ul className="space-alerts" aria-label={PROFILE_HUB_COPY.attention}>
+      {items.map((item) => (
+        <li key={item.key}>
+          <button type="button" aria-label={`${item.actionAria}. ${item.text}`} onClick={() => act(item)}>
+            <Phosphor name={item.target.kind === "measure" ? "ruler" : "warningCircle"} size={24} />
+            {item.short}
+            <Phosphor name="caretRight" size={18} />
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
-/**
- * As 7 etapas da anamnese em linhas de 56 px (dentro da linha "Anamnese completa" do mosaico): ícone,
- * título e até 3 destaques. Tocar abre as respostas da etapa; "Revisar tudo" abre o fluxo inteiro.
- */
-export function ProfileSectionList({ id }: { id: string }) {
+/** As 7 etapas da anamnese em linhas: o toque abre as respostas da etapa; "Revisar tudo" abre o fluxo inteiro. */
+export function ProfileSectionList() {
   const { state, navigate } = useApp();
   const [open, setOpen] = useState<number | null>(null);
   const profile = state.profile;
   if (!profile) return null;
   const cards = profileSections(profile, state.measurements);
   return (
-    <div id={id} className="profile-hub-list">
+    <div className="profile-hub-list">
       <ul className="profile-hub-grid">
         {cards.map((card) => {
           const titleId = `profile-hub-${card.index}-title`;

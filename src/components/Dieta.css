@@ -4,12 +4,9 @@
 .card.plan-day {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 16px 14px;
-  border-radius: 24px;
-  background:
-    radial-gradient(60% 70% at 100% 0%, var(--wf-mint-50), transparent),
-    var(--wf-surface);
+  gap: 18px;
+  padding: 8px 0 22px;
+  border-radius: 0;
 }
 .plan-day-top {
   display: flex;
@@ -22,20 +19,20 @@
   flex-shrink: 0;
   align-items: center;
   gap: 6px;
-  min-height: 30px;
-  padding: 0 10px;
-  border-radius: 999px;
-  border: 1px solid var(--wf-mint-200);
-  background: var(--wf-mint-50);
-  color: var(--wf-green-700);
-  font-size: var(--wf-fs-xs);
-  font-weight: 700;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  background: none;
+  color: var(--wf-text-muted);
+  font-size: var(--wf-fs-base);
+  font-weight: 400;
   white-space: nowrap;
 }
 .plan-day-updated {
   min-width: 0;
   overflow: hidden;
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-base);
   color: var(--wf-text-muted);
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -46,13 +43,13 @@
   display: grid;
   flex-shrink: 0;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   margin-left: auto;
   border: 0;
-  border-radius: 50%;
-  background: var(--wf-surface-2);
-  color: var(--wf-text-2);
+  border-radius: 12px;
+  background: none;
+  color: var(--wf-text);
 }
 .plan-day-info::after {
   content: "";
@@ -60,22 +57,22 @@
   inset: -4px;
 }
 .plan-day-info[aria-expanded="true"] {
-  background: var(--wf-mint-100);
-  color: var(--wf-green-800);
+  background: var(--wf-surface-2);
+  color: var(--wf-text);
 }
 .plan-day-info:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--wf-emerald) 45%, transparent);
+  outline: 3px solid var(--wf-focus-ring);
   outline-offset: 2px;
 }
 .card.plan-day > .plan-day-title {
   margin: 0;
-  font-size: var(--wf-fs-2xl);
+  font-size: var(--wf-fs-3xl);
   line-height: 1.2;
 }
 .plan-day-lede {
   margin-top: -8px;
-  font-size: var(--wf-fs-sm);
-  color: var(--wf-text-2);
+  font-size: var(--wf-fs-lg);
+  color: var(--wf-text-muted);
 }
 .plan-day-goal {
   display: flex;
@@ -87,7 +84,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
   min-width: 0;
 }
 .plan-day-kcal {
@@ -98,33 +95,39 @@
 }
 .plan-day-kcal strong {
   font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-5xl);
-  font-weight: 800;
+  font-size: var(--wf-fs-hero);
+  font-weight: 400;
   line-height: 1;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
   color: var(--wf-text);
 }
 .plan-day-kcal span {
-  font-size: var(--wf-fs-md);
-  font-weight: 700;
+  font-size: var(--wf-fs-xl);
+  font-weight: 400;
   color: var(--wf-text-muted);
+}
+.plan-day-kcal p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--wf-text-muted);
+  font-size: var(--wf-fs-lg);
 }
 .plan-day-kcal.is-label {
   font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-xl);
-  font-weight: 800;
+  font-size: var(--wf-fs-2xl);
+  font-weight: 400;
   color: var(--wf-text);
 }
 .plan-day-macros {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 4px 18px;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--wf-fs-sm);
-  font-weight: 700;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--wf-text-2);
 }
@@ -149,46 +152,10 @@
 .plan-day-macros .is-fat {
   background: var(--wf-macro-fat);
 }
-.plan-day-donut {
-  position: relative;
-  flex-shrink: 0;
-  width: 66px;
-  height: 66px;
-  margin: 0;
-}
-.plan-day-donut svg {
-  display: block;
-  width: 66px;
-  height: 66px;
-}
-.plan-day-donut-center {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  line-height: 1;
-}
-.plan-day-donut-center strong {
-  font-family: var(--wf-font-heading);
-  font-size: var(--wf-fs-lg);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: var(--wf-green-700);
-}
-.plan-day-donut-center small {
-  margin-top: 2px;
-  font-size: var(--wf-fs-2xs);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--wf-text-muted);
-}
 .diet-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px 18px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -197,40 +164,41 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 999px;
-  font-size: var(--wf-fs-base);
-  font-weight: 600;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 0;
+  font-size: var(--wf-fs-md);
+  font-weight: 400;
   color: var(--wf-text-2);
-  background: var(--wf-surface);
-  border: 1px solid var(--wf-border);
+  background: none;
+  border: 0;
 }
 .diet-chip svg {
   flex-shrink: 0;
-  color: var(--wf-tone-food-fg);
+  color: inherit;
 }
 .diet-chip.allergy svg {
-  color: var(--wf-tone-warn-fg);
+  color: inherit;
 }
 /* No cartão do dia, chips de 30 px em 12 px (conceito 04: os três cabem numa linha a 390 px). */
 .card.plan-day .diet-chips {
-  gap: 5px;
+  gap: 4px 16px;
 }
 .card.plan-day .diet-chip {
-  gap: 3px;
-  min-height: 30px;
-  padding: 0 8px;
-  font-size: var(--wf-fs-xs);
+  gap: 5px;
+  min-height: 24px;
+  padding: 0;
+  font-size: var(--wf-fs-base);
+  color: var(--wf-text-muted);
 }
 .card.plan-day .diet-chip svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 /* Linha tracejada antes de "2 de 5 refeições hoje". */
 .plan-day-rule {
-  padding-top: 14px;
-  border-top: 1px dashed var(--wf-border);
+  padding-top: 18px;
+  border-top: 1px solid var(--wf-border-soft);
 }
 .plan-day-progress-head {
   display: flex;
@@ -241,12 +209,12 @@
   margin: 0 0 12px;
 }
 .plan-day-progress-head strong {
-  font-size: var(--wf-fs-base);
-  font-weight: 800;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   color: var(--wf-text);
 }
 .plan-day-progress-head span {
-  font-size: var(--wf-fs-sm);
+  font-size: var(--wf-fs-base);
   font-variant-numeric: tabular-nums;
   color: var(--wf-text-muted);
 }
@@ -268,24 +236,24 @@
 }
 .plan-day-seg {
   display: block;
-  height: 8px;
-  margin: 2px 0;
-  border-radius: 999px;
-  background: var(--wf-surface-2);
+  height: 4px;
+  margin: 0;
+  border-radius: 2px;
+  background: var(--wf-border-soft);
 }
 .plan-day-steps .is-done .plan-day-seg {
-  background: var(--wf-gradient);
+  background: var(--wf-mesa-tomato);
 }
 /* A próxima: segmento mais alto, menta, contorno verde. */
 .plan-day-steps .is-next .plan-day-seg {
-  height: 12px;
+  height: 4px;
   margin: 0;
-  background: var(--wf-mint-50);
-  box-shadow: inset 0 0 0 2px var(--wf-green-500);
+  background: var(--wf-text);
+  box-shadow: none;
 }
 .plan-day-time {
-  font-size: var(--wf-fs-xs);
-  font-weight: 700;
+  font-size: var(--wf-fs-sm);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
   color: var(--wf-text-muted);
 }
@@ -293,26 +261,26 @@
   color: var(--wf-text-2);
 }
 .plan-day-steps .is-next .plan-day-time {
-  font-weight: 800;
-  color: var(--wf-green-700);
+  font-weight: 400;
+  color: var(--wf-text);
 }
 /* (i) "Sobre esta dieta": resumo, nota dos horários e aviso educativo. */
 .diet-info {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 14px;
-  border-radius: var(--wf-radius-sm);
-  background: var(--wf-surface-3);
-  font-size: var(--wf-fs-sm);
+  padding: 0 0 4px;
+  border-radius: 0;
+  background: none;
+  font-size: var(--wf-fs-md);
   color: var(--wf-text-2);
 }
 .diet-info[hidden] {
   display: none;
 }
 .diet-info h3 {
-  font-size: var(--wf-fs-md);
-  font-weight: 800;
+  font-size: var(--wf-fs-lg);
+  font-weight: 400;
   color: var(--wf-text);
 }
 .card.plan-day .form-actions {
@@ -334,30 +302,30 @@
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
-  border-radius: var(--wf-radius-md);
-  background: var(--wf-tone-attention-bg);
-  border: 1px solid var(--wf-tone-attention-border);
+  border-radius: 16px;
+  background: var(--wf-mesa-sun-wash);
+  border: 0;
 }
 .diet-stale-icon {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  border-radius: 12px;
-  background: var(--wf-surface);
-  color: var(--wf-tone-attention-fg);
+  width: 28px;
+  height: 28px;
+  border-radius: 0;
+  background: none;
+  color: var(--wf-text);
 }
 .diet-stale > div {
   flex: 1;
   min-width: 0;
 }
 .diet-stale h2 {
-  font-size: var(--wf-fs-md);
+  font-size: var(--wf-fs-lg);
 }
 .diet-stale p {
-  font-size: var(--wf-fs-sm);
-  color: var(--wf-text-2);
+  font-size: var(--wf-fs-md);
+  color: var(--wf-text);
 }
 .diet-stale .btn {
   flex-shrink: 0;
@@ -366,20 +334,17 @@
   overflow-wrap: anywhere;
 }
 .diet-plan.is-stale {
-  border-style: dashed;
-  background: var(--wf-surface-2);
+  background: none;
 }
 .diet-plan-tag {
   display: inline-flex;
   margin-bottom: 12px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: var(--wf-fs-2xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--wf-text-2);
-  background: var(--wf-surface-3);
+  padding: 0;
+  border-radius: 0;
+  font-size: var(--wf-fs-base);
+  font-weight: 400;
+  color: var(--wf-text-muted);
+  background: none;
 }
 .diet-text {
   gap: 12px;
@@ -392,12 +357,12 @@
   align-items: center;
   gap: 6px;
   margin-top: 16px;
-  font-size: var(--wf-fs-xs);
+  font-size: var(--wf-fs-sm);
   color: var(--wf-text-muted);
 }
 .diet-plan-foot svg {
   flex-shrink: 0;
-  color: var(--wf-green-700);
+  color: inherit;
 }
 @media (max-width: 640px) {
   .card.plan-day .form-actions {
@@ -414,6 +379,6 @@
 /* 320 px: a meta cabe numa linha com a rosca. */
 @media (max-width: 359px) {
   .plan-day-kcal strong {
-    font-size: var(--wf-fs-5xl);
+    font-size: var(--wf-fs-7xl);
   }
 }

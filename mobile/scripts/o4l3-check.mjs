@@ -14,11 +14,12 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { chromium, expect as baseExpect } from "@playwright/test";
 import { localDate, mealTotals, shiftDate } from "../../src/lib/domain.ts";
-import { palette } from "../../src/design/tokens.ts";
+import { mesa, palette } from "../../src/design/tokens.ts";
 import { diarySchema } from "../../src/types.ts";
 import { stateFixture } from "../../tests/fixtures.ts";
 import { LABEL_READ, LABEL_READ_MULTI, LABEL_READ_NONE } from "../../tests/label-fixtures.ts";
 import { EVOLUCAO_TITLE } from "../../src/lib/copy.ts";
+import { goTab, openQuick, openRest } from "./home-nav.mjs";
 
 const target = path.resolve(process.argv[2] ?? "dist/o4l3");
 const shots = path.resolve(process.argv[3] ?? path.join(target, "..", "o4l3-shots"));
@@ -234,18 +235,18 @@ async function open(state, { width = 390, route = "/", ready, agent } = {}) {
     throw Error("Arquivo SQLite de teste não encontrado");
   }, [...readFileSync(seedFile)]);
   await page.goto(url + route);
-  // Semana do Hoje: segunda a domingo ("Esta semana", conceito 01).
-  await expect(ready ? ready(page) : page.getByRole("group", { name: "Esta semana" })).toBeVisible({ timeout: 30000 });
+  // A faixa de dias do Hoje: os últimos 7.
+  await expect(ready ? ready(page) : page.getByTestId("one-stage")).toBeVisible({ timeout: 30000 });
   await page.waitForTimeout(600);
   return { page, context, errors, dialogs };
 }
 const evolucaoReady = (page) => page.getByRole("heading", { name: EVOLUCAO_TITLE, exact: true });
 const injecaoReady = (page) => page.getByRole("heading", { name: "Seringa e dose", exact: true });
-const diaryReady = (page) => page.getByRole("heading", { name: "Meu diário", exact: true });
-/** Meu espaço (conceito 11): "Meu tratamento" abre como folha pela linha Medicação do mosaico. */
-const espacoReady = (page) => page.getByTestId("health-mosaic");
+const diaryReady = (page) => page.getByRole("heading", { name: "Diário", exact: true });
+/** Meu espaço: "Meu tratamento" abre como folha pelo ícone da caneta. */
+const espacoReady = (page) => page.getByTestId("space-facts");
 async function openTreatmentSheet(page) {
-  await espacoReady(page).getByRole("button", { name: "Medicação", exact: true }).click();
+  await espacoReady(page).getByRole("button", { name: /^Caneta/ }).click();
   await expect(page.getByRole("heading", { name: "Meu tratamento", exact: true })).toBeVisible();
 }
 
@@ -336,19 +337,18 @@ const sheet = (page, title) => page.getByRole("heading", { name: title, exact: t
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 /** Botão da receita (conceito 10): "Registrar aplicação de hoje" no dia estimado, senão "Registrar aplicação". */
 const recipeRegister = (page) => page.getByTestId("injection-recipe").getByRole("button", { name: /^Registrar aplicação/ });
-/** Evolução (conceito 09): abre a folha "Medicação e locais", onde fica o "Seu ciclo". */
+/** Evolução: "Caneta" abre a folha "Medicação e locais", onde fica o "Seu ciclo". */
 async function openTreatment(page) {
-  await page.getByRole("button", { name: /^Medicação e locais, / }).click();
+  await button(page, "Caneta: medicação e locais").click();
   await expect(page.getByRole("heading", { name: "Medicação e locais", exact: true })).toBeVisible();
 }
 const radio = (page, name) => page.getByRole("radio", { name, exact: true });
-const fab = (page) => button(page, "Registro rápido");
 const toastWith = (page, message) => page.getByText(message, { exact: true }).locator("xpath=..");
 const noErrors = (errors) => {
   if (errors.length) throw Error(errors.join(" | "));
 };
 async function openWellbeing(page) {
-  await fab(page).click();
+  await openQuick(page);
   await button(page, "Bem-estar").click();
   await expect(page.getByRole("heading", { name: "Registrar bem-estar", exact: true })).toBeVisible();
 }
@@ -387,16 +387,17 @@ async function openWellbeing(page) {
     await noWarmColors(page, '[data-testid="symptom-strong-note"]');
   });
   await shoot(page, "390-efeitos.png");
-  await check('(a) salvar grava symptoms [{ nausea, 3 }] e o Diário mostra o chip "Náusea, intensidade forte"', async () => {
+  await check('(a) salvar grava symptoms [{ nausea, 3 }] e o Diário mostra "Náusea, intensidade forte"', async () => {
     await button(page, "Salvar registro").click();
     await expect(page.getByText("Registro salvo.", { exact: true })).toBeVisible();
-    await page.getByRole("tab", { name: "Diário", exact: true }).click();
+    await goTab(page, "Diário");
     await expect(diaryReady(page)).toBeVisible();
-    const chip = page.getByTestId("diary-symptom-chip");
+    const chip = page.getByTestId("diary-symptom");
     await expect(chip).toHaveCount(1);
     await expect(chip).toContainText("Náusea");
-    await expect(chip).toContainText("Náusea, intensidade forte");
-    const small = await smallestText(page, '[data-testid="diary-symptom-chip"]');
+    // Os três pontos mostram a intensidade; por extenso, ela está no nome da linha.
+    await expect(page.getByRole("button", { name: /Náusea, intensidade forte/ })).toHaveCount(1);
+    const small = await smallestText(page, '[data-testid="diary-symptom"]');
     if (small < 12) throw Error(`texto de ${small} px`);
     noErrors(errors);
   });
@@ -522,7 +523,7 @@ async function openWellbeing(page) {
     await expect(card.getByRole("img", { name: "Náusea, 2 dias depois: 1 dia, com registro forte", exact: true })).toBeVisible();
     await expect(card.getByRole("img", { name: "Náusea, no dia da aplicação: nenhum registro", exact: true })).toBeVisible();
     const square = await d1.locator(":scope > div").first().evaluate((el) => getComputedStyle(el).backgroundColor);
-    if (square !== rgbOf(palette.slate700)) throw Error(`D1 ${square}`);
+    if (square !== rgbOf(mesa.ink)) throw Error(`D1 ${square}`);
     await expect(card).toContainText("Últimas 8 semanas: 6 registros com efeitos, 1 fora dos dias 0 a 6.");
     await noWarmColors(page, '[data-testid="cycle-grid-card"]');
     const text = await card.innerText();
@@ -696,7 +697,7 @@ const vialApps = () => [inj("v1", 21), inj("v2", 14), inj("v3", 7)];
     const note = card.getByText("A data de uso informada já passou. Confira com a farmácia ou com quem prescreveu antes de usar.", { exact: true });
     await expect(note).toBeVisible();
     const bg = await note.locator("xpath=..").evaluate((el) => getComputedStyle(el).backgroundColor);
-    if (bg !== rgbOf(palette.amber50)) throw Error(`fundo ${bg}`);
+    if (bg !== rgbOf(mesa.sunWash)) throw Error(`fundo ${bg}`);
     await expect(card.getByRole("button", { name: /^Novo frasco|^Nova caneta/ })).toHaveCount(0);
     noErrors(errors);
   });
@@ -707,8 +708,10 @@ const vialApps = () => [inj("v1", 21), inj("v2", 14), inj("v3", 7)];
 {
   const { page, context, errors, dialogs } = await open(stateWith(TIRZ, { injections: [inj("h1", 1)] }));
   const card = page.getByTestId("injection-card");
-  await check('(e) Hoje: "Seu ciclo da semana · Dias 0 a 2", "1 dia depois da aplicação" e a dica "Coma devagar…"', async () => {
-    await card.scrollIntoViewIfNeeded();
+  await check('(e) Hoje, folha da caneta: "Seu ciclo da semana · Dias 0 a 2", "1 dia depois da aplicação" e a dica "Coma devagar…"', async () => {
+    await openRest(page);
+    await page.getByTestId("tool-injection").click();
+    await expect(card).toBeVisible();
     // Conceito 01 (como o web): o bloco fica recolhido numa linha de 44 px e abre ao tocar; o título vai no botão.
     const toggle = card.getByRole("button", { name: "Seu ciclo da semana · Dias 0 a 2", exact: true });
     await expect(card.getByTestId("cycle-tip")).toHaveCount(0);
@@ -761,8 +764,10 @@ for (const [label, profile] of [
   ["frequência mensal (30/mês)", { ...TIRZ, weightLossPenPerMonth: 30 }],
 ]) {
   const { page, context, errors } = await open(stateWith(profile, { injections: [inj("h2", 1)] }));
-  await check(`(e) ${label}: nenhuma dica do ciclo no Hoje`, async () => {
-    await page.getByTestId("injection-card").scrollIntoViewIfNeeded();
+  await check(`(e) ${label}: nenhuma dica do ciclo na folha da caneta`, async () => {
+    await openRest(page);
+    await page.getByTestId("tool-injection").click();
+    await expect(page.getByTestId("injection-card")).toBeVisible();
     await expect(page.getByTestId("cycle-tip")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /^Seu ciclo da semana/ })).toHaveCount(0);
     noErrors(errors);

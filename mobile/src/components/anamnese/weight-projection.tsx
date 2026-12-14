@@ -1,22 +1,21 @@
-import { CalendarRange, Info } from "lucide-react-native";
+import { CalendarRange, Info } from "@/components/ui/icons";
 import { View } from "react-native";
 import { toNumber } from "@shared/components/anamnese/inputs";
 import { canShowProjection } from "@shared/lib/anamnese-flow";
 import { weightProjection } from "@shared/lib/body-metrics";
 import type { Draft } from "@shared/types";
 import { AppText } from "@/components/ui";
-import { makeStyles, useTheme } from "@/theme/theme";
-import { fontSize, themeDomainTone } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize } from "@/theme/tokens";
 
 /**
  * Projeção segura do peso desejado (.weight-projection): sempre uma faixa de meses, nunca uma data.
- * Só sem motivo de avaliação individual (a tela já esconde o peso desejado de perfis sensíveis e
+ * Só sem motivo de acompanhamento (a tela já esconde o peso desejado de perfis sensíveis e
  * menores); meta abaixo da faixa de referência vira só o texto de cautela.
  */
 export function WeightProjection({ answers, today }: { answers: Draft; today: string }) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const domainTone = themeDomainTone(scheme);
+  const colors = useThemeColors();
   if (!canShowProjection(answers, today)) return null;
   const current = toNumber(answers.weight);
   const target = toNumber(answers.targetWeight);
@@ -28,15 +27,15 @@ export function WeightProjection({ answers, today }: { answers: Draft; today: st
   return (
     <View testID="weight-projection" style={styles.card}>
       <View style={styles.icon}>
-        <Icon size={18} color={domainTone.body.fg} />
+        <Icon size={20} color={colors.text} />
       </View>
       <View style={styles.text}>
         {projection.title ? (
-          <AppText heading size={fontSize.md} weight={700} lineHeight={20} color={colors.text}>
+          <AppText heading size={fontSize.lg}>
             {projection.title}
           </AppText>
         ) : null}
-        <AppText size={fontSize.sm} lineHeight={19} color={colors.text2}>
+        <AppText size={fontSize.md}>
           {projection.caption}
         </AppText>
       </View>
@@ -44,8 +43,8 @@ export function WeightProjection({ answers, today }: { answers: Draft; today: st
   );
 }
 
-const useStyles = makeStyles((_colors, scheme) => ({
-  card: { flexDirection: "row", alignItems: "flex-start", gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: themeDomainTone(scheme).body.border, backgroundColor: themeDomainTone(scheme).body.bg },
+const useStyles = makeStyles(() => ({
+  card: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   icon: { marginTop: 1 },
   text: { flex: 1, minWidth: 0, gap: 2 },
 }));

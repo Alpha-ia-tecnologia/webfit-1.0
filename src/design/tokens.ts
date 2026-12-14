@@ -136,7 +136,11 @@ export const macroColor = {
 
 export const gradients = {
   brand: "linear-gradient(90deg, #00d084, #00a3ff)",
-  button: "linear-gradient(90deg, #059669, #00d084)",
+  /**
+   * Botão principal: texto branco de 13 px pede 4,5:1 nas duas pontas (verde-700 5,5:1 → #04845e 4,7:1).
+   * O par antigo (#059669 → #00d084) ficava entre 3,8:1 e 2,0:1.
+   */
+  button: "linear-gradient(90deg, #047857, #04845e)",
   fab: "linear-gradient(45deg, #00a3ff, #00d084)",
   /** Bolha da pessoa no chat (AGENTE-01): esmeralda; o texto on-fill-mint-50 fica ≥ 4,5:1 nas duas pontas. */
   user: "linear-gradient(135deg, #047857, #058060)",
@@ -249,6 +253,8 @@ export const roles = {
   surfaceGlassSoft: "rgba(255, 255, 255, 0.6)",
   glassBorder: "rgba(226, 232, 240, 0.7)",
   accentFill: palette.green700,
+  /** Anel de foco do teclado: sólido, ≥ 3:1 sobre fundo e superfícies (verde-700: 5,2:1 sobre o bg). */
+  focusRing: "#047857",
   accentFillStrong: palette.green800,
   accentTextSoft: palette.green600,
   inverse: palette.navy,
@@ -276,14 +282,132 @@ export const darkRoles = {
   surfaceGlassSoft: "rgba(17, 26, 43, 0.6)",
   glassBorder: "rgba(255, 255, 255, 0.08)",
   accentTextSoft: "#34d399",
+  /** Anel de foco no escuro: ≥ 7:1 sobre o fundo e as superfícies navy. */
+  focusRing: "#34d399",
   inverse: "#2b3b5c",
   inverseBorder: "rgba(255, 255, 255, 0.12)",
   marker: "#e6edf7",
   artPaper: "#e6edf7",
 } as const satisfies Partial<Record<keyof typeof roles, string>>;
 
-/** meta theme-color do navegador. */
-export const browserThemeColor = { light: "#00d084", dark: "#0b1220" } as const satisfies Record<
+/**
+ * A mesa, o visual do app todo: página branca, uma tinta verde-escura e a cor da hora só no jogo americano do Hoje,
+ * embaixo do prato. Sem degradê, sem sombra difusa e sem negrito.
+ * `darkMesa` vale só no tema escuro; de noite, no claro, a página continua branca.
+ */
+export const mesa = {
+  page: "#ffffff",
+  /** Página do tema escuro, igual nos dois temas: só a amostra de Aparência a usa. */
+  night: "#10201a",
+  /** Divisória entre linhas e trilho das barras. */
+  line: "#e4eae6",
+  /** Jogo americano em cada hora: o pano, a sombra da louça sobre ele e as listras. Claro, porque ocupa meia tela. */
+  manha: "#fdeec2",
+  manhaShade: "#e6cf93",
+  manhaStripe: "#f4dd9f",
+  tarde: "#c4e6cf",
+  tardeShade: "#9ecbae",
+  tardeStripe: "#a5d3b5",
+  noite: "#d3e2f0",
+  noiteShade: "#a9c1d8",
+  noiteStripe: "#bbd0e4",
+  /** Folhas e, um tom abaixo, campos e botões discretos. */
+  panel: "#ffffff",
+  panel2: "#eef3f0",
+  panelLine: "#d3ddd7",
+  ink: "#17392d",
+  ink2: "#587066",
+  /** Aba fechada: só ícone, por isso pode ser mais clara que o texto. */
+  inkOff: "#6f857a",
+  /** Botão principal e o "+" da barra. */
+  action: "#17392d",
+  onAction: "#ffffff",
+  /** Item escolhido e fala da pessoa no chat, com texto branco nos dois temas. */
+  fill: "#17392d",
+  /** Texto secundário sobre `fill`. */
+  onFillSoft: "#dfeae3",
+  avatar: "#dfeae3",
+  /** Fundo do toque e do item escolhido. */
+  wash: "#eaf2ec",
+  waterWash: "#dff1fb",
+  /** Louça e o que vai nela: iguais nos dois temas. */
+  plate: "#ffffff",
+  plateInk: "#17392d",
+  plateInk2: "#587066",
+  plateTrack: "#f7dcd7",
+  sun: "#ffc933",
+  /** Fundo de aviso ("vence em 2 dias"), no amarelo da mesa. */
+  sunWash: "#fff0c4",
+  tomato: "#d9483b",
+  tomatoTrack: "#f7dcd7",
+  /** Barras dos macros, na cor do alimento que os representa. */
+  protein: "#f2b01e",
+  carbs: "#b8722f",
+  fat: "#5c8f3f",
+  /** O logo fica nas cores dele em qualquer tema. */
+  logoGreen: "#00d084",
+  logoBlue: "#00a3ff",
+  glass: "#e6f4fc",
+  glassRim: "#cfe8f6",
+  water: "#74c5ef",
+  waterDeep: "#4fb3e8",
+} as const;
+
+export const darkMesa = {
+  page: "#10201a",
+  line: "#2a4238",
+  /** Um pano só o dia todo: o azul da noite. */
+  manha: "#27506f",
+  manhaShade: "#173a55",
+  manhaStripe: "#3a6888",
+  tarde: "#27506f",
+  tardeShade: "#173a55",
+  tardeStripe: "#3a6888",
+  noite: "#27506f",
+  noiteShade: "#173a55",
+  noiteStripe: "#3a6888",
+  panel: "#182d25",
+  panel2: "#223a30",
+  panelLine: "#3a5548",
+  ink: "#f0f6f2",
+  ink2: "#abc1b5",
+  inkOff: "#8ea599",
+  action: "#dfeae3",
+  onAction: mesa.ink,
+  fill: "#3a6b56",
+  avatar: "#2a4438",
+  wash: "#22392f",
+  waterWash: "#1f4154",
+  sunWash: "#4a3f1c",
+  tomato: "#e8695c",
+  tomatoTrack: "#4b2d29",
+  glass: "#29495c",
+  glassRim: "#3b6178",
+} as const satisfies Partial<Record<keyof typeof mesa, string>>;
+
+/**
+ * Tamanhos da mesa em px, degrau a degrau com `fontSize`: a Alegreya Sans desenha letras menores que as outras
+ * fontes do app, então cada degrau sobe cerca de 12%.
+ */
+export const mesaFontSize = {
+  "2xs": 14,
+  xs: 14,
+  sm: 15,
+  base: 16,
+  md: 17,
+  lg: 19,
+  xl: 22,
+  "2xl": 26,
+  "3xl": 32,
+  "4xl": 36,
+  "5xl": 40,
+  "6xl": 52,
+  "7xl": 56,
+  hero: 64,
+} as const;
+
+/** meta theme-color do navegador: a cor da página. */
+export const browserThemeColor = { light: mesa.page, dark: darkMesa.page } as const satisfies Record<
   ThemeName,
   string
 >;

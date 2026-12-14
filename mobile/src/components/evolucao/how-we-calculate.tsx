@@ -2,7 +2,7 @@ import { View } from "react-native";
 import { howWeCalculate, type InsightPrivacy } from "@shared/lib/progress-insights";
 import { DOSE_OVERLAY_NOTE } from "@shared/lib/treatment";
 import { AppText, Sheet } from "@/components/ui";
-import { makeStyles, useThemeColors } from "@/theme/theme";
+import { makeStyles } from "@/theme/theme";
 import { fontSize } from "@/theme/tokens";
 
 type Props = {
@@ -23,17 +23,16 @@ export const DOSES_SECTION_TITLE = "Doses no gráfico";
  */
 export function HowWeCalculate({ visible, privacy, hasDoses = false, onClose }: Props) {
   const styles = useStyles();
-  const colors = useThemeColors();
   return (
     <Sheet visible={visible} title="Como calculamos" onClose={onClose}>
       {visible &&
         howWeCalculate(privacy).map((section) => (
           <View key={section.key} style={styles.section}>
-            <AppText heading size={fontSize.md} weight={700} accessibilityRole="header">
+            <AppText heading size={fontSize.lg} accessibilityRole="header">
               {section.title}
             </AppText>
             {section.paragraphs.map((paragraph) => (
-              <AppText key={paragraph} size={fontSize.sm} color={colors.text2} lineHeight={20}>
+              <AppText key={paragraph} size={fontSize.md}>
                 {paragraph}
               </AppText>
             ))}
@@ -41,10 +40,10 @@ export function HowWeCalculate({ visible, privacy, hasDoses = false, onClose }: 
         ))}
       {visible && hasDoses ? (
         <View style={styles.section}>
-          <AppText heading size={fontSize.md} weight={700} accessibilityRole="header">
+          <AppText heading size={fontSize.lg} accessibilityRole="header">
             {DOSES_SECTION_TITLE}
           </AppText>
-          <AppText size={fontSize.sm} color={colors.text2} lineHeight={20}>
+          <AppText size={fontSize.md}>
             {DOSE_OVERLAY_NOTE}
           </AppText>
         </View>

@@ -9,8 +9,8 @@ import {
   Plus,
   Users,
   UtensilsCrossed,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "../icons";
 import { useApp } from "../../lib/context";
 import { localDate } from "../../lib/dates";
 import { pantryEmoji } from "../../lib/pantry-view";
@@ -35,17 +35,18 @@ import type { PantryItem, RecipeCard as RecipeCardData } from "../../types";
 import { SegmentMeter } from "../SegmentMeter";
 import { RecipeSheet } from "./RecipeSheet";
 import { ShoppingSuggest } from "./ShoppingSuggestSheet";
+import { EmojiArt } from "../EmojiArt";
 
-const MEAL_ICON: Record<string, LucideIcon> = {
+const MEAL_ICON: Record<string, AppIcon> = {
   "Café da manhã": Coffee,
+  "Lanche da manhã": Apple,
   Almoço: UtensilsCrossed,
+  "Lanche da tarde": Apple,
   Lanche: Apple,
   Jantar: Moon,
   Ceia: Moon,
 };
-/** Fundo do topo do cartão pela refeição: almoço âmbar→menta, jantar/ceia menta→céu. */
-const heroTone = (meal: string) => (meal === "Jantar" || meal === "Ceia" ? "is-evening" : "is-day");
-/** Emojis pequenos em volta do prato (decorativos): os itens da casa, sem repetir o do prato. */
+/** Desenhos menores ao lado do prato (decorativos): os itens da casa, sem repetir o do prato. */
 const MAX_SIDE_GLYPHS = 3;
 
 function sideGlyphs(card: RecipeCardData, dish: string): string[] {
@@ -88,7 +89,7 @@ function RecipeListButton({ card, name, hide }: { card: RecipeCardData; name: st
 }
 
 /**
- * Cartão de uma receita estruturada (conceito 06): topo com o prato e os selos, tempo e porções,
+ * Cartão de uma receita estruturada: o prato e os ingredientes desenhados, refeição, tempo e porções,
  * "8 de 9 ingredientes em casa" com a barra de segmentos, o que falta e "Modo preparo".
  * A IA devolve dados; o app desenha emoji, cobertura e selo.
  */
@@ -113,32 +114,19 @@ export function RecipeCard({
   const sealName = seal ? visiblePlainText(seal.itemName, hide) : "";
   return (
     <article className="recipe-card" data-testid="recipe-card" aria-labelledby={titleId}>
-      <div className={`recipe-hero ${heroTone(card.refeicao)}`}>
-        <span className="recipe-hero-plate" aria-hidden="true">
-          <span className="recipe-hero-dish">{dish}</span>
-        </span>
-        {sideGlyphs(card, dish).map((glyph, i) => (
-          <span key={glyph} className={`recipe-hero-side is-${i + 1}`} aria-hidden="true">
-            {glyph}
-          </span>
+      <div className="recipe-hero" aria-hidden="true">
+        <EmojiArt emoji={dish} size={72} />
+        {sideGlyphs(card, dish).map((glyph) => (
+          <EmojiArt key={glyph} emoji={glyph} size={34} />
         ))}
-        <span className="recipe-meal-chip">
-          <MealIcon size={16} aria-hidden="true" />
-          {card.refeicao}
-        </span>
-        {seal && (
-          <span className="recipe-seal" data-testid="recipe-seal">
-            <Clock size={15} aria-hidden="true" />
-            <span aria-hidden="true">{recipeSealLabel(sealName)}</span>
-            <span className="sr-only">
-              {`Usa ${sealName}, que ${seal.pill.full.toLocaleLowerCase("pt-BR")}`}
-            </span>
-          </span>
-        )}
       </div>
       <div className="recipe-card-body">
         <h3 id={titleId}>{name}</h3>
         <p className="recipe-meta">
+          <span>
+            <MealIcon size={16} aria-hidden="true" />
+            {card.refeicao}
+          </span>
           <span>
             <Clock size={16} aria-hidden="true" />
             {fmtMinutes(card.tempoMin)}
@@ -148,6 +136,14 @@ export function RecipeCard({
             {plural(card.porcoes, "porção", "porções")}
           </span>
         </p>
+        {seal && (
+          <p className="recipe-seal" data-testid="recipe-seal">
+            <span aria-hidden="true">{recipeSealLabel(sealName)}</span>
+            <span className="sr-only">
+              {`Usa ${sealName}, que ${seal.pill.full.toLocaleLowerCase("pt-BR")}`}
+            </span>
+          </p>
+        )}
         <div className="recipe-coverage" data-testid="recipe-coverage">
           <p>
             <strong>{coverageCount(coverage)}</strong>

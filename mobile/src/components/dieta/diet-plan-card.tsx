@@ -1,10 +1,10 @@
-import { RefreshCw, ShieldCheck } from "lucide-react-native";
+import { RefreshCw, ShieldCheck } from "@/components/ui/icons";
 import { View } from "react-native";
 import { visiblePlainText } from "@shared/lib/text";
 import type { DietPlan } from "@shared/types";
 import { AppText, Button, Card, Notice, RichText } from "@/components/ui";
-import { makeStyles, useTheme, useThemeColors } from "@/theme/theme";
-import { fontSize, radius, themeDomainTone } from "@/theme/tokens";
+import { makeStyles, useThemeColors } from "@/theme/theme";
+import { fontSize } from "@/theme/tokens";
 
 /** Faixa suave quando a anamnese mudou; o plano anterior continua visível abaixo. */
 export function StaleBand({
@@ -17,24 +17,16 @@ export function StaleBand({
   onGenerate: () => void;
 }) {
   const styles = useStyles();
-  const { scheme, colors } = useTheme();
-  const domainTone = themeDomainTone(scheme);
+  const colors = useThemeColors();
   return (
     <View style={styles.stale}>
       <View style={styles.staleRow}>
-        <View style={styles.staleIcon}>
-          <RefreshCw size={18} color={domainTone.attention.fg} />
-        </View>
+        <RefreshCw size={22} color={colors.text} />
         <View style={styles.staleCopy}>
-          <AppText
-            heading
-            size={fontSize.md}
-            weight={700}
-            accessibilityRole="header"
-          >
+          <AppText heading size={fontSize.lg} accessibilityRole="header">
             Seu plano precisa ser atualizado
           </AppText>
-          <AppText size={fontSize.sm} color={colors.text2}>
+          <AppText size={fontSize.md}>
             Sua anamnese mudou desde esta dieta.
           </AppText>
         </View>
@@ -51,7 +43,7 @@ export function StaleBand({
 }
 
 /**
- * Plano salvo; a versão desatualizada fica tracejada e marcada como anterior. Sem esmaecer durante a
+ * Plano salvo; a versão desatualizada fica marcada como anterior. Sem esmaecer durante a
  * atualização: o AiProgress acima já sinaliza, e a opacidade derrubava o rodapé abaixo do contraste AA.
  */
 export function DietPlanCard({
@@ -69,19 +61,11 @@ export function DietPlanCard({
   const styles = useStyles();
   const colors = useThemeColors();
   return (
-    <Card style={isStale ? styles.planStale : undefined}>
+    <Card>
       {isStale ? (
-        <View style={styles.tag}>
-          <AppText
-            size={fontSize["2xs"]}
-            weight={700}
-            upper
-            tracking={0.06}
-            color={colors.text2}
-          >
-            Versão anterior
-          </AppText>
-        </View>
+        <AppText size={fontSize.base} color={colors.muted}>
+          Versão anterior
+        </AppText>
       ) : null}
       {/* Plano antigo (só texto): o estruturado vai direto na tela, em linha do tempo (DietStructured). */}
       <RichText text={plan.text} hideCalories={hideCalories} hideBodyNumbers={hideBodyNumbers} selectable testID="diet-plan-text" />
@@ -89,8 +73,8 @@ export function DietPlanCard({
         <Notice key={index}>{visiblePlainText(note, hideCalories, hideBodyNumbers)}</Notice>
       ))}
       <View style={styles.foot}>
-        <ShieldCheck size={14} color={colors.green700} />
-        <AppText size={fontSize.xs} color={colors.muted} style={styles.footText}>
+        <ShieldCheck size={14} color={colors.muted} />
+        <AppText size={fontSize.sm} color={colors.muted} style={styles.footText}>
           Apoio educativo · revisão automática, sem revisão humana
         </AppText>
       </View>
@@ -98,38 +82,12 @@ export function DietPlanCard({
   );
 }
 
-const useStyles = makeStyles((colors, scheme) => ({
-  stale: {
-    gap: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: radius.md,
-    backgroundColor: themeDomainTone(scheme).attention.bg,
-    borderWidth: 1,
-    borderColor: themeDomainTone(scheme).attention.border,
-  },
+const useStyles = makeStyles((colors) => ({
+  stale: { gap: 12, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 16, backgroundColor: colors.sunWash },
   staleRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  staleIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radius.sm,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surface,
-  },
+
   staleCopy: { flex: 1, minWidth: 0, gap: 2 },
-  planStale: {
-    borderStyle: "dashed",
-    borderColor: colors.slate300,
-    backgroundColor: colors.surface3,
-  },
-  tag: {
-    alignSelf: "flex-start",
-    paddingVertical: 3,
-    paddingHorizontal: 10,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface2,
-  },
-  foot: { flexDirection: "row", alignItems: "center", gap: 6 },
+
+  foot: { flexDirection: "row", alignItems: "center", gap: 4 },
   footText: { flex: 1 },
 }));

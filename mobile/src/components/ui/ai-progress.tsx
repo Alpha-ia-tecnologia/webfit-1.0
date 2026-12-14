@@ -1,20 +1,13 @@
-import { LinearGradient } from "expo-linear-gradient";
 import {
   BadgeCheck,
   BookOpen,
   Check,
   ShieldCheck,
   Sparkles,
-  type LucideIcon,
-} from "lucide-react-native";
+  type AppIcon,
+} from "@/components/ui/icons";
 import { useEffect, useState } from "react";
-import {
-  AccessibilityInfo,
-  Platform,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { AccessibilityInfo, Platform, useWindowDimensions, View } from "react-native";
 import Animated from "react-native-reanimated";
 import {
   AGENT_STAGES,
@@ -24,18 +17,12 @@ import {
   type StageMode,
 } from "@shared/lib/agent-stream";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import {
-  fontSize,
-  gradients,
-  horizontal,
-  radius,
-  shadows,
-} from "@/theme/tokens";
+import { fontSize, radius } from "@/theme/tokens";
 import { Button } from "./button";
 import { SkeletonRows, usePulse } from "./skeleton";
 import { AppText } from "./text";
 
-const STAGE_ICON: Record<AgentStage, LucideIcon> = {
+const STAGE_ICON: Record<AgentStage, AppIcon> = {
   contexto: BookOpen,
   especialista: Sparkles,
   seguranca: ShieldCheck,
@@ -93,13 +80,13 @@ function Step({
     status === "active"
       ? colors.white
       : status === "done"
-        ? colors.green700
+        ? colors.text
         : colors.muted;
   const textColor =
     status === "active"
-      ? colors.green800
+      ? colors.text
       : status === "done"
-        ? colors.text2
+        ? colors.text
         : colors.muted;
   return (
     <View
@@ -110,16 +97,13 @@ function Step({
       <Animated.View
         style={[
           styles.dot,
-          status === "done" && styles.dotDone,
-          status === "active" && styles.dotActive,
           status === "active" && pulse,
         ]}
       >
-        <Icon size={13} color={iconColor} />
+        <Icon size={18} color={iconColor} />
       </Animated.View>
       <AppText
-        size={fontSize.xs}
-        weight={600}
+        size={fontSize.sm}
         color={textColor}
         style={styles.stepLabel}
       >
@@ -183,21 +167,12 @@ export function AiProgress({
     <View style={styles.box} aria-busy>
       <View style={styles.head}>
         <Animated.View style={[styles.orb, orb]} aria-hidden>
-          <LinearGradient
-            colors={gradients.button}
-            start={horizontal.start}
-            end={horizontal.end}
-            style={[StyleSheet.absoluteFill, styles.orbFill]}
-          />
-          <View>
-            <Sparkles size={18} color={colors.white} />
-          </View>
+          <Sparkles size={26} color={colors.text} />
         </Animated.View>
         <View style={styles.headCopy}>
           <AppText
             heading
-            size={fontSize.md}
-            weight={700}
+            size={fontSize.xl}
             accessibilityRole="header"
           >
             {title}
@@ -210,12 +185,7 @@ export function AiProgress({
         </View>
       </View>
       <View style={styles.track} aria-hidden>
-        <LinearGradient
-          colors={gradients.brand}
-          start={horizontal.start}
-          end={horizontal.end}
-          style={[styles.trackFill, { width: `${Math.round(fill * 100)}%` }]}
-        />
+        <View style={[styles.trackFill, { width: `${Math.round(fill * 100)}%` }]} />
       </View>
       <View style={styles.steps}>
         {AGENT_STAGES.map((stage, index) => {
@@ -252,33 +222,18 @@ export function AiResultSkeleton({ rows = 3 }: { rows?: number }) {
 }
 
 const useStyles = makeStyles((colors) => ({
-  box: {
-    gap: 14,
-    padding: 18,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.mint200,
-    boxShadow: shadows.card,
-  },
+  box: { gap: 14, padding: 0 },
   head: { flexDirection: "row", alignItems: "center", gap: 12 },
   headCopy: { flex: 1, minWidth: 0, gap: 2 },
-  orb: {
-    width: 40,
-    height: 40,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-    boxShadow: shadows.button,
-  },
-  orbFill: { borderRadius: 14 },
+  orb: { width: 28, height: 40, borderRadius: 0, alignItems: "center", justifyContent: "center" },
+
   track: {
     height: 6,
     borderRadius: radius.pill,
     backgroundColor: colors.surface2,
     overflow: "hidden",
   },
-  trackFill: { height: "100%", borderRadius: radius.pill },
+  trackFill: { height: "100%", borderRadius: radius.pill, backgroundColor: colors.text },
   steps: { flexDirection: "row", flexWrap: "wrap", rowGap: 8 },
   step: {
     flexDirection: "row",
@@ -290,28 +245,9 @@ const useStyles = makeStyles((colors) => ({
   stepHalf: { width: "50%" },
   stepFull: { width: "100%" },
   stepLabel: { flex: 1, minWidth: 0 },
-  dot: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surface2,
-  },
-  dotDone: { backgroundColor: colors.mint100 },
-  dotActive: {
-    backgroundColor: colors.green600,
-    borderWidth: 3,
-    borderColor: colors.mint100,
-  },
-  skeleton: {
-    gap: 12,
-    padding: 18,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-  },
+  dot: { width: 20, height: 24, alignItems: "center", justifyContent: "center" },
+
+  skeleton: { gap: 12, padding: 0 },
   srOnly: {
     position: "absolute",
     width: 1,

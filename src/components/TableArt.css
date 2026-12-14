@@ -1,0 +1,66 @@
+/* A mesa como desenho, na abertura (TableArt): tudo em cqw, a largura do pano. */
+.day-table-cloth {
+  container-type: inline-size;
+  position: relative;
+  aspect-ratio: 390 / 372;
+}
+/* No celular o pano encosta nas bordas da tela. */
+@media (max-width: 800px) {
+  .day-table-cloth {
+    margin-inline: -16px;
+  }
+}
+.day-plate {
+  position: absolute;
+  top: 6.7cqw;
+  left: 3.6cqw;
+  width: 80cqw;
+  height: 80cqw;
+  border-radius: 50%;
+  background: var(--wf-mesa-plate);
+  /* Sombra chapada, como louça sob a luz da janela: nada de brilho nem borrão. */
+  box-shadow: 0 2.6cqw 0 var(--shade);
+}
+.day-plate-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+.day-food {
+  --art: 11.8cqw;
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: max(44px, 13.4cqw);
+  height: max(44px, 13.4cqw);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.day-cup {
+  position: absolute;
+  right: 3.1cqw;
+  bottom: 4.6cqw;
+  width: 29.7cqw;
+  height: 29.7cqw;
+  overflow: hidden;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--wf-mesa-water) 20%, var(--wf-mesa-plate));
+  box-shadow: 0 1.8cqw 0 var(--shade);
+}
+/* A borda branca do copo fica por cima da água. */
+.day-cup::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.6cqw solid var(--wf-mesa-plate);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.day-cup i {
+  position: absolute;
+  inset: 1.4cqw;
+  /* Quase um círculo: a borda da água nunca é reta. */
+  border-radius: 47% 53% 51% 49% / 52% 48% 53% 47%;
+  background: var(--wf-mesa-water);
+}

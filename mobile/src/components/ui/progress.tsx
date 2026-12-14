@@ -1,14 +1,10 @@
-import { LinearGradient } from "expo-linear-gradient";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { horizontal } from "@/theme/tokens";
 
 type Props = {
   percent: number | null;
-  /** Padrão: esmeralda. */
+  /** Padrão: tinta. */
   color?: string;
-  /** Gradiente horizontal no preenchimento (ex.: gradients.kcal). */
-  gradient?: readonly [string, string, ...string[]];
   /** Padrão: a linha suave do tema. */
   trackColor?: string;
   height?: number;
@@ -22,9 +18,8 @@ type Props = {
 export function ProgressBar({
   percent,
   color,
-  gradient,
   trackColor,
-  height = 8,
+  height = 6,
   inset = 0,
   accessibilityLabel,
   style,
@@ -40,21 +35,12 @@ export function ProgressBar({
       accessibilityValue={{ min: 0, max: 100, now: Math.round(value) }}
       style={[
         styles.track,
-        { height, backgroundColor: trackColor ?? colors.hairline, padding: inset },
+        { height, backgroundColor: trackColor ?? colors.borderSoft, padding: inset },
         style,
       ]}
     >
       {value > 0 &&
-        (gradient ? (
-          <LinearGradient
-            colors={gradient}
-            start={horizontal.start}
-            end={horizontal.end}
-            style={[styles.fill, { width }]}
-          />
-        ) : (
-          <View style={[styles.fill, { width, backgroundColor: color ?? colors.emerald }]} />
-        ))}
+        <View style={[styles.fill, { width, backgroundColor: color ?? colors.text }]} />}
     </View>
   );
 }

@@ -1,8 +1,9 @@
+// Primeiro: escolhe o banco de testes antes de qualquer módulo do servidor.
+import { dbSkip } from "./test-db";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
-import { config } from "dotenv";
 import express from "express";
 import type pg from "pg";
 import { createPool, databaseTarget, withClient } from "../server/db/client";
@@ -20,8 +21,7 @@ import { registerSync } from "../server/sync";
 import { initialState } from "../src/lib/domain";
 import type { AppState } from "../src/types";
 
-config({ path: ".env.local", quiet: true });
-const skip = process.env.DATABASE_URL ? false : "DATABASE_URL não definida";
+const skip = dbSkip;
 
 /** Domínio reservado (RFC 2606): nenhum e-mail de teste existe de verdade. */
 const DOMAIN = "teste-webfit.invalid";
@@ -213,7 +213,8 @@ test("cópia no servidor por conta: só a própria, nunca a de outra pessoa", { 
     const put = (who: { token: string }, state: AppState) =>
       server.call("/api/sync", { method: "PUT", token: who.token, from: null, body: state });
 
-    assert.equal((await put(ana, stateOf(ana.id))).status, 200);
+    const anaState = stateOf(ana.id);
+    assert.equal((await put(ana, anaState)).status, 200);
     // Gravar, ler ou apagar com o id de outra conta: recusado, e nada muda na cópia dela.
     assert.equal((await put(bia, stateOf(ana.id, 9))).status, 403);
     assert.equal((await server.call(`/api/sync/status?userId=${ana.id}`, { token: bia.token })).status, 403);
@@ -221,7 +222,7 @@ test("cópia no servidor por conta: só a própria, nunca a de outra pessoa", { 
     const erase = await server.call(`/api/sync?userId=${ana.id}`, { method: "DELETE", token: bia.token, from: null });
     assert.equal(erase.status, 403);
     const own = await server.call(`/api/sync/status?userId=${ana.id}`, { token: ana.token });
-    assert.deepEqual(own.data, { configured: true, revision: 1 });
+    assert.deepEqual(own.data, { configured: true, revision: 1, updatedAt: anaState.updatedAt });
     // Sem sessão, nem a situação.
     assert.equal((await server.call(`/api/sync/status?userId=${ana.id}`)).status, 401);
   } finally {

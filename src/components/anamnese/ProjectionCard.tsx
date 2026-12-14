@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { ShieldCheck, TrendingDown, TrendingUp } from "lucide-react";
+import { ShieldCheck, TrendingDown, TrendingUp } from "../icons";
 import {
   monthShort,
   monthWindow,
@@ -56,7 +56,6 @@ function ProjectionChart({
   fromMonth: string;
   toMonth: string;
 }) {
-  const id = useId().replace(/:/g, "");
   const start = dayNumber(today);
   const span = Math.max(1, dayNumber(monthEnd(toMonth)) - start);
   const x = (date: string) =>
@@ -69,7 +68,6 @@ function ProjectionChart({
   const fast = `M ${LEFT} ${yStart} ${ease(LEFT, yStart, xFast, yGoal)}`;
   const wedge = `${fast} L ${xEnd} ${yGoal} C ${LEFT + (xEnd - LEFT) * 0.55} ${yGoal} ${LEFT + (xEnd - LEFT) * 0.45} ${yStart} ${LEFT} ${yStart} Z`;
   const line = `M ${LEFT} ${yStart} C ${LEFT + (xEnd - LEFT) * 0.35} ${yStart} ${xFast + (xEnd - xFast) * 0.15} ${yGoal} ${xEnd} ${yGoal}`;
-  const fadeAt = Math.min(1, Math.max(0, (xFast - LEFT) / (xEnd - LEFT)));
   const labels: { key: string; x: number; text: string; isWindow: boolean }[] = [];
   let lastX = LEFT;
   for (let month = nextMonth(today.slice(0, 7)); month <= toMonth; month = nextMonth(month)) {
@@ -86,36 +84,17 @@ function ProjectionChart({
       aria-hidden="true"
       focusable="false"
     >
-      <defs>
-        <linearGradient id={`${id}-band`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" className="projection-band-top" />
-          <stop offset="1" className="projection-band-bottom" />
-        </linearGradient>
-        <linearGradient
-          id={`${id}-line`}
-          gradientUnits="userSpaceOnUse"
-          x1={LEFT}
-          y1="0"
-          x2={xEnd}
-          y2="0"
-        >
-          <stop offset="0" className="projection-line-start" />
-          <stop offset={fadeAt} className="projection-line-mid" />
-          <stop offset="1" className="projection-line-end" />
-        </linearGradient>
-      </defs>
       <rect
         className="projection-band"
         x={xFast}
         y={bandTop}
         width={xEnd - xFast}
         height={Math.abs(yGoal - bandTop)}
-        fill={`url(#${id}-band)`}
       />
       <line className="projection-window" x1={xFast} y1={bandTop} x2={xFast} y2={AXIS_Y - 14} />
       <path className="projection-wedge" d={wedge} />
       <line className="projection-goal" x1={LEFT} y1={yGoal} x2={xEnd} y2={yGoal} />
-      <path className="projection-line" d={line} stroke={`url(#${id}-line)`} />
+      <path className="projection-line" d={line} />
       <circle className="projection-start" cx={LEFT} cy={yStart} r="6" />
       <text className="projection-value" x={LEFT + 12} y={yStart - 10}>
         {fmtNumber(current, 1)} kg

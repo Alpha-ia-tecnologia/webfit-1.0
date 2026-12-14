@@ -221,7 +221,7 @@ async function noSideScroll(page) {
 }
 
 const PILL_SUFFIX = " — alterar tipo, data ou horário";
-const pill = (page) => page.getByRole("button", { name: /^(Café da manhã|Almoço|Lanche|Jantar|Ceia), (Hoje|Ontem|\d{2}\/\d{2}), \d{2}:\d{2} — alterar tipo, data ou horário$/ });
+const pill = (page) => page.getByRole("button", { name: /^(Café da manhã|Lanche da manhã|Almoço|Lanche da tarde|Lanche|Jantar|Ceia), (Hoje|Ontem|\d{2}\/\d{2}), \d{2}:\d{2} — alterar tipo, data ou horário$/ });
 /** "Refeição registrada: Almoço, hoje às 12:30." a partir da pílula (dia de hoje). */
 async function loggedMessage(page) {
   const [, category, time] = /^(.+), Hoje, (\d{2}:\d{2}) — /.exec((await pill(page).getAttribute("aria-label")) ?? "") ?? [];
@@ -320,12 +320,12 @@ async function noKcal(page, where) {
   });
 
   // Conceito 02: a linha fechada diz o preparo no nome ("Arroz integral, cozido"); os preparos aparecem na bandeja.
-  await check('390 busca "arroz": "Arroz integral, cozido" com o trecho em negrito e a porção numa linha', async () => {
+  await check('390 busca "arroz": "Arroz integral, cozido" sem negrito e com a porção numa linha', async () => {
     await search(page, "arroz");
     const title = page.getByRole("heading", { name: "Arroz integral, cozido", exact: true }).first();
     await expect(title).toBeVisible();
-    const bold = await title.evaluate((el) => [...el.querySelectorAll("*")].filter((c) => getComputedStyle(c).fontFamily.includes("ExtraBold")).map((c) => c.textContent).join("|"));
-    if (bold !== "Arroz") throw Error(`negrito: ${bold}`);
+    const heavy = await title.evaluate((el) => [el, ...el.querySelectorAll("*")].filter((c) => /Bold/.test(getComputedStyle(c).fontFamily) || Number(getComputedStyle(c).fontWeight) > 400).length);
+    if (heavy) throw Error(`${heavy} trechos em negrito`);
     await expect(page.getByRole("group", { name: "Preparo de Arroz integral", exact: true })).toHaveCount(0);
     await expect(page.getByText("4 col. de sopa ≈ 100 g", { exact: true }).first()).toBeVisible();
   });
@@ -334,7 +334,7 @@ async function noKcal(page, where) {
     await expect(page.getByRole("heading", { name: "Tabela TACO", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Tabela TACO", exact: true }).locator("xpath=..")).toContainText(/\d+ resultados?$/);
     await expect(page.getByRole("heading", { name: "Arroz branco (tipo 1), cozido", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Sobre a Tabela TACO e as medidas caseiras", exact: true }).click();
+    await page.getByRole("button", { name: "Sobre as tabelas de alimentos e as medidas caseiras", exact: true }).click();
     await expect(page.getByRole("heading", { name: "De onde vêm os valores", exact: true })).toBeVisible();
     await expect(page.getByText("TACO · NEPA/UNICAMP, 4ª edição (2011)", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Fechar", exact: true }).click();
@@ -410,8 +410,8 @@ async function noKcal(page, where) {
     await expect(page.getByRole("heading", { name: "Feijoada", exact: true }).first()).toBeVisible();
     await expect(page.getByText(PARTIAL, { exact: true })).toHaveCount(0);
   });
-  await check('390 busca "cafe com leite": aviso de resultados parciais acima da lista', async () => {
-    await search(page, "cafe com leite");
+  await check('390 busca "cafe com canela": aviso de resultados parciais acima da lista', async () => {
+    await search(page, "cafe com canela");
     const hint = page.getByText(PARTIAL, { exact: true });
     await expect(hint).toBeVisible();
     const [note, first] = [await hint.boundingBox(), await page.getByRole("button", { name: /^Adicionar / }).first().boundingBox()];
@@ -463,7 +463,7 @@ async function noKcal(page, where) {
     await grams(page, ARROZ).fill("0");
     await save(page).click();
     await expect(tray(page).getByText(ZERO_PORTION, { exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Meu diário", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Diário", exact: true })).toHaveCount(0);
     await shoot(page, "390-plate-tray-error.png", false);
     await grams(page, ARROZ).fill("150");
     await expect(page.getByText(ZERO_PORTION, { exact: true })).toHaveCount(0);
@@ -489,9 +489,9 @@ async function noKcal(page, where) {
   await check("390: sem rolagem lateral (prato e bandeja)", () => noSideScroll(page));
   await check('390 salvar refeição: vai para o diário no dia da refeição, com "Refeição salva."', async () => {
     await save(page).click();
-    await expect(page.getByRole("heading", { name: "Meu diário", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Diário", exact: true })).toBeVisible();
     await expect(page.getByText("Refeição salva.", { exact: true })).toBeVisible();
-    // O Diário mostra a data longa acima do título (como o web): "Quinta, 24 de setembro".
+    // Noutro dia, o Diário mostra a data longa ao lado do título (como o web): "Quinta, 24 de setembro".
     await expect(page.getByText(longDate(pillDay), { exact: true })).toBeVisible();
   });
   await check("390 fluxo principal: sem erros de página nem de console", async () => {
@@ -578,7 +578,7 @@ async function noKcal(page, where) {
   await check('pratos: "+" com o prato vazio registra e abre o diário', async () => {
     const message = await loggedMessage(page);
     await page.getByRole("button", { name: `Registrar Jantar de ${yesterday} agora`, exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Meu diário", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Diário", exact: true })).toBeVisible();
     await expect(page.getByText(message, { exact: true })).toBeVisible();
   });
   await check("registrar agora: sem erros de página nem de console", async () => {
@@ -614,7 +614,7 @@ async function noKcal(page, where) {
   });
   await check('desfazer depois de sair da tela: "Não dá mais para desfazer depois de sair da tela…"', async () => {
     await page.getByRole("button", { name: "Voltar", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Meu diário", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Diário", exact: true })).toBeVisible();
     await undo(page, "Item removido do prato: Barra teste.");
     await expect(page.getByText("Não dá mais para desfazer depois de sair da tela. Se quiser, adicione o alimento de novo.", { exact: true })).toBeVisible();
   });

@@ -426,6 +426,12 @@ export interface DoseTimeline {
 }
 type OpenSpan = Omit<DoseSpan, "key" | "end"> & { step: string };
 
+/** Dose aplicada num dia ("2,50 mg"); null sem aplicação registrada. */
+export function doseOn({ spans, applications }: DoseTimeline, date: string): string | null {
+  if (!applications.some((a) => a.date === date)) return null;
+  return spans.find((span) => span.from <= date && date <= span.lastDate)?.label ?? null;
+}
+
 /** Degraus contínuos (cronológicos, data ≤ today). Novo degrau quando a chave muda OU o intervalo entre aplicações
  *  seguidas passa de recipeFreshDays(perMonth) (pausa longa). Sem aplicações → null. Nenhum nível estimado. */
 export function doseTimeline(
@@ -482,17 +488,6 @@ function spanPeriod(span: DoseSpan, today: string, range: (from: string, to: str
   return range(fmtDayMonth(span.from), fmtDayMonth(span.lastDate));
 }
 const applicationsText = (count: number) => plural(count, "aplicação", "aplicações");
-
-/** "Doses registradas no período: Tirzepatida 2,50 mg de 6 ago a 27 ago (4 aplicações); Tirzepatida 5,00 mg desde 3 set (4 aplicações)". */
-export function doseTimelineAria(spans: readonly DoseSpan[], today: string): string {
-  const head = "Doses registradas no período:";
-  if (!spans.length) return `${head} nenhuma aplicação`;
-  const parts = spans.map(
-    (s) =>
-      `${s.medication} ${s.label} ${spanPeriod(s, today, (a, b) => `de ${a} a ${b}`)} (${applicationsText(s.count)})`,
-  );
-  return `${head} ${parts.join("; ")}`;
-}
 
 export const DOSE_OVERLAY_NOTE =
   "Registro informativo: o peso varia por muitos motivos, e a dose é decidida com quem prescreveu.";

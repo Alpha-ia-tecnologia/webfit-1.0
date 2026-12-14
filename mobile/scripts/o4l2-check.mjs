@@ -1,12 +1,12 @@
 // Verificação da Onda 4 · Lote 2 (Evolução e semana) no export web do app, a 390 px (e 360/320 onde indicado):
-// destaques calculados nos mini gráficos e "Como calculamos" (EVOL-06), bem-estar e sono com leitura cruzada
-// (EVOL-07), o cartão "Sua semana" no Hoje (só às segundas, dispensável neste aparelho) e na Evolução, os stories
+// o número do dia, a média do período e "Como calculamos" (EVOL-06), bem-estar e sono com leitura cruzada
+// (EVOL-07), o atalho "Semana" no Hoje (só às segundas) e na Evolução, os stories
 // de 5 partes e o compartilhamento do resumo em texto (EVOL-05 + SIS-13). Só o export web pode ser testado aqui.
 // Uso (na pasta mobile; nunca junto com outra verificação na mesma porta):
 //   node node_modules/expo/bin/cli export --platform web --output-dir dist/o4l2
 //   node --import tsx scripts/o4l2-check.mjs dist/o4l2 [pasta-das-fotos]
 import { createServer } from "node:http";
-import { readFileSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { readFileSync, existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -14,10 +14,11 @@ import { chromium, expect as baseExpect } from "@playwright/test";
 import { weekdayOf } from "../../src/lib/dates.ts";
 import { localDate, mealTotals, shiftDate } from "../../src/lib/domain.ts";
 import { fmtShortDate } from "../../src/lib/format.ts";
-import { RECAP_DISMISS_KEY, lastCompleteWeek } from "../../src/lib/week-recap.ts";
+import { lastCompleteWeek } from "../../src/lib/week-recap.ts";
 import { diarySchema, stateSchema } from "../../src/types.ts";
 import { stateFixture } from "../../tests/fixtures.ts";
 import { EVOLUCAO_TITLE } from "../../src/lib/copy.ts";
+import { openRest } from "./home-nav.mjs";
 
 const target = path.resolve(process.argv[2] ?? "dist/o4l2");
 const shots = path.resolve(process.argv[3] ?? path.join(target, "..", "o4l2-shots"));
@@ -192,12 +193,11 @@ let seeds = 0;
  * Abre o app com o estado (e linhas extras da chave-valor) no SQLite do navegador e vai para a rota pedida.
  * `clock` fixa a data da página (o app lê a data local); `initScript` roda antes do app em cada página.
  */
-async function open(state, { width = 390, route = "/", ready, reducedMotion, clock, kv = [], initScript } = {}) {
+async function open(state, { width = 390, route = "/", ready, reducedMotion, clock, initScript } = {}) {
   const seedFile = path.join(seedsDir, `seed-${++seeds}.sqlite`);
   const db = new DatabaseSync(seedFile);
   db.exec("DROP TABLE IF EXISTS storage; CREATE TABLE storage (key TEXT PRIMARY KEY NOT NULL, value TEXT); PRAGMA user_version=1;");
   db.prepare("INSERT INTO storage VALUES (?, ?)").run("webfit-personal-v1", JSON.stringify(state));
-  for (const [key, value] of kv) db.prepare("INSERT INTO storage VALUES (?, ?)").run(key, value);
   db.close();
   const context = await browser.newContext({ viewport: { width, height: 844 }, reducedMotion });
   if (initScript) await context.addInitScript(initScript);
@@ -233,29 +233,9 @@ async function open(state, { width = 390, route = "/", ready, reducedMotion, clo
   await page.waitForTimeout(600);
   return { page, context, errors };
 }
-/** Semana do Hoje: segunda a domingo ("Esta semana", conceito 01). */
-const hojeReady = (page) => page.getByRole("group", { name: "Esta semana" });
+/** A faixa de dias do Hoje: os últimos 7. */
+const hojeReady = (page) => page.getByTestId("one-stage");
 const evolucaoReady = (page) => page.getByRole("heading", { name: EVOLUCAO_TITLE, exact: true });
-
-/** Lê uma chave da chave-valor do app no SQLite do navegador (sai da tela: use no fim de um bloco). */
-async function readKv(page, key, name) {
-  await page.goto(url + "/__blank");
-  const bytes = await page.evaluate(async () => {
-    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle("expo-sqlite");
-    for await (const handle of dir.values()) {
-      if (handle.kind !== "file") continue;
-      const content = new Uint8Array(await (await handle.getFile()).arrayBuffer());
-      if (new TextDecoder().decode(content.slice(0, 512)).split("\0")[0].endsWith("/ExpoSQLiteStorage")) return [...content.slice(4096)];
-    }
-    throw Error("SQLite ausente");
-  });
-  const file = path.join(seedsDir, `${name}.sqlite`);
-  writeFileSync(file, Buffer.from(bytes));
-  const db = new DatabaseSync(file);
-  const row = db.prepare("SELECT value FROM storage WHERE key=?").get(key);
-  db.close();
-  return row?.value ?? null;
-}
 
 /** Sem rolagem lateral: nenhum elemento visível passa da janela. */
 async function noSideScroll(page) {
@@ -307,10 +287,10 @@ async function shoot(page, file, locator) {
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const heading = (page, name) => page.getByRole("heading", { name, exact: true });
 const part = (page, n, title) => page.getByRole("group", { name: `${n} de 5: ${title}`, exact: true });
-const recapCard = (page) => page.getByTestId("week-recap");
-/** "Ver sua semana": o botão do cartão do Hoje ou a linha da Evolução ("Ver sua semana, <semana>"). */
+/** O atalho "Semana" do Hoje, só às segundas. */
+const recapTool = (page) => page.getByTestId("tool-week");
+/** "Ver sua semana, <semana>": o atalho do Hoje e o ícone da Evolução. */
 const weekButton = (page) => page.getByRole("button", { name: /^Ver sua semana/ });
-const tiles = (page) => recapCard(page).getByRole("list", { name: "Resumo da semana", exact: true }).getByRole("listitem");
 const noErrors = (errors) => {
   if (errors.length) throw Error(errors.join(" | "));
 };
@@ -327,67 +307,52 @@ async function swipe(page, locator, dx) {
 }
 /** Texto da parte à vista dos stories. */
 const storyText = (page) => page.getByTestId("story-slide").innerText();
-/** Abre a folha de detalhes de um mini gráfico (ou da linha "Proteína") e devolve o cartão dela. */
-async function openSeries(page, name, testId) {
-  await page.getByRole("button", { name, exact: typeof name === "string" }).click();
-  const card = page.getByTestId(testId);
-  await expect(card).toBeVisible();
-  return card;
+/** Volta o gráfico ao dia de hoje. */
+async function chartEnd(page, name) {
+  const chart = page.getByRole("slider", { name: `${name}: escolha o dia`, exact: true });
+  await chart.focus();
+  await chart.press("End");
 }
-/** Fecha a folha aberta (`title`) pelo "Fechar" do cabeçalho. */
-async function closeSheet(page, title) {
-  await expect(heading(page, title).first()).toBeVisible();
-  await button(page, "Fechar").click();
-  await expect(button(page, "Fechar")).toHaveCount(0);
-}
-/** As pílulas de destaque não passam da borda do cartão. */
-async function chipsInside(card, id) {
-  const box = await card.boundingBox();
-  for (const chip of await card.getByRole("listitem").all()) {
-    const c = await chip.boundingBox();
-    if (c.x < box.x || c.x + c.width > box.x + box.width + 0.5)
-      throw Error(`${id}: pílula ${c.x.toFixed(1)}..${(c.x + c.width).toFixed(1)} fora de ${box.x.toFixed(1)}..${(box.x + box.width).toFixed(1)}`);
-  }
+/** Evolução: troca o assunto do gráfico e mostra a última semana. */
+async function showWeek(page, name) {
+  await button(page, name).click();
+  await button(page, "Últimos 7 dias").click();
 }
 
-// ---------- (a) Destaques nos mini gráficos e "Como calculamos" ----------
+// ---------- (a) O número do dia, a média e "Como calculamos" ----------
 {
   const { page, context, errors } = await open(insightsState(), { route: "/evolucao", ready: evolucaoReady });
-  // Conceito 09: o mini gráfico mostra a média e "média/dia · meta …"; os destaques (EVOL-06) ficam na folha de detalhes.
-  await check('(a) mini gráficos: "média/dia" com a meta; sem pílulas na tela', async () => {
-    await expect(page.getByTestId("mini-water")).toContainText("média/dia · meta");
-    await expect(page.getByTestId("mini-food")).toContainText("média/dia · meta");
-    await expect(page.getByTestId("mini-grid").getByRole("listitem")).toHaveCount(0);
+  const value = page.getByTestId("stage-value");
+  const read = page.getByTestId("stage-read");
+  await check("(a) Água nos últimos 7 dias: hoje, a meta, a média e sete barras", async () => {
+    await showWeek(page, "Água");
+    await expect(value).toHaveText("1,75");
+    await expect(read).toContainText("de 2");
+    await expect(page.getByTestId("stage-aside")).toHaveText("média 1,88");
+    await expect(page.getByTestId("stage-bar")).toHaveCount(7);
   });
-  await check('(a) folha Água: "94% da meta" e "6 de 7 dias" em "Destaques de Água"; unidade "L/dia"', async () => {
-    const card = await openSeries(page, "Água: ver detalhes", "series-water");
-    const list = card.getByRole("list", { name: "Destaques de Água", exact: true });
-    await expect(list).toContainText("94% da meta");
-    await expect(list).toContainText("6 de 7 dias");
-    await expect(list.getByRole("listitem")).toHaveCount(2);
-    await expect(card).toContainText("L/dia");
-    await expect(card).not.toContainText("média/dia");
-    await chipsInside(card, "series-water");
-    await closeSheet(page, "Água");
+  await check("(a) dia sem registro: travessão, sem contar como zero na média", async () => {
+    const chart = page.getByRole("slider", { name: "Água: escolha o dia", exact: true });
+    await chart.focus();
+    for (let i = 0; i < 4; i++) await chart.press("ArrowLeft");
+    await expect(value).toHaveText("—");
+    await expect(read).toContainText("sem registro");
+    await expect(page.getByTestId("stage-aside")).toHaveText("média 1,88");
   });
-  await check('(a) folhas Calorias ("kcal/dia" e os destaques) e Proteína ("Referência ")', async () => {
-    const food = await openSeries(page, "Calorias: ver detalhes", "series-food");
-    await expect(food).toContainText("kcal/dia");
-    await expect(food.getByRole("list", { name: "Destaques de Calorias", exact: true })).toContainText("6 de 7 dias");
-    await chipsInside(food, "series-food");
-    await closeSheet(page, "Calorias");
-    const protein = await openSeries(page, /^Proteína, /, "series-protein");
-    await expect(protein).toContainText("Referência ");
-    await chipsInside(protein, "series-protein");
-    await closeSheet(page, "Proteína");
+  await check("(a) Calorias com a meta e Proteína com a faixa de referência", async () => {
+    await button(page, "Calorias").click();
+    await chartEnd(page, "Calorias");
+    await expect(read).toContainText("kcal");
+    await expect(read).toContainText(/de [\d.]+/);
+    await button(page, "Proteína").click();
+    await expect(read).toContainText(/\d+–\d+/);
   });
-  await shoot(page, "390-mini-destaques.png", page.getByTestId("mini-grid"));
-  await check('(a) "Como calculamos" (44 px) abre a folha com a frase que saiu da consistência', async () => {
+  await shoot(page, "390-proteina.png", page.getByTestId("evol-stage"));
+  await check('(a) "Como calculamos" (44 px) abre a folha com as regras das médias e dos dias com registro', async () => {
     await touch44(button(page, "Como calculamos"), "Como calculamos");
-    await expect(page.getByTestId("consistency-card")).not.toContainText(MOVED);
     await button(page, "Como calculamos").click();
     await expect(heading(page, "Como calculamos")).toBeVisible();
-    for (const title of ["Médias", "Porcentagem da meta", "Dias com registro", "Peso de tendência", "Bem-estar e sono", "Sua semana"])
+    for (const title of ["Médias", "Dias com registro", "Peso de tendência", "Bem-estar e sono", "Sua semana"])
       await expect(heading(page, title).last()).toBeVisible();
     await expect(page.getByText(MOVED, { exact: true })).toBeVisible();
     await noSideScroll(page);
@@ -402,30 +367,29 @@ async function chipsInside(card, id) {
 }
 {
   const { page, context, errors } = await open(insightsState({ hideCalories: true }), { route: "/evolucao", ready: evolucaoReady });
-  await check("(a) calorias ocultas: mini gráficos e folha sem kcal nem calorias", async () => {
-    const grid = await page.getByTestId("mini-grid").innerText();
-    if (/kcal|calori/i.test(grid)) throw Error(grid);
+  await check("(a) calorias ocultas: Refeições no lugar de Calorias; tela e folha sem kcal", async () => {
+    await button(page, "Refeições").click();
+    await expect(button(page, "Calorias")).toHaveCount(0);
+    const screen = await page.locator("body").innerText();
+    if (/kcal|calori/i.test(screen)) throw Error(screen);
     await button(page, "Como calculamos").click();
     const sheet = await heading(page, "Como calculamos").locator("xpath=../..").innerText();
     if (/kcal|calori/i.test(sheet)) throw Error(sheet);
-    await expect(heading(page, "Porcentagem da meta de água")).toBeVisible();
+    await expect(heading(page, "Dias com registro")).toBeVisible();
   });
   await check("(a) calorias ocultas: sem erros de página", async () => noErrors(errors));
   await context.close();
 }
 {
   const { page, context, errors } = await open(insightsState({ eatingDisorder: "sim" }), { route: "/evolucao", ready: evolucaoReady });
-  await check('(a) perfil calmo: Calorias sem meta nem "% da meta"; sem Proteína; "Como calculamos" sem peso, ritmo e proteína', async () => {
-    await expect(page.getByTestId("mini-food")).toContainText("média/dia");
-    await expect(page.getByTestId("mini-food")).not.toContainText("meta");
-    await expect(page.getByRole("button", { name: /^Proteína/ })).toHaveCount(0);
-    const food = await openSeries(page, "Calorias: ver detalhes", "series-food");
-    await expect(food).toContainText("6 de 7 dias");
-    await expect(food).not.toContainText("% da meta");
-    await closeSheet(page, "Calorias");
-    const water = await openSeries(page, "Água: ver detalhes", "series-water");
-    await expect(water).toContainText("94% da meta");
-    await closeSheet(page, "Água");
+  await check('(a) perfil calmo: Calorias sem meta; água com a dela; sem Proteína; "Como calculamos" sem peso, ritmo e proteína', async () => {
+    const read = page.getByTestId("stage-read");
+    await expect(button(page, "Proteína")).toHaveCount(0);
+    await button(page, "Calorias").click();
+    await expect(read).toContainText("kcal");
+    await expect(read).not.toContainText(/de \d/);
+    await button(page, "Água").click();
+    await expect(read).toContainText("de 2");
     await button(page, "Como calculamos").click();
     await expect(heading(page, "Como calculamos")).toBeVisible();
     for (const title of ["Peso de tendência", "Ritmo", "Proteína"]) await expect(heading(page, title)).toHaveCount(0);
@@ -439,10 +403,10 @@ async function chipsInside(card, id) {
   const { page, context, errors } = await open(wellbeingState(), { route: "/evolucao", ready: evolucaoReady });
   const card = page.getByTestId("wellbeing-card");
   const week = card.getByRole("list", { name: "Bem-estar e sono dos últimos 7 dias", exact: true });
-  await check('(b) "Bem-estar e sono" em "Mais da sua evolução" (humor da semana) abre a folha com o cartão', async () => {
+  await check('(b) "Humor e sono" abre a folha com o cartão', async () => {
     await expect(card).toHaveCount(0);
-    await page.getByRole("button", { name: /^Bem-estar e sono, Humor em 6 de 7 dias/ }).click();
-    await expect(heading(page, "Bem-estar e sono").first()).toBeVisible();
+    await button(page, "Humor e sono").click();
+    await expect(heading(page, "Humor e sono")).toBeVisible();
     await expect(card).toBeVisible();
   });
   await check("(b) 7 dias com rótulos por dia; hoje com aria-current", async () => {
@@ -481,7 +445,7 @@ for (const width of [360, 320]) {
   const { page, context, errors } = await open(wellbeingState(), { width, route: "/evolucao", ready: evolucaoReady });
   await check(`(b) ${width} px: bem-estar sem rolagem lateral e texto de 12 px ou mais`, async () => {
     await touch44(button(page, "Como calculamos"), "Como calculamos");
-    await page.getByRole("button", { name: /^Bem-estar e sono, / }).click();
+    await button(page, "Humor e sono").click();
     await page.getByTestId("wellbeing-card").scrollIntoViewIfNeeded();
     await noSideScroll(page);
     const small = await smallestText(page, '[data-testid="wellbeing-card"]');
@@ -494,7 +458,7 @@ for (const width of [360, 320]) {
 {
   const { page, context, errors } = await open(wellbeingState(true), { route: "/evolucao", ready: evolucaoReady });
   await check('(b) vazio: "Registrar bem-estar" abre a folha de bem-estar', async () => {
-    await page.getByRole("button", { name: /^Bem-estar e sono/ }).click();
+    await button(page, "Humor e sono").click();
     const card = page.getByTestId("wellbeing-card");
     await expect(card).toContainText("Registre como você está para ver o humor e o sono aqui.");
     await expect(card.getByRole("list")).toHaveCount(0);
@@ -506,61 +470,29 @@ for (const width of [360, 320]) {
   await context.close();
 }
 
-// ---------- (c) Hoje às segundas: cartão, dispensar e "Desfazer" ----------
+// ---------- (c) Hoje às segundas: o atalho "Semana" ----------
 {
   const { page, context, errors } = await open(recapState(), { clock: AT_MONDAY });
-  await check('(c) segunda: "Sua semana" no Hoje com 4 blocos (6 de 7, 73,0 kg, −0,7 kg, 1,8 L/dia, Bem)', async () => {
-    await expect(recapCard(page)).toBeVisible();
-    await expect(recapCard(page)).toContainText(`Sua semana ${lastCompleteWeek(MONDAY).label}`);
-    await expect(tiles(page)).toHaveCount(4);
-    for (const text of ["6 de 7", "73,0 kg", "−0,7 kg na semana", "1,8 L/dia", "Bem", "Sono 6,8 h"]) await expect(recapCard(page)).toContainText(text);
-    const content = await recapCard(page).innerText();
-    if (/kcal|calori/i.test(content)) throw Error(content);
+  await check('(c) segunda: "Semana" é o primeiro atalho do Hoje, com o período no nome', async () => {
+    const { label } = lastCompleteWeek(MONDAY);
+    await openRest(page);
+    await expect(page.getByTestId("home-tools").getByRole("button").first()).toHaveAttribute("data-testid", "tool-week");
+    await expect(recapTool(page)).toHaveText("Semana");
+    await expect(recapTool(page)).toHaveAttribute("aria-label", `Ver sua semana, ${label}`);
+    await touch44(recapTool(page), "Semana");
   });
-  await shoot(page, "390-hoje-semana.png", recapCard(page));
-  await check('(c) "Dispensar resumo da semana" (44 px) some com o cartão; "Desfazer" traz de volta', async () => {
-    await touch44(button(page, "Dispensar resumo da semana"), "Dispensar resumo da semana");
-    await touch44(weekButton(page), "Ver sua semana");
-    await button(page, "Dispensar resumo da semana").click();
-    await expect(recapCard(page)).toHaveCount(0);
-    const toast = page.getByTestId("toast-info");
-    await expect(toast).toContainText("Resumo da semana dispensado.");
-    await toast.getByRole("button", { name: "Desfazer", exact: true }).click();
-    await expect(recapCard(page)).toBeVisible();
-  });
-  await check("(c) dispensado de novo: continua fora depois de recarregar; chave local = início da semana", async () => {
-    await button(page, "Dispensar resumo da semana").click();
-    await expect(recapCard(page)).toHaveCount(0);
-    await page.waitForTimeout(1000);
-    await page.reload();
-    await expect(hojeReady(page)).toBeVisible({ timeout: 30000 });
-    await page.waitForTimeout(1500);
-    await expect(recapCard(page)).toHaveCount(0);
-    const value = await readKv(page, RECAP_DISMISS_KEY, "dispensa");
-    if (value !== W(0)) throw Error(`chave ${value} (esperado ${W(0)})`);
-  });
+  await shoot(page, "390-hoje-semana.png", page.getByTestId("home-tools"));
   await check("(c) sem erros de página", async () => noErrors(errors));
   await context.close();
 }
 {
-  const { page, context, errors } = await open(recapState(), { clock: AT_MONDAY, kv: [[RECAP_DISMISS_KEY, W(0)]] });
-  await check("(c) semana já dispensada neste aparelho: sem cartão no Hoje", async () => {
-    await page.waitForTimeout(1200);
-    await expect(recapCard(page)).toHaveCount(0);
-  });
-  await check("(c) dispensada: sem erros de página", async () => noErrors(errors));
-  await context.close();
-}
-{
   const { page, context, errors } = await open(recapState(), { clock: AT_TUESDAY });
-  await check('(c) terça: sem cartão no Hoje; a Evolução mantém a linha "Sua semana" sem dispensar', async () => {
-    await page.waitForTimeout(1200);
-    await expect(recapCard(page)).toHaveCount(0);
+  await check('(c) terça: sem o atalho no Hoje; a Evolução mantém "Semana"', async () => {
+    await openRest(page);
+    await expect(recapTool(page)).toHaveCount(0);
     await page.goto(url + "/evolucao");
     await expect(evolucaoReady(page)).toBeVisible({ timeout: 30000 });
-    await expect(recapCard(page)).toBeVisible();
     await expect(page.getByRole("button", { name: /^Ver sua semana, / })).toBeVisible();
-    await expect(button(page, "Dispensar resumo da semana")).toHaveCount(0);
   });
   await check("(c) terça: sem erros de página", async () => noErrors(errors));
   await context.close();
@@ -569,7 +501,7 @@ for (const width of [360, 320]) {
 // ---------- (d) Stories ----------
 {
   const { page, context, errors } = await open(recapState(), { route: "/evolucao", ready: evolucaoReady, clock: AT_MONDAY, reducedMotion: "reduce" });
-  await check('(d) movimento reduzido: a linha "Ver sua semana" abre "Sua semana" na parte 1, sem pausar', async () => {
+  await check('(d) movimento reduzido: "Semana" abre "Sua semana" na parte 1, sem pausar', async () => {
     await page.getByRole("button", { name: /^Ver sua semana, / }).click();
     await expect(heading(page, "Sua semana")).toBeVisible();
     await expect(part(page, 1, "Sua semana")).toBeVisible();
@@ -693,12 +625,11 @@ async function openShare(page) {
 
 // ---------- (f) Perfil calmo ----------
 {
-  // Os blocos da semana ficam no cartão do Hoje (segunda); na Evolução, "Sua semana" é uma linha.
   const { page, context, errors } = await open(recapState({ eatingDisorder: "sim" }), { clock: AT_MONDAY, reducedMotion: "reduce" });
-  await check("(f) calmo: blocos sem peso (6 de 7, 1,8 L/dia, Bem, 6 de 11)", async () => {
-    await expect(tiles(page)).toHaveCount(4);
-    for (const text of ["6 de 7", "1,8 L/dia", "Bem", "6 de 11"]) await expect(recapCard(page)).toContainText(text);
-    await expect(recapCard(page)).not.toContainText("Peso de tendência");
+  await check("(f) calmo: o atalho não fala de peso", async () => {
+    await openRest(page);
+    await expect(recapTool(page)).toBeVisible();
+    await expect(recapTool(page)).not.toHaveAttribute("aria-label", /peso|kg/i);
   });
   await check('(f) calmo: parte 4 "Combinados", parte 5 "Sua semana em registros"; nada de kg nem meta', async () => {
     await weekButton(page).click();
@@ -720,13 +651,13 @@ async function openShare(page) {
 // ---------- (g) Poucos registros ----------
 {
   const { page, context, errors } = await open(recapState({}, { onlyW1: true }), { clock: AT_MONDAY });
-  await check("(g) só 1 dia com registro na semana: nenhum cartão no Hoje nem na Evolução", async () => {
-    await page.waitForTimeout(1200);
-    await expect(recapCard(page)).toHaveCount(0);
+  await check("(g) só 1 dia com registro na semana: sem o atalho no Hoje nem o ícone na Evolução", async () => {
+    await openRest(page);
+    await expect(recapTool(page)).toHaveCount(0);
     await page.goto(url + "/evolucao");
     await expect(evolucaoReady(page)).toBeVisible({ timeout: 30000 });
     await page.waitForTimeout(600);
-    await expect(recapCard(page)).toHaveCount(0);
+    await expect(weekButton(page)).toHaveCount(0);
   });
   await check("(g) sem erros de página", async () => noErrors(errors));
   await context.close();
@@ -735,15 +666,15 @@ async function openShare(page) {
 // ---------- (h) 360 e 320 px ----------
 for (const width of [360, 320]) {
   const { page, context, errors } = await open(recapState(), { width, clock: AT_MONDAY, reducedMotion: "reduce" });
-  await check(`(h) ${width} px: cartão sem rolagem lateral, botões de 44 px e texto de 12 px ou mais`, async () => {
-    await recapCard(page).scrollIntoViewIfNeeded();
+  await check(`(h) ${width} px: atalhos sem rolagem lateral, com 44 px e texto de 12 px ou mais`, async () => {
+    await openRest(page);
+    await recapTool(page).scrollIntoViewIfNeeded();
     await noSideScroll(page);
-    await touch44(button(page, "Dispensar resumo da semana"), "Dispensar resumo da semana");
-    await touch44(weekButton(page), "Ver sua semana");
-    const small = await smallestText(page, '[data-testid="week-recap"]');
+    await touch44(recapTool(page), "Semana");
+    const small = await smallestText(page, '[data-testid="home-tools"]');
     if (small < 12) throw Error(`texto de ${small} px`);
   });
-  if (width === 320) await shoot(page, "320-hoje-semana.png", recapCard(page));
+  if (width === 320) await shoot(page, "320-hoje-semana.png", page.getByTestId("home-tools"));
   await check(`(h) ${width} px: stories sem rolagem lateral em todas as partes, controles de 44 px`, async () => {
     await weekButton(page).click();
     for (let i = 1; i <= 5; i++) {
@@ -752,7 +683,8 @@ for (const width of [360, 320]) {
       const small = await smallestText(page, '[data-testid="story-slide"]');
       if (small < 12) throw Error(`parte ${i}: texto de ${small} px`);
       await touch44(button(page, "Anterior"), "Anterior");
-      await touch44(button(page, "Fechar"), "Fechar");
+      // O último: na primeira parte, a gaveta de onde se veio ainda pode estar saindo da tela.
+      await touch44(button(page, "Fechar").last(), "Fechar");
       if (width === 320) await shoot(page, `320-stories-${i}.png`);
       if (i < 5) {
         await touch44(button(page, "Próximo"), "Próximo");

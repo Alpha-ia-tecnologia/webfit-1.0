@@ -1,4 +1,4 @@
-import { Minus, Plus } from "lucide-react-native";
+import { Minus, Plus } from "@/components/ui/icons";
 import { Pressable, View } from "react-native";
 import { toNumber } from "@shared/components/anamnese/inputs";
 import type { StepperConfig } from "@shared/data/anamneseOptions";
@@ -40,16 +40,16 @@ export function Stepper({ label, hint, error, optional, value, config, onChange 
           aria-valuenow={numeric ?? undefined}
           aria-valuetext={numeric === null ? "não informado" : `${numeric} ${config.unit}`}
         >
-          <AppText heading size={fontSize["4xl"]} weight={800} tracking={-0.03} lineHeight={36} color={numeric === null ? colors.faint : colors.text}>
+          <AppText heading size={fontSize["4xl"]} color={numeric === null ? colors.inkOff : colors.text}>
             {numeric === null ? "—" : String(numeric)}
           </AppText>
-          <AppText size={fontSize.xs} weight={600} color={colors.muted}>
+          <AppText size={fontSize.sm} color={colors.muted}>
             {config.unit}
           </AppText>
         </View>
         <StepButton icon={Plus} label={`Aumentar ${config.step} ${config.unit}`} disabled={current >= config.max} onPress={() => set(numeric === null ? config.initial : current + config.step)} />
       </View>
-      <ChipRow center>
+      <ChipRow>
         {config.quick.map((option) => (
           <QuickChip key={option} label={String(option)} sublabel={config.quickLabels?.[option]} isOn={numeric === option} onPress={() => set(option)} />
         ))}
@@ -63,15 +63,15 @@ function StepButton({ icon: Icon, label, disabled, onPress }: { icon: typeof Min
   const colors = useThemeColors();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({ pressed }) => [styles.button, pressed && styles.pressed, disabled && styles.disabled]}>
-      <Icon size={18} color={colors.text2} />
+      <Icon size={20} color={colors.text} />
     </Pressable>
   );
 }
 
 const useStyles = makeStyles((colors) => ({
-  stepper: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 18, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface3 },
-  button: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
-  value: { alignItems: "center", minWidth: 100 },
+  stepper: { flexDirection: "row", alignItems: "center", justifyContent: "flex-start", gap: 14, paddingVertical: 4 },
+  button: { width: 48, height: 48, borderRadius: 14, backgroundColor: colors.surface2, alignItems: "center", justifyContent: "center" },
+  value: { alignItems: "center", minWidth: 84 },
   pressed: { transform: [{ scale: 0.95 }] },
   disabled: { opacity: 0.4 },
 }));

@@ -1,5 +1,5 @@
 import type { ChangeEvent } from "react";
-import { Camera, ShoppingBasket } from "lucide-react";
+import { Camera, ShoppingBasket } from "../icons";
 import { plural } from "../../lib/format";
 
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";

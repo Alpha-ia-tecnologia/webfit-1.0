@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CalendarRange } from "lucide-react";
+import { CalendarRange } from "../icons";
 import { CYCLE_GRID_DAYS, cycleDayPhrase, cycleGrid, type CycleGridModel } from "../../lib/symptoms";
 import type { DiaryEntry, InjectionEntry } from "../../types";
 import { SegmentedControl, type Segment } from "../SegmentedControl";

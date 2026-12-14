@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { MoreHorizontal, type LucideIcon } from "lucide-react";
-import { ancestorsOf, headingNear, refocusIfLost } from "./focusFallback";
+import { MoreHorizontal, type AppIcon } from "./icons";
+import { ancestorsOf, usePickedFrom } from "./focusFallback";
 import "./OverflowMenu.css";
 
 export interface MenuItem {
@@ -24,7 +24,7 @@ export function OverflowMenu({
 }: {
   label: string;
   items: MenuItem[];
-  icon?: LucideIcon;
+  icon?: AppIcon;
   placement?: "bottom-end" | "top-start";
   /** ghost: só o ⋯ cinza, sem fundo nem borda (linhas do Diário e da Despensa); alvo continua 44 px. */
   variant?: "default" | "ghost";
@@ -35,23 +35,13 @@ export function OverflowMenu({
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   /** Ancestrais do "⋯" guardados ao escolher uma ação (ela pode tirar a linha da tela). */
-  const pickedFrom = useRef<Element[] | null>(null);
+  const pickedFrom = usePickedFrom();
   const id = useId();
   /** Fecha e devolve o foco ao "⋯" (teclado); tocar fora não rouba o foco do alvo tocado. */
   const closeToTrigger = () => {
     setOpen(false);
     trigger.current?.focus();
   };
-  // A ação escolhida tirou o "⋯" da tela (ex.: Excluir) e o foco caiu no <body>: primeiro vale o
-  // efeito de quem usa o menu e o "Desfazer" do aviso (um quadro); depois, o título mais próximo.
-  useEffect(
-    () => () => {
-      const chain = pickedFrom.current;
-      if (!chain) return;
-      requestAnimationFrame(() => requestAnimationFrame(() => refocusIfLost(headingNear(chain))));
-    },
-    [],
-  );
   useEffect(() => {
     if (!isOpen) return;
     const close = (event: MouseEvent | TouchEvent) => {

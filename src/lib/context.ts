@@ -11,6 +11,7 @@ import type {
   ToastNote,
   ConfirmOptions,
 } from "../types";
+import type { QuickView } from "../components/QuickLogSheet";
 import type { AgentProgress } from "./agent-stream";
 import type { AiProviders } from "./agent-presentation";
 import type { ServerSyncControls } from "./server-sync";
@@ -40,7 +41,7 @@ export interface AppContextValue {
   date: string;
   setDate: (date: string) => void;
   navigate: (screen: ScreenType) => void;
-  /** Salva a mudança; a mensagem vira aviso, opcionalmente com uma ação como "Desfazer". */
+  /** Salva a mudança; a mensagem vira aviso, opcionalmente com uma ação como "Desfazer". Vazia, salva sem aviso. */
   commit: (
     update: (state: AppState) => AppState,
     message?: string,
@@ -51,6 +52,11 @@ export interface AppContextValue {
     type?: ToastMessage["type"],
     action?: ToastAction,
   ) => void;
+  /** O aviso na tela, para o Hoje pôr o "Desfazer" dele no fio do dia (use-inline-undo). */
+  toast: ToastMessage | null;
+  closeToast: () => void;
+  /** A tela já mostra o que o aviso diz: ele fica só para o leitor de tela. */
+  setToastInline: (isInline: boolean) => void;
   /** Abre a tela de refeição; numa nova, o preset já escolhe o tipo ou anexa a foto do prato. */
   editMeal: (entry: DiaryEntry | null, preset?: MealPresetInput) => void;
   editingMeal: DiaryEntry | null;
@@ -60,6 +66,8 @@ export interface AppContextValue {
   openInjection: (entry: InjectionEntry | null, view?: InjectionView) => void;
   editingInjection: InjectionEntry | null;
   injectionView: InjectionView;
+  /** Abre um registro rápido já no formulário ("+" da Evolução), no dia indicado. */
+  openQuick: (view: QuickView, day: string) => void;
   /** Abre Meu espaço numa aba (ex.: "+ → Exame" do chat abre Documentos). */
   openEspaco: (tab: EspacoTab) => void;
   espacoTab: EspacoTab | null;

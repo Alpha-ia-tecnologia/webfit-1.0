@@ -1,4 +1,4 @@
-import { Moon } from "lucide-react-native";
+import { Moon } from "@/components/ui/icons";
 import { useState } from "react";
 import { View } from "react-native";
 import { TIME_PRESETS } from "@shared/data/anamneseOptions";
@@ -35,8 +35,8 @@ export function QuietHours({ answers, errors, set, fields }: Props) {
   return (
     <View testID="quiet-hours" style={styles.root}>
       <View style={styles.row}>
-        <Moon size={18} color={colors.green700} />
-        <AppText size={fontSize.sm} weight={600} lineHeight={19} color={colors.text2} style={styles.text}>
+        <Moon size={18} color={colors.text} />
+        <AppText size={fontSize.md} style={styles.text}>
           {`Silêncio dos lembretes: das ${start || "—"} às ${end || "—"}${isSleep ? ", igual ao seu sono" : ""}`}
         </AppText>
         <Button label="Alterar" variant="text" accessibilityLabel="Alterar horário de silêncio" expanded={isOpen || hasError} onPress={() => setOpen(!isOpen)} />
@@ -55,7 +55,7 @@ export function QuietHours({ answers, errors, set, fields }: Props) {
 
 const useStyles = makeStyles(() => ({
   root: { gap: 12 },
-  row: { flexDirection: "row", alignItems: "center", gap: 8 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56 },
   text: { flex: 1, minWidth: 0 },
   pickers: { gap: 18 },
 }));

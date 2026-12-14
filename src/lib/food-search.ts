@@ -64,6 +64,8 @@ const SYNONYMS: Record<string, string[]> = {
   amido: ["maisena", "maizena"],
   brasil: ["para"],
   pescados: ["peixe"],
+  cheeseburguer: ["cheeseburger", "xburguer"],
+  suplemento: ["whey"],
 };
 const POPULAR_TO_TACO: [string, string][] = Object.entries(SYNONYMS).flatMap(
   ([taco, popular]) => popular.map((p): [string, string] => [normalize(p), taco]),
@@ -78,6 +80,10 @@ const PREPARATIONS: Record<string, number> = {
   saute: 3,
   frito: 2, frita: 2, fritos: 2, fritas: 2,
   "a milanesa": 2,
+  // Versões dos ovos mexidos (TBCA): a sem óleo é a sugerida.
+  "sem oleo": 3, "com margarina": 2,
+  // Café com leite (TBCA): o sem açúcar é o sugerido.
+  "sem acucar": 3, "com acucar": 2,
   torrado: 2, torrada: 2,
   drenado: 1, drenada: 1,
   "em conserva": 1, enlatado: 1, enlatada: 1, "em calda": 1,
@@ -134,6 +140,19 @@ const LABELS: Record<string, string> = {
   "pastel, massa": "Massa de pastel",
   "lasanha, massa fresca": "Massa fresca de lasanha",
   "torrada, pao frances": "Torrada de pão francês",
+  "leite, de vaca, integral": "Leite integral",
+  "leite, de vaca, desnatado": "Leite desnatado",
+  "vitamina, banana e leite": "Vitamina de banana",
+  "macarrao, trigo": "Macarrão",
+  "granola, mel": "Granola com mel",
+  "pizza, mucarela": "Pizza de muçarela",
+  "pizza, calabresa": "Pizza de calabresa",
+  "misto quente, pao frances, queijo e presunto": "Misto quente",
+  "cachorro-quente, molho de tomate": "Cachorro-quente",
+  "sopa, macarrao e legumes": "Sopa de macarrão e legumes",
+  "tapioca, sem recheio": "Tapioca sem recheio",
+  "tilapia, file": "Filé de tilápia",
+  "proteina em po, suplemento": "Proteína em pó (whey)",
   "amendoim, grao": "Amendoim em grão",
   "margarina, com oleo hidrogenado, com sal (65% de lipideos)":
     "Margarina hidrogenada com sal (65% de gordura)",
@@ -170,7 +189,7 @@ const POPULAR = new Set([
   "iogurte, natural", "aveia, flocos", "mamao, papaia", "cenoura", "brocolis", "mandioca",
   "maca, fuji, com casca", "laranja, pera", "laranja, pera, suco", "macarrao, trigo",
   "cuscuz, de milho, cozido com sal", "goiaba, vermelha, com casca", "linguica, porco",
-  "soja, extrato soluvel, natural, fluido",
+  "soja, extrato soluvel, natural, fluido", "leite, de vaca, integral", "tapioca, sem recheio",
 ]);
 const POPULAR_BONUS = 6;
 const BOOST_PER_USE = 4;
@@ -254,6 +273,9 @@ export function friendlyName(name: string): { label: string; prep: string | null
 
 /** Alimento da tabela TACO (os cadastrados pela pessoa têm outro id). */
 export const isTacoFood = (food: Pick<FoodItem, "id">): boolean => food.id.startsWith("taco-");
+/** Alimento do catálogo do app: a TACO e os preparos complementares da TBCA (id "tbca-…"). */
+export const isCatalogFood = (food: Pick<FoodItem, "id">): boolean =>
+  isTacoFood(food) || food.id.startsWith("tbca-");
 
 interface Entry {
   key: string;
@@ -262,8 +284,8 @@ interface Entry {
   popular: boolean;
   /** Primeira palavra do nome da TACO e do nome amigável. */
   heads: string[];
-  /** Radicais do nome da TACO (o tamanho do nome desempata). */
-  stems: string[];
+  /** Palavras do nome da TACO, com o preparo contando uma só ("sem óleo"): o nome menor desempata. */
+  size: number;
   /** Radicais do nome da TACO e do nome amigável, para casar palavras. */
   allStems: string[];
   /** Palavras inteiras (sem acento) do nome da TACO e do nome amigável. */
@@ -284,13 +306,13 @@ function entryOf(food: FoodItem): Entry {
   const labelWords = words(`${label} ${prep ?? ""}`);
   const labelFlat = labelWords.join(" ");
   const entry: Entry = {
-    // Alimentos cadastrados pela pessoa nunca se misturam aos da TACO no mesmo grupo.
-    key: `${isTacoFood(food) ? "t" : "u"}:${base}`,
+    // Alimentos cadastrados pela pessoa nunca se misturam aos do catálogo no mesmo grupo.
+    key: `${isCatalogFood(food) ? "t" : "u"}:${base}`,
     label,
     rank,
     popular: POPULAR.has(base),
     heads: [stem(nameWords[0] ?? ""), stem(labelWords[0] ?? "")],
-    stems: nameWords.map(stem),
+    size: words(parts.join(" ")).length + (prep ? 1 : 0),
     allStems: [...new Set([...nameWords, ...labelWords].map(stem))],
     words: new Set([...nameWords, ...labelWords]),
     extra: words(food.category).map(stem),
@@ -355,7 +377,7 @@ function scoreEntry(
   if (first.some(({ stem: s }) => entry.heads.some((h) => h.startsWith(s)))) score += HEAD_BONUS;
   if (first.some((f) => f.exactSynonym && entry.words.has(f.norm))) score += SYNONYM_BONUS;
   if (entry.flats.some((flat) => flat.startsWith(flatQuery))) score += START_BONUS;
-  return score - entry.stems.length + (entry.popular ? POPULAR_BONUS : 0);
+  return score - entry.size + (entry.popular ? POPULAR_BONUS : 0);
 }
 
 export interface FoodGroup {
@@ -486,8 +508,13 @@ export function highlightMatches(
 const EMOJI_RULES: [RegExp, string][] = [
   [/^(maria mole|cocada|bananada|goiabada)/, "🍬"],
   [/^bebida lactea/, "🥛"],
-  [/^omelete/, "🥚"],
+  [/^(omelete|ovos mexidos)/, "🥚"],
   [/^tapioca/, "🫓"],
+  [/^cafe com leite/, "☕"],
+  [/^sopa/, "🍲"],
+  [/^proteina em po/, "🥛"],
+  [/^(sanduiche de hamburguer|cheeseburguer)/, "🍔"],
+  [/^(misto quente|sanduiche|cachorro.quente)/, "🥪"],
   [/\barroz\b/, "🍚"],
   // "fruta-pão" não é pão.
   [/(^|[ ,])pao\b|torrada/, "🍞"],

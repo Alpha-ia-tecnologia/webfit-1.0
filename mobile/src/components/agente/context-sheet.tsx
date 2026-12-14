@@ -10,8 +10,8 @@ import {
   Ruler,
   ShieldCheck,
   Syringe,
-  type LucideIcon,
-} from "lucide-react-native";
+  type AppIcon,
+} from "@/components/ui/icons";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 import {
@@ -20,12 +20,13 @@ import {
   type AiProviders,
   type ContextChip,
 } from "@shared/lib/agent-presentation";
+import { AI_SHARE } from "@shared/lib/consent";
 import type { AppState } from "@shared/types";
 import { AppText, Button, Sheet } from "@/components/ui";
 import { makeStyles, useThemeColors } from "@/theme/theme";
-import { fontSize, radius } from "@/theme/tokens";
+import { fontSize } from "@/theme/tokens";
 
-const CHIP_ICON: Record<ContextChip["key"], LucideIcon> = {
+const CHIP_ICON: Record<ContextChip["key"], AppIcon> = {
   anamnese: ClipboardList,
   diario: BookOpen,
   medidas: Ruler,
@@ -42,20 +43,14 @@ function Chip({ chip, isOn }: { chip: ContextChip; isOn: boolean }) {
     <View
       accessible
       accessibilityLabel={`${chip.label}: ${chip.detail}`}
-      style={[styles.chip, !isOn && styles.chipOff]}
+      style={styles.chip}
     >
-      <View style={styles.chipIcon}>
-        <Icon size={17} color={isOn ? colors.green700 : colors.muted} />
-      </View>
+      <Icon size={22} color={isOn ? colors.text : colors.inkOff} />
       <View style={styles.chipCopy}>
-        <AppText size={fontSize.sm} weight={700} numberOfLines={1}>
+        <AppText size={fontSize.lg} color={isOn ? colors.text : colors.muted} numberOfLines={1}>
           {chip.label}
         </AppText>
-        <AppText
-          size={fontSize["2xs"]}
-          color={isOn ? colors.text2 : colors.muted}
-          numberOfLines={2}
-        >
+        <AppText size={fontSize.base} color={colors.muted} numberOfLines={2}>
           {chip.detail}
         </AppText>
       </View>
@@ -63,22 +58,20 @@ function Chip({ chip, isOn }: { chip: ContextChip; isOn: boolean }) {
   );
 }
 
-/** Como filho do painel, a grade só é calculada enquanto o Modal mostra o conteúdo. */
+/** Como filho do painel, a lista só é calculada enquanto o Modal mostra o conteúdo. */
 function ContextChips({ state, consent }: { state: AppState; consent: boolean }) {
   const styles = useStyles();
   return (
     <View style={styles.grid}>
       {agentContextChips(state).map((chip) => (
-        <View key={chip.key} style={styles.cell}>
-          <Chip chip={chip} isOn={chip.active && consent} />
-        </View>
+        <Chip key={chip.key} chip={chip} isOn={chip.active && consent} />
       ))}
     </View>
   );
 }
 
 /**
- * "O que o agente considera": chips com estado; os textos integrais continuam no detalhe.
+ * "O que o agente considera": linhas com estado; os textos integrais continuam no detalhe.
  * A tela remonta o painel a cada abertura (como o Modal do web), então o detalhe volta fechado.
  */
 export function ContextSheet({
@@ -101,7 +94,7 @@ export function ContextSheet({
   const Chevron = isMoreOpen ? ChevronUp : ChevronDown;
   return (
     <Sheet visible={visible} title="O que o agente considera" onClose={onClose}>
-      <AppText size={fontSize.sm} color={colors.muted}>
+      <AppText size={fontSize.base} color={colors.muted}>
         {consent
           ? "Enviado só quando você pede uma resposta."
           : "Compartilhamento desativado: nada é enviado à IA."}
@@ -109,8 +102,8 @@ export function ContextSheet({
       {/* Sem depender de `visible`: nada some antes do fim do fade de saída. */}
       <ContextChips state={state} consent={consent} />
       <View style={styles.line}>
-        <Cpu size={15} color={colors.green700} />
-        <AppText size={fontSize.sm} color={colors.text2} style={styles.grow}>
+        <Cpu size={18} color={colors.text} />
+        <AppText size={fontSize.md} style={styles.grow}>
           Processado por {providerLabel(providers)}
         </AppText>
       </View>
@@ -122,39 +115,37 @@ export function ContextSheet({
           onPress={() => setMoreOpen(!isMoreOpen)}
           style={styles.moreToggle}
         >
-          <AppText size={fontSize.sm} weight={600} color={colors.green700}>
+          <AppText size={fontSize.md}>
             Detalhes do compartilhamento
           </AppText>
-          <Chevron size={16} color={colors.green700} />
+          <Chevron size={16} color={colors.text} />
         </Pressable>
         {isMoreOpen ? (
           <>
-            <AppText size={fontSize.sm} color={colors.text2}>
+            <AppText size={fontSize.md}>
               Ao solicitar uma resposta, o contexto pode incluir suas respostas
               de saúde e rotina, registros dos últimos sete dias, medições,
               combinados, doses dos últimos 30 dias e informações de exames. Nome e
               nascimento são removidos dos campos estruturados. Evite
               identificadores em mensagens e arquivos.
             </AppText>
-            <AppText size={fontSize.sm} color={colors.text2}>
-              A DeepSeek e/ou a OpenAI processam o pedido conforme a
-              configuração do serviço. Se ambas estiverem configuradas, a OpenAI
-              pode receber o mesmo conteúdo como alternativa. Você pode
-              desativar o compartilhamento em Meu espaço.
+            <AppText size={fontSize.md}>
+              {AI_SHARE.receiver} {AI_SHARE.voice} Você pode desativar o
+              compartilhamento em Meu espaço.
             </AppText>
           </>
         ) : null}
       </View>
       {/* A linha de revisão saiu da barra do chat (conceito 05) e mora aqui. */}
-      <View style={[styles.line, styles.lock]}>
-        <ShieldCheck size={15} color={colors.green700} />
-        <AppText size={fontSize.sm} color={colors.text2} style={styles.grow}>
+      <View style={styles.line}>
+        <ShieldCheck size={18} color={colors.text} />
+        <AppText size={fontSize.md} style={styles.grow}>
           {consent ? "Revisão automática, sem revisão humana · apoio educativo" : "Contexto não compartilhado com a IA"}
         </AppText>
       </View>
       <View style={styles.line}>
-        <Lock size={15} color={colors.green700} />
-        <AppText size={fontSize.sm} color={colors.text2} style={styles.grow}>
+        <Lock size={18} color={colors.text} />
+        <AppText size={fontSize.md} style={styles.grow}>
           Seu contexto: sem nome nem data de nascimento.
         </AppText>
       </View>
@@ -168,37 +159,22 @@ export function ContextSheet({
 }
 
 const useStyles = makeStyles((colors) => ({
-  grid: { flexDirection: "row", flexWrap: "wrap", marginHorizontal: -4 },
-  cell: { width: "50%", padding: 4 },
+  grid: { minWidth: 0 },
+
   chip: {
-    flex: 1,
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    padding: 10,
-    borderRadius: 14,
-    backgroundColor: colors.mint50,
-    borderWidth: 1,
-    borderColor: colors.mint100,
+    gap: 14,
+    minHeight: 60,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderSoft,
   },
-  chipOff: { backgroundColor: colors.surface3, borderColor: colors.border },
-  chipIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.surface,
-  },
+
   chipCopy: { flex: 1, minWidth: 0 },
-  line: { flexDirection: "row", alignItems: "center", gap: 8 },
+  line: { flexDirection: "row", alignItems: "center", gap: 12 },
   grow: { flex: 1 },
-  lock: {
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface2,
-  },
+
   more: { gap: 8 },
   moreToggle: {
     flexDirection: "row",

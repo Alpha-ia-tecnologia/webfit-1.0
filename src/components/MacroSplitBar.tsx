@@ -10,10 +10,10 @@ const SEGMENTS: { key: keyof Share; className: string }[] = [
 ];
 
 /**
- * Proporção estimada de proteínas, carboidratos e gorduras de uma sugestão, calculada pela TACO
+ * Proporção estimada de proteínas, carboidratos e gorduras de uma sugestão, calculada pela tabela
  * (nunca pelo modelo). Só proporções: nenhuma caloria aparece, nem com calorias visíveis.
  */
-export function MacroSplitBar({ share }: { share: Share }) {
+export function MacroSplitBar({ share, source }: { share: Share; source: MacroEstimate["source"] }) {
   const { protein, carbs, fat } = share;
   return (
     <div className="macro-estimate" data-testid="macro-estimate">
@@ -23,10 +23,10 @@ export function MacroSplitBar({ share }: { share: Share }) {
         ))}
       </div>
       <p className="macro-estimate-caption" aria-hidden="true">
-        Estimativa TACO · P {protein}% · C {carbs}% · G {fat}%
+        Estimativa {source} · P {protein}% · C {carbs}% · G {fat}%
       </p>
       <p className="sr-only">
-        Estimativa TACO: proteínas {protein}%, carboidratos {carbs}%, gorduras {fat}%
+        Estimativa {source}: proteínas {protein}%, carboidratos {carbs}%, gorduras {fat}%
       </p>
     </div>
   );

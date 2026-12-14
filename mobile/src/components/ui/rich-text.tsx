@@ -1,5 +1,5 @@
 import { View } from "react-native";
-import { Clock, Info, Users, Utensils } from "lucide-react-native";
+import { Clock, Info, Users, Utensils } from "@/components/ui/icons";
 import {
   parseRichText,
   type RichBlock,
@@ -45,14 +45,13 @@ function Inlines({ parts, ctx }: { parts: RichInline[]; ctx: Ctx }) {
     <>
       {parts.map((part, i) =>
         part.kind === "strong" ? (
-          <AppText key={i} size={ctx.size} weight={700} color={ctx.color}>
+          <AppText key={i} size={ctx.size} color={ctx.color}>
             {part.text}
           </AppText>
         ) : part.kind === "hidden" ? (
           <AppText
             key={i}
             size={Math.max(fontSize.xs, ctx.size - 1)}
-            weight={600}
             color={ctx.onDark ? ctx.color : colors.muted}
             style={ctx.onDark ? styles.hiddenDark : styles.hidden}
             accessibilityLabel="calorias ocultas"
@@ -86,14 +85,7 @@ function Block({ block, ctx }: { block: RichBlock; ctx: Ctx }) {
   switch (block.kind) {
     case "heading":
       return (
-        <AppText
-          heading
-          size={ctx.size}
-          weight={700}
-          color={ctx.color}
-          style={styles.heading}
-          selectable={ctx.selectable}
-        >
+        <AppText heading size={ctx.size} color={ctx.color} style={styles.heading} selectable={ctx.selectable}>
           <Inlines parts={block.inlines} ctx={ctx} />
         </AppText>
       );
@@ -118,7 +110,7 @@ function Block({ block, ctx }: { block: RichBlock; ctx: Ctx }) {
           {block.items.map((item, i) => (
             <View key={i} style={styles.item}>
               <View style={styles.stepBadge}>
-                <AppText size={fontSize.xs} weight={700} color={colors.green800}>
+                <AppText size={fontSize.xs}>
                   {block.start + i}
                 </AppText>
               </View>
@@ -137,13 +129,13 @@ function Block({ block, ctx }: { block: RichBlock; ctx: Ctx }) {
             return (
               <View key={i} style={styles.metaChip}>
                 <Icon size={14} color={colors.muted} />
-                <AppText size={fontSize.sm} color={colors.text2}>
+                <AppText size={fontSize.sm}>
                   <AppText size={fontSize.sm} color={colors.muted}>
                     {item.label}:{" "}
                   </AppText>
                   <Inlines
                     parts={item.value}
-                    ctx={{ ...ctx, size: fontSize.sm, color: colors.text2, onDark: false }}
+                    ctx={{ ...ctx, size: fontSize.sm, color: colors.text, onDark: false }}
                   />
                 </AppText>
               </View>
@@ -172,8 +164,7 @@ function Section({
       <AppText
         heading
         size={ctx.size >= fontSize.base ? fontSize.lg : fontSize.md}
-        weight={700}
-        color={ctx.onDark ? ctx.color : colors.primary}
+        color={ctx.onDark ? ctx.color : colors.text}
         selectable={ctx.selectable}
       >
         <Inlines parts={section.title} ctx={ctx} />
@@ -209,7 +200,7 @@ export function RichText({
   );
 }
 
-const useStyles = makeStyles((colors) => ({
+const useStyles = makeStyles((colors, scheme) => ({
   root: { gap: 8 },
   section: { gap: 8 },
   card: {
@@ -217,7 +208,7 @@ const useStyles = makeStyles((colors) => ({
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surface3,
+    backgroundColor: colors.surface2,
   },
   heading: { marginTop: 2 },
   list: { gap: 6 },
@@ -229,7 +220,7 @@ const useStyles = makeStyles((colors) => ({
     marginLeft: 4,
     marginRight: 2,
     borderRadius: 3,
-    backgroundColor: colors.emerald,
+    backgroundColor: colors.text,
   },
   stepBadge: {
     width: 24,
@@ -237,7 +228,7 @@ const useStyles = makeStyles((colors) => ({
     borderRadius: 12,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: colors.mint100,
+    backgroundColor: colors.wash,
   },
   meta: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   metaChip: {
@@ -252,12 +243,12 @@ const useStyles = makeStyles((colors) => ({
   hidden: {
     backgroundColor: colors.surface2,
     borderRadius: radius.pill,
-    fontFamily: fontFamily(600),
+    fontFamily: fontFamily(600, false, scheme),
   },
   // Escurece a bolha (branco sobre verde-700 + 18% preto ≈ 7:1); o véu claro dava ≈ 4:1.
   hiddenDark: {
     backgroundColor: colors.inkShadow,
     borderRadius: radius.pill,
-    fontFamily: fontFamily(600),
+    fontFamily: fontFamily(600, false, scheme),
   },
 }));

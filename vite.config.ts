@@ -13,7 +13,7 @@ export default defineConfig(() => {
     },
     build: {
       // Fontes nunca viram data: URI: a CSP de produção só aceita font-src 'self'
-      // (subconjuntos pequenos, como o cirílico da Plus Jakarta, eram embutidos e bloqueados).
+      // (subconjuntos pequenos de fonte eram embutidos e bloqueados).
       assetsInlineLimit: (file: string) =>
         /\.(woff2?|ttf|otf)$/i.test(file) ? false : undefined,
       rollupOptions: {

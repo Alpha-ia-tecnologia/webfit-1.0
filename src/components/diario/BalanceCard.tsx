@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Info } from "lucide-react";
 import { adjustmentChipText, proteinChipText } from "../../lib/day";
 import { balanceEquation } from "../../lib/diary-day";
 import type { DailyTarget } from "../../lib/domain";
 import { fmtNumber } from "../../lib/format";
 import { macroBars, percentOf, type Totals } from "../../lib/today";
+import { MACRO_ART } from "../../lib/food-art";
+import { FoodArt } from "../FoodArt";
 import { MacroSummary } from "../hoje/MacroSummary";
 import { MacroDonut } from "./MacroDonut";
 
-const BAND_MACROS: Record<string, string> = { protein: "Prot", carbs: "Carb", fat: "Gord" };
-
-/** Mostra a faixa fixa quando o cartão do balanço some por baixo do cabeçalho. */
+/** Mostra a faixa fixa quando o balanço some por baixo do cabeçalho. */
 function useStickyBand(card: RefObject<HTMLElement | null>) {
   const [top, setTop] = useState(0);
   const [isShown, setShown] = useState(false);
@@ -37,11 +36,10 @@ function useStickyBand(card: RefObject<HTMLElement | null>) {
 }
 
 /**
- * Balanço do dia no Diário (DIARIO-09): [Meta] − [Consumido] = [Restam], o (i) com o gasto estimado,
- * os macros do mesmo bloco do Hoje e uma faixa de 56 px que fica visível ao rolar. O ajuste dinâmico
- * do dia é um chip de delta no cabeçalho ("↑ +147 kcal · ontem você comeu menos"; "Neste dia +147 kcal"
- * em outra data; "Meta um pouco maior" com calorias ocultas), que abre "Como calculamos".
- * Com as calorias ocultas não há equação, número de kcal nem explicação.
+ * Balanço do dia no Diário (DIARIO-09): "165 kcal restantes de 1.800", a barra do que já foi e os macros do mesmo
+ * bloco do Hoje; tocar no número abre "Como calculamos". Ao rolar, uma faixa fina fica sob o cabeçalho. O ajuste
+ * dinâmico do dia aparece escrito embaixo da barra, só quando houve. Com as calorias ocultas não há número de kcal nem
+ * explicação, só a proporção dos macros.
  */
 export function BalanceCard({
   totals,
@@ -62,95 +60,72 @@ export function BalanceCard({
   const macros = macroBars(totals, goals);
   const equation = hideCalories ? null : balanceEquation(totals.calories, goals.calories);
   const percent = percentOf(totals.calories, goals.calories) ?? 0;
-  const title = isToday ? "Balanço de hoje" : "Balanço do dia";
-  const canExplain = !hideCalories && goals.calories !== null;
+  const canExplain = equation !== null;
   // Delta do ajuste (kcal ou, sem ajuste de kcal, a proteína somada); a frase inteira fica no title.
   const delta = adjustmentChipText(goals, { hideCalories, isToday }) ?? proteinChipText(goals.proteinBoost);
   const deltaNote = goals.adjustmentNote ?? undefined;
-  const spoken = equation
-    ? `Meta de ${fmtNumber(equation.goal)} kcal menos ${fmtNumber(equation.consumed)} kcal consumidas: ${
-        equation.over
-          ? `${fmtNumber(equation.result)} kcal acima do planejado.`
-          : `restam ${fmtNumber(equation.result)} kcal.`
-      }`
-    : "";
+  const kcal = equation ? equation.result : totals.calories;
+  const words = !equation
+    ? "kcal no dia"
+    : equation.over
+      ? `kcal acima de ${fmtNumber(equation.goal)}`
+      : `kcal restantes de ${fmtNumber(equation.goal)}`;
+  const line = (
+    <>
+      <strong>{fmtNumber(kcal)}</strong> <span>{words}</span>
+    </>
+  );
   return (
     <>
-      <section ref={card} className="card diary-balance stagger-1" aria-labelledby="diary-balance-title">
-        <div className="diary-balance-head">
-          <div className="diary-balance-lead">
-            <h2 id="diary-balance-title">{hideCalories ? title : `${title} · kcal`}</h2>
-            {delta &&
-              (canExplain ? (
-                <button
-                  type="button"
-                  className="balance-delta"
-                  data-testid="balance-delta"
-                  aria-haspopup="dialog"
-                  title={deltaNote}
-                  onClick={onExplain}
-                >
-                  {delta}
-                </button>
-              ) : (
-                <span className="balance-delta" data-testid="balance-delta" title={deltaNote}>
-                  {delta}
-                </span>
-              ))}
-          </div>
-          {canExplain && (
-            <button type="button" className="diary-balance-info" aria-label="Como calculamos" onClick={onExplain}>
-              <Info size={20} aria-hidden="true" />
-            </button>
-          )}
-        </div>
-        {!hideCalories &&
-          (equation ? (
-            <>
-              <p className="sr-only">{spoken}</p>
-              <div className="balance-eq" aria-hidden="true">
-                <span className="eq-term">
-                  <strong>{fmtNumber(equation.goal)}</strong>
-                  <small>Meta</small>
-                </span>
-                <span className="eq-op">−</span>
-                <span className="eq-term">
-                  <strong>{fmtNumber(equation.consumed)}</strong>
-                  <small>Consumido</small>
-                </span>
-                <span className="eq-op">=</span>
-                <span className={`eq-term result ${equation.over ? "over" : ""}`}>
-                  <strong>{fmtNumber(equation.result)}</strong>
-                  <small>{equation.over ? "Acima do planejado" : "Restam"}</small>
-                </span>
-              </div>
+      <section ref={card} className="diary-balance stagger-1" aria-labelledby="diary-balance-title">
+        <h2 id="diary-balance-title" className="sr-only">
+          {isToday ? "Balanço de hoje" : "Balanço do dia"}
+        </h2>
+        {!hideCalories && (
+          <div className="diary-left">
+            {canExplain ? (
+              <button
+                type="button"
+                className="diary-left-line"
+                aria-label={`${fmtNumber(kcal)} ${words}. Como calculamos`}
+                aria-haspopup="dialog"
+                onClick={onExplain}
+              >
+                {line}
+              </button>
+            ) : (
+              <p className="diary-left-line">{line}</p>
+            )}
+            {equation && (
               <span className="diary-balance-bar" aria-hidden="true">
                 <span style={{ transform: `scaleX(${percent / 100})` }} />
               </span>
-            </>
-          ) : (
-            <p className="diary-balance-plain">
-              <strong>{fmtNumber(totals.calories)}</strong> kcal consumidas · sem meta definida
-            </p>
-          ))}
+            )}
+          </div>
+        )}
+        {delta && (
+          <p className="balance-delta" data-testid="balance-delta" title={deltaNote}>
+            {delta}
+          </p>
+        )}
         {hideCalories && <MacroDonut macros={totals} />}
-        <MacroSummary macros={macros} showBars />
+        <MacroSummary macros={macros} />
       </section>
-      {/* Âncora de altura zero: gruda sob o cabeçalho e desenha a faixa só depois que o cartão sai. */}
+      {/* Âncora de altura zero: gruda sob o cabeçalho e desenha a faixa só depois que o balanço sai. */}
       <div className="diary-band-anchor" style={{ top: band.top }}>
         {band.isShown && (
           <div className="diary-band" aria-hidden="true">
             {!hideCalories && (
               <span className="diary-band-kcal">
-                <strong>{fmtNumber(equation ? equation.result : totals.calories)}</strong>
-                <small>{!equation ? "kcal consumidas" : equation.over ? "kcal acima" : "kcal restantes"}</small>
+                {fmtNumber(kcal)}
+                <small>{!equation ? " kcal" : equation.over ? " kcal acima" : " kcal restantes"}</small>
               </span>
             )}
             <span className="diary-band-macros">
               {macros.map((m) => (
                 <span key={m.key}>
-                  <i className={`dot macro-${m.key}`} />
-                  {BAND_MACROS[m.key]} {fmtNumber(m.value)} g
+                  <FoodArt art={MACRO_ART[m.key as keyof typeof MACRO_ART]} />
+                  {fmtNumber(m.value)} g
                 </span>
               ))}
             </span>

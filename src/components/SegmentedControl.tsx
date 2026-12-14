@@ -1,12 +1,12 @@
 import type { CSSProperties } from "react";
-import type { LucideIcon } from "lucide-react";
+import type { AppIcon } from "./icons";
 
 export interface Segment<T extends string> {
   value: T;
   /** Rótulo curto visível; o nome acessível completo vai em ariaLabel e deve contê-lo. */
   label: string;
   ariaLabel?: string;
-  icon?: LucideIcon;
+  icon?: AppIcon;
 }
 
 /** Controle segmentado (abas de uma tela) com indicador deslizante. */

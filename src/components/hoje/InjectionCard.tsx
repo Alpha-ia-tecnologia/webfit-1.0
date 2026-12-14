@@ -1,5 +1,4 @@
-import { useId, useState, type RefObject } from "react";
-import { ChevronRight, Smile, Syringe } from "lucide-react";
+import { useId, useState } from "react";
 import { useApp } from "../../lib/context";
 import { cycleCard } from "../../lib/cycle-tips";
 import { localDate } from "../../lib/domain";
@@ -9,13 +8,13 @@ import { Card } from "../UI";
 import { BodyMapMini } from "../injecao/BodyMapMini";
 import { CycleTipBlock } from "../injecao/CycleTips";
 import { NextDoseRing } from "../injecao/NextDoseRing";
+import { Phosphor } from "../icons";
 
 type Props = {
   model: InjectionCardModel;
   onOpen: () => void;
   onRegister: () => void;
   onMood: () => void;
-  headingRef: RefObject<HTMLHeadingElement | null>;
 };
 
 const RING_SIZE = 78;
@@ -25,7 +24,7 @@ const RING_SIZE = 78;
  * 29", a última aplicação e o mapa com o local sugerido (que abre "Calcular dose e registrar").
  * Só informativo: nunca sugere dose. No dia estimado, com receita recente, "Registrar aplicação" sobe.
  */
-export function InjectionCard({ model, onOpen, onRegister, onMood, headingRef }: Props) {
+export function InjectionCard({ model, onOpen, onRegister, onMood }: Props) {
   const { state } = useApp();
   const [isCycleOpen, setCycleOpen] = useState(false);
   const cycleId = useId();
@@ -41,8 +40,8 @@ export function InjectionCard({ model, onOpen, onRegister, onMood, headingRef }:
   const lastLine = last ? `Última ${daysAgoLabel(summary.daysSinceLast)} · ${lastSpot.toLowerCase()}` : null;
   const isEstimate = variant === "estimate" && !!next && !!text && !!last;
   const heading = (
-    <h2 ref={headingRef} tabIndex={-1} className="inj-card-kicker">
-      <Syringe size={16} aria-hidden="true" />
+    <h3 className="inj-card-kicker">
+      <Phosphor name="syringe" size={20} />
       {last ? (
         <>
           <span className="sr-only">Medicação injetável: </span>
@@ -51,7 +50,7 @@ export function InjectionCard({ model, onOpen, onRegister, onMood, headingRef }:
       ) : (
         "Medicação injetável"
       )}
-    </h2>
+    </h3>
   );
   const main = isEstimate ? (
     <>
@@ -81,7 +80,7 @@ export function InjectionCard({ model, onOpen, onRegister, onMood, headingRef }:
           {main}
           {last && (
             <button type="button" className="inj-mood-chip" aria-label="Como você está? Registrar bem-estar" onClick={onMood}>
-              <Smile size={18} aria-hidden="true" />
+              <Phosphor name="smiley" size={22} />
               Como você está?
             </button>
           )}
@@ -113,7 +112,7 @@ export function InjectionCard({ model, onOpen, onRegister, onMood, headingRef }:
             <span>
               Seu ciclo da semana · <strong>{cycle.label}</strong>
             </span>
-            <ChevronRight size={18} aria-hidden="true" />
+            <Phosphor name="caretRight" size={20} />
           </button>
           <div id={cycleId} className="inj-cycle-body" hidden={!isCycleOpen}>
             <CycleTipBlock model={cycle} />

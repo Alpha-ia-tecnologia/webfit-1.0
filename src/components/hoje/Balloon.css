@@ -1,0 +1,122 @@
+/* O balão do agente: a página fica branca, só a fala tem fundo. A ponta olha para a mesa, logo abaixo. */
+.balloon {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 10px;
+  font-size: var(--wf-fs-2xl);
+  line-height: 1.22;
+  transform-origin: 34px calc(100% + 12px);
+  animation: balloon-in 0.32s var(--wf-ease) both;
+}
+/* O lugar do balão tem a altura da fala, sem sobra em cima (BalloonPlace guarda essa altura durante um comentário). */
+.balloon-place {
+  display: grid;
+  align-content: end;
+}
+/* Pequeno enquanto o agente pensa; cresce a partir da ponta quando ele começa a digitar. */
+.balloon::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 22px;
+  background: var(--wf-mesa-wash);
+  transition: inset 0.34s var(--wf-ease);
+}
+.balloon[data-phase="dots"]::before {
+  inset: calc(100% - 52px) calc(100% - 84px) 0 0;
+}
+.balloon::after {
+  content: "";
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 26px;
+  width: 22px;
+  height: 14px;
+  background: var(--wf-mesa-wash);
+  clip-path: path("M0 0 H22 C14 2 9 7 5 14 C6 8 4 3 0 0 Z");
+}
+.balloon .say-btn {
+  position: relative;
+  display: block;
+  min-height: 52px;
+  padding: 13px 18px;
+  border-radius: 22px;
+}
+.balloon .say-btn:focus-visible {
+  outline: 3px solid var(--wf-mesa-ink);
+  outline-offset: 2px;
+}
+@keyframes balloon-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+/* Enquanto digita, o resto da frase já tem o lugar dela. */
+.talk-rest {
+  color: transparent;
+}
+.talk-dots {
+  position: absolute;
+  bottom: 22px;
+  left: 24px;
+  display: flex;
+  gap: 6px;
+}
+.talk-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--wf-mesa-ink-2);
+  animation: talk-dot 0.9s ease-in-out infinite;
+}
+.talk-dots i:nth-child(2) {
+  animation-delay: 0.14s;
+}
+.talk-dots i:nth-child(3) {
+  animation-delay: 0.28s;
+}
+@keyframes talk-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: none;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-5px);
+  }
+}
+.balloon-replies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 2px 0 4px;
+  transition:
+    opacity 0.25s var(--wf-ease),
+    transform 0.25s var(--wf-ease),
+    visibility 0s;
+}
+.balloon-replies[data-ready="false"] {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(6px);
+}
+/* Tela estreita: as respostas ficam numa linha só, sem os desenhos. */
+@media (max-width: 359px) {
+  .balloon-replies .table-pill:not(:last-child) svg {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .balloon,
+  .talk-dots i {
+    animation: none;
+  }
+  .balloon::before,
+  .balloon-replies {
+    transition: none;
+  }
+}

@@ -12,7 +12,7 @@ import {
   type Profile,
 } from "../../src/types";
 import { contrastIssues } from "./contrast";
-import { SETTINGS_TAB } from "../../src/lib/copy";
+import { goTab } from "./home-nav";
 
 /**
  * Onda 4 · Lote 4 · ESPACO-08: cartão "Essencial" (Meu espaço › Saúde) e "Relatório para consulta"
@@ -177,8 +177,12 @@ function reportE2EState(change: Partial<Profile> = {}): AppState {
 async function putState(page: Page, state: AppState) {
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const req = indexedDB.open("webfit-personal-v1", 1);
-      req.onupgradeneeded = () => req.result.createObjectStore("state");
+      const req = indexedDB.open("webfit-personal-v1", 2);
+      req.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!req.result.objectStoreNames.contains("state")) req.result.createObjectStore("state");
+        if (!req.result.objectStoreNames.contains("files")) req.result.createObjectStore("files");
+      };
       req.onerror = () => reject(req.error);
       req.onsuccess = () => {
         const db = req.result;
@@ -206,17 +210,12 @@ async function seed(page: Page, state: AppState) {
   ).toBeVisible();
   await putState(page, state);
   await page.reload();
-  const espaco = page
-    .getByRole("navigation")
-    .getByRole("button", { name: "Meu espaço", exact: true });
-  await expect(espaco).toBeVisible();
-  await espaco.click();
-  await expect(page.getByTestId("health-mosaic")).toBeVisible();
+  await goTab(page, "Meu espaço");
+  await expect(page.getByTestId("space-facts")).toBeVisible();
 }
 
-/** "Relatório para consulta" no rodapé do cartão Próxima consulta (conceito 11). */
-const reportButton = (page: Page) =>
-  page.getByTestId("consulta-card").getByRole("button", { name: /^Relatório para consulta/ });
+/** "Relatório para consulta": um dos atalhos em ícone do Meu espaço. */
+const reportButton = (page: Page) => page.locator('[data-tool="relatorio"]');
 
 const printed = (page: Page) =>
   page.evaluate(() => (window as unknown as { __printed: number }).__printed);
@@ -231,14 +230,14 @@ async function openReport(page: Page) {
 /**
  * Contraste medido com a tela parada: os botões animam cor e fundo (0,18 s), então logo depois de
  * trocar o tema (ou de um clique) a medida pegaria a cor no meio do caminho. Espera as transições
- * CSS em andamento terminarem e tira o ponteiro de cima de qualquer linha com hover.
+ * e as entradas (a folha surge em 0,3 s) terminarem e tira o ponteiro de cima de qualquer linha com hover.
  */
 async function stableContrast(page: Page, root: string) {
   await page.mouse.move(0, 0);
   await page.waitForFunction(() =>
     document
       .getAnimations()
-      .filter((a) => a instanceof CSSTransition)
+      .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
       .every((a) => a.playState !== "running"),
   );
   return contrastIssues(page, root);
@@ -257,16 +256,16 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("Essencial: o mosaico nunca mostra condições nem remédios da anamnese; a folha mostra, sem dose", async ({ page }, testInfo) => {
+test("Essencial: os ícones nunca mostram condições nem remédios da anamnese; a folha mostra, sem dose", async ({ page }, testInfo) => {
   await page.setViewportSize(PHONE);
   await seed(page, reportE2EState());
-  const mosaic = page.getByTestId("health-mosaic");
+  const facts = page.getByTestId("space-facts");
   // Face: alergias e a caneta pelo registro; condições e remédios da anamnese nunca (só a contagem).
-  await expect(mosaic).toContainText("Amendoim");
-  await expect(mosaic).not.toContainText("Losartana");
-  await expect(mosaic).not.toContainText("Hipertensão");
-  await expect(mosaic).not.toContainText(/(?<![\d,])50 mg/);
-  await mosaic.getByRole("button", { name: "Alergias", exact: true }).click();
+  await expect(facts).toContainText("Amendoim");
+  await expect(facts).not.toContainText("Losartana");
+  await expect(facts).not.toContainText("Hipertensão");
+  await expect(facts).not.toContainText(/(?<![\d,])50 mg/);
+  await facts.getByRole("button", { name: "Alergia: Amendoim", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Essencial" });
   await expect(sheet).toBeVisible();
   await expect(sheet.getByTestId("essential-summary")).toHaveText(
@@ -419,7 +418,7 @@ test("Relatório sob demanda: o arquivo só chega ao abrir; se não chega, aviso
   expect(requested.length).toBeGreaterThan(0);
   await expect(page.getByRole("dialog", { name: REPORT_COPY.title })).toHaveCount(0);
   await expect(page.getByText("Esta tela não abriu", { exact: true })).toHaveCount(0);
-  await expect(page.getByTestId("health-mosaic")).toBeVisible();
+  await expect(page.getByTestId("space-facts")).toBeVisible();
 });
 
 test("Relatório sob demanda: a folha recebe o foco ao abrir e o devolve ao botão ao fechar", async ({ page }) => {

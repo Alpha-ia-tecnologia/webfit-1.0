@@ -9,7 +9,7 @@ export function OptionalTag() {
   const colors = useThemeColors();
   return (
     <View style={styles.tag}>
-      <AppText size={fontSize["2xs"]} weight={600} lineHeight={15} color={colors.muted}>
+      <AppText size={fontSize.xs} color={colors.muted}>
         Opcional
       </AppText>
     </View>
@@ -17,11 +17,5 @@ export function OptionalTag() {
 }
 
 const useStyles = makeStyles((colors) => ({
-  tag: {
-    alignSelf: "center",
-    paddingVertical: 2,
-    paddingHorizontal: 8,
-    borderRadius: 999,
-    backgroundColor: colors.surface2,
-  },
+  tag: { alignSelf: "center" },
 }));

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
-import { Camera } from "lucide-react";
+import { Camera } from "../icons";
 import { AGENT_UNAVAILABLE } from "../../lib/agent-stream";
 import { useApp } from "../../lib/context";
 import type { MedicationKey } from "../../lib/injection";

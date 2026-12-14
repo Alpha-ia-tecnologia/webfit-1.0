@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download, ShieldCheck } from "lucide-react";
+import { Download, ShieldCheck } from "../icons";
 import { useApp } from "../../lib/context";
 import { localDate } from "../../lib/domain";
 import { backupStatus } from "../../lib/space";

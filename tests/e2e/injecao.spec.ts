@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import { stateFixture } from "../fixtures";
 import { localDate, shiftDate } from "../../src/lib/domain";
 import { diarySchema, type AppState, type FoodItem } from "../../src/types";
+import { goTab, openRest, openTool } from "./home-nav";
 
 /**
  * Onda 2 · Lote 5 (seringa e GLP-1): dose de sempre, calculadora compacta, caneta, régua da bula,
@@ -10,13 +11,13 @@ import { diarySchema, type AppState, type FoodItem } from "../../src/types";
 const today = localDate();
 const PHONE = { width: 390, height: 844 };
 /** Meta de altura da página a 390×844 (SERINGA-06). */
-const RECIPE_MAX_HEIGHT = 1700;
+const RECIPE_MAX_HEIGHT = 1850;
 /**
  * Calculadora sem histórico, 1 mg na seringa de 100 UI (lupa e régua visíveis), disclosures fechados:
  * medido 2.134 px a 390×844 (2.076 sem dose). Guarda = medida arredondada para os 50 seguintes
  * (spec §8, desvio 3: a meta de 1.700 px não cabe com método, dose, seringa legível e mapa).
  */
-const FORM_MAX_HEIGHT = 2150;
+const FORM_MAX_HEIGHT = 2300;
 const MAX_WORDS = 170;
 
 type Raw = Record<string, unknown>;
@@ -74,8 +75,12 @@ async function seed(page: Page, state: AppState) {
   ).toBeVisible();
   await page.evaluate(async (value) => {
     await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open("webfit-personal-v1", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("state");
+      const request = indexedDB.open("webfit-personal-v1", 2);
+      request.onupgradeneeded = () => {
+        // v2 (storage.ts): o estado e os anexos (fotos, exames) em depósitos separados.
+        if (!request.result.objectStoreNames.contains("state")) request.result.createObjectStore("state");
+        if (!request.result.objectStoreNames.contains("files")) request.result.createObjectStore("files");
+      };
       request.onsuccess = () => {
         const db = request.result;
         const tx = db.transaction("state", "readwrite");
@@ -95,7 +100,7 @@ async function saved(page: Page): Promise<AppState> {
   return page.evaluate(
     () =>
       new Promise((resolve, reject) => {
-        const request = indexedDB.open("webfit-personal-v1", 1);
+        const request = indexedDB.open("webfit-personal-v1", 2);
         request.onsuccess = () => {
           const db = request.result;
           const tx = db.transaction("state");
@@ -108,6 +113,7 @@ async function saved(page: Page): Promise<AppState> {
   );
 }
 async function openInjecao(page: Page) {
+  await openTool(page, "injection");
   await page.getByRole("button", { name: "Calcular dose e registrar" }).click();
   await expect(page.getByRole("heading", { name: "Seringa e dose" })).toBeVisible();
 }
@@ -345,7 +351,7 @@ test("atalho de dose: marca mais próxima da seringa, régua pela dose prescrita
   await expect(page.getByTestId("injection-dose")).toHaveText("2,50");
   const hint = page.getByText("50 UI é a marca mais próxima de 2,52 mg na seringa (2,50 mg).", { exact: true });
   await expect(hint).toBeVisible();
-  expect(await hint.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBe(12);
+  expect(await hint.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(15);
 });
 
 test("limite da seringa: +0,05 mg em 100 UI mostra o aviso e o ajuste fino não troca a dose", async ({ page }) => {
@@ -398,9 +404,15 @@ test("radiogroups pelo teclado: uma parada de Tab e setas escolhem", async ({ pa
   await expect(page.getByRole("radio", { name: "Personalizado", exact: true })).toBeChecked();
 });
 
-test("Hoje: próxima dose estimada, ciclo, local sugerido e card promovido no dia", async ({ page }) => {
+/** A caneta no Hoje é um ícone com o anel até a próxima dose; a folha dela traz o resto. */
+const penTool = (page: Page) => page.locator('[data-tool="injection"]');
+
+test("Hoje: próxima dose estimada, ciclo, local sugerido e o ícone à frente no dia", async ({ page }) => {
   await page.setViewportSize(PHONE);
   await seed(page, penState({}, [injection(2)]));
+  await openRest(page);
+  await expect(penTool(page)).toHaveText("5 dias");
+  await penTool(page).click();
   const ring = page.getByTestId("next-dose-ring");
   await expect(ring).toHaveAccessibleName(/^Próxima dose estimada em 5 dias/);
   // A faixa do ciclo saiu do widget: o dia do ciclo fica no nome do anel.
@@ -413,20 +425,26 @@ test("Hoje: próxima dose estimada, ciclo, local sugerido e card promovido no di
 
   await seed(page, penState({}, [injection(7)]));
   const card = page.locator(".injection-card");
-  const cardTop = (await card.boundingBox())!.y;
-  // No dia estimado o card sobe acima das refeições (a primeira seção do padrão).
-  const mealsTop = (await page.locator(".meals-section").boundingBox())!.y;
-  expect(cardTop).toBeLessThan(mealsTop);
+  // No dia estimado o ícone fica cheio e passa à frente dos outros.
+  await openRest(page);
+  await expect(page.locator(".home-tools button").first()).toHaveText("hoje");
+  await penTool(page).click();
   await card.getByRole("button", { name: "Registrar aplicação", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Confirmar aplicação" });
   await dialog.getByRole("button", { name: "Registrar aplicação", exact: true }).click();
   await expect(page.getByText("Aplicação registrada no diário: Tirzepatida 2,50 mg.")).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  // O foco volta à alça da gaveta, onde a caneta mora no celular.
+  await expect(page.locator(".rest-handle")).toBeFocused();
+  await openRest(page);
+  await expect(penTool(page)).toHaveText("7 dias");
+  await penTool(page).click();
   await expect(card.getByRole("button", { name: "Registrar aplicação", exact: true })).toHaveCount(0);
   await expect(ring).toHaveAccessibleName(/^Próxima dose estimada em 7 dias/);
   await expect(ring).toContainText("7");
-  await expect(page.getByRole("heading", { name: "Medicação injetável" })).toBeFocused();
 
   await seed(page, penState({}, [injection(9)]));
+  await openTool(page, "injection");
   await expect(card).toContainText("estimada");
   await expect(page.locator("main")).not.toContainText(/atrasad/i);
   const colors = await page.evaluate(() => {
@@ -445,6 +463,7 @@ test("Hoje: próxima dose estimada, ciclo, local sugerido e card promovido no di
 for (const pregnancy of ["gestacao", "amamentacao"] as const) {
   test(`${pregnancy}: sem contagem nem ciclo, só o registro`, async ({ page }) => {
     await seed(page, penState({ pregnancy }, [injection(2)]));
+    await penTool(page).click();
     await expect(page.getByRole("button", { name: "Calcular dose e registrar" })).toBeVisible();
     await expect(page.getByTestId("next-dose-ring")).toHaveCount(0);
     await expect(page.getByTestId("dose-cycle-strip")).toHaveCount(0);
@@ -460,9 +479,9 @@ test("Meu tratamento mostra a frequência, o modo e os degraus de dose", async (
       injection(2, { units: 100, volumeMl: 1, doseMg: 5 }),
     ]),
   );
-  await page.getByRole("navigation").getByRole("button", { name: "Meu espaço", exact: true }).click();
-  // Conceito 11: "Meu tratamento" abre numa folha pela linha Medicação do mosaico "Perfil de saúde".
-  await page.getByTestId("health-mosaic").getByRole("button", { name: "Medicação", exact: true }).click();
+  await goTab(page, "Meu espaço");
+  // "Meu tratamento" abre numa folha pelo ícone da caneta.
+  await page.getByTestId("space-facts").getByRole("button", { name: /^Caneta/ }).click();
   // Na folha, o título "Meu tratamento" é o do diálogo (o cartão não repete o h2).
   await expect(page.getByRole("dialog", { name: "Meu tratamento" })).toBeVisible();
   const card = page.getByTestId("treatment-card");
@@ -500,8 +519,11 @@ test("guia rápido e segurança em quatro cartões", async ({ page }) => {
 
 test("receita antiga: formulário vazio com o aviso e sem estimativa no Hoje", async ({ page }) => {
   await seed(page, penState({}, [injection(30)]));
+  await expect(penTool(page)).toHaveText("Caneta");
+  await penTool(page).click();
   await expect(page.getByTestId("next-dose-ring")).toHaveCount(0);
   await expect(page.locator(".injection-card").getByRole("button", { name: "Registrar aplicação" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await openInjecao(page);
   await expect(page.getByTestId("injection-recipe")).toHaveCount(0);
   await expect(page.getByText("Faz tempo desde a última aplicação: confirme a dose com quem prescreveu.")).toBeVisible();

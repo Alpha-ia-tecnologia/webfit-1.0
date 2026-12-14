@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { CheckCircle2, ImageDown } from "lucide-react";
+import { CheckCircle2, ImageDown } from "../icons";
 import { dayBars, type DayPoint } from "../../lib/evolution";
 import { plural } from "../../lib/format";
 import { slideTitles, type RecapSlides, type WeekRecap } from "../../lib/week-recap";
-import { DayRing } from "../evolucao/ConsistencyCard";
 import { InsightChips } from "../evolucao/InsightChips";
 import { CrossReadingView, WellbeingWeek } from "../evolucao/WellbeingCard";
+import { DayRing } from "./DayRing";
 import "../evolucao/Evolucao.css";
 import "../evolucao/EvolucaoCards.css";
 import "../evolucao/Insights.css";
